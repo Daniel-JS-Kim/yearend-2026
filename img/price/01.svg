@@ -1,1 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600"><rect width="600" height="600" fill="#fff8ec"/><text x="300" y="300" font-size="420" text-anchor="middle" dominant-baseline="central">🍞</text><text x="300" y="560" font-size="40" text-anchor="middle" fill="#5b616e" font-family="sans-serif">예시 이미지</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="1200" height="1200">
+  <rect width="600" height="600" fill="#fff6e8"/>
+  <ellipse cx="300" cy="520" rx="220" ry="26" fill="#000" opacity=".08"/>
+  <path d="M130 200 Q130 150 180 150 L420 150 Q470 150 470 200 L470 500 L130 500Z" fill="#e7f1fb" opacity=".9" stroke="#b9cde3" stroke-width="4"/>
+  <path d="M160 230 Q160 165 230 165 Q260 140 300 150 Q340 140 370 165 Q440 165 440 230 L440 480 L160 480Z" fill="#e2a65f"/>
+  <path d="M180 240 Q180 195 235 195 Q262 175 300 182 Q338 175 365 195 Q420 195 420 240 L420 470 L180 470Z" fill="#fbe7c6"/>
+  <g stroke="#e8cfa6" stroke-width="5"><line x1="180" y1="300" x2="420" y2="300"/><line x1="180" y1="360" x2="420" y2="360"/><line x1="180" y1="420" x2="420" y2="420"/></g>
+  <path d="M250 150 L300 110 L350 150Z" fill="#e7f1fb" stroke="#b9cde3" stroke-width="4"/>
+  <rect x="285" y="108" width="30" height="16" rx="4" fill="#4c8dff"/>
+</svg>

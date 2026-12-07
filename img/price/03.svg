@@ -1,1 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600"><rect width="600" height="600" fill="#eef1fb"/><text x="300" y="300" font-size="420" text-anchor="middle" dominant-baseline="central">🧦</text><text x="300" y="560" font-size="40" text-anchor="middle" fill="#5b616e" font-family="sans-serif">예시 이미지</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="1200" height="1200">
+  <rect width="600" height="600" fill="#eef1fb"/>
+  <g>
+    <path d="M110 120 L190 120 L190 380 Q190 440 150 460 L90 470 Q55 470 60 435 Q65 405 110 400Z" fill="#e5484d"/>
+    <rect x="110" y="120" width="80" height="30" fill="#ffffff"/><rect x="110" y="200" width="80" height="22" fill="#ffffff"/><rect x="110" y="270" width="80" height="22" fill="#ffffff"/>
+  </g>
+  <g>
+    <path d="M260 100 L340 100 L340 360 Q340 420 300 440 L240 450 Q205 450 210 415 Q215 385 260 380Z" fill="#2f9e58"/>
+    <rect x="260" y="100" width="80" height="30" fill="#ffffff"/><circle cx="285" cy="200" r="10" fill="#fff"/><circle cx="315" cy="240" r="10" fill="#fff"/><circle cx="285" cy="280" r="10" fill="#fff"/><circle cx="315" cy="320" r="10" fill="#fff"/>
+  </g>
+  <g>
+    <path d="M410 120 L490 120 L490 380 Q490 440 450 460 L390 470 Q355 470 360 435 Q365 405 410 400Z" fill="#4c8dff"/>
+    <rect x="410" y="120" width="80" height="30" fill="#ffffff"/><path d="M410 210 L450 180 L490 210 M410 260 L450 230 L490 260 M410 310 L450 280 L490 310" stroke="#ffd34d" stroke-width="10" fill="none"/>
+  </g>
+  <rect x="60" y="500" width="480" height="40" rx="10" fill="#ffd34d"/>
+  <text x="300" y="528" font-size="24" text-anchor="middle" font-family="sans-serif" font-weight="700" fill="#3a2a20">3켤레 묶음</text>
+</svg>

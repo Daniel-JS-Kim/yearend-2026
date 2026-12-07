@@ -12,14 +12,16 @@
     { "q": "1년 동안 하루도 빠짐없이 매일 1만 보를 걸으면 모두 몇 보일까요?", "options": ["365만 보", "36만 5천 보", "3,650만 보", "3억 6,500만 보"], "limitSec": 20 }
   ],
   "zoom": [
-    { "img": "img/zoom/01.svg", "focus": [0.5, 0.42], "options": ["펭귄", "범고래", "까치", "판다"] },
-    { "img": "img/zoom/02.svg", "focus": [0.32, 0.5], "options": ["베이글", "도넛", "자동차 바퀴", "구명 튜브"] },
-    { "img": "img/zoom/03.svg", "focus": [0.5, 0.62], "options": ["소나무 화분", "브로콜리", "크리스마스 트리", "잔디밭"] }
+    { "img": "img/zoom/01.svg", "focus": [0.5, 0.44], "options": ["펭귄", "범고래", "까치", "판다"] },
+    { "img": "img/zoom/02.svg", "focus": [0.25, 0.45], "options": ["베이글", "도넛", "자동차 바퀴", "구명 튜브"] },
+    { "img": "img/zoom/03.svg", "focus": [0.51, 0.62], "options": ["소나무 화분", "브로콜리", "크리스마스 트리", "잔디밭"] },
+    { "img": "img/zoom/04.svg", "focus": [0.45, 0.5], "options": ["토마토", "딸기", "수박", "석류"] },
+    { "img": "img/zoom/05.svg", "focus": [0.5, 0.5], "options": ["배구공", "축구공", "골프공", "농구공"] }
   ],
   "price": [
-    { "img": "img/price/01.svg", "name": "(예시) 식빵 한 봉지" },
-    { "img": "img/price/02.svg", "name": "(예시) 카페 아메리카노 한 잔" },
-    { "img": "img/price/03.svg", "name": "(예시) 겨울 양말 3켤레 묶음" }
+    { "img": "img/price/01.svg", "name": "식빵 한 봉지" },
+    { "img": "img/price/02.svg", "name": "카페 아메리카노 한 잔" },
+    { "img": "img/price/03.svg", "name": "겨울 양말 3켤레 묶음" }
   ],
   "balance": [
     { "a": "평생 여름만 살기", "b": "평생 겨울만 살기" },

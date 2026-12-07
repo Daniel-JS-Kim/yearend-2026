@@ -1,1 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600"><rect width="600" height="600" fill="#f3ede6"/><text x="300" y="300" font-size="420" text-anchor="middle" dominant-baseline="central">☕</text><text x="300" y="560" font-size="40" text-anchor="middle" fill="#5b616e" font-family="sans-serif">예시 이미지</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="1200" height="1200">
+  <rect width="600" height="600" fill="#f3ece4"/>
+  <ellipse cx="300" cy="545" rx="150" ry="20" fill="#000" opacity=".1"/>
+  <path d="M245 105 Q230 75 255 55 M300 100 Q285 70 310 45 M355 105 Q340 75 365 55" stroke="#c9b9a6" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M190 180 L410 180 L380 540 L220 540Z" fill="#ffffff" stroke="#d8cfc4" stroke-width="4"/>
+  <path d="M200 300 L400 300 L388 430 L212 430Z" fill="#8a5a33"/>
+  <circle cx="300" cy="365" r="34" fill="#f3ece4"/>
+  <path d="M286 365 Q300 345 314 365 Q300 385 286 365Z" fill="#8a5a33"/>
+  <rect x="170" y="140" width="260" height="46" rx="12" fill="#3a2a20"/>
+  <rect x="200" y="122" width="200" height="26" rx="10" fill="#4a372b"/>
+</svg>
