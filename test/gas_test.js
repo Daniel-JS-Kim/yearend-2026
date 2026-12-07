@@ -1,0 +1,159 @@
+// Apps Script 서버(Code.gs) 로직 시험: 구글 서비스를 흉내 낸 가짜 객체 위에서 돌린다
+// 배포 전에 규칙(5장)이 목업 모드와 같게 동작하는지 확인하는 용도. 실제 속도 · 한도는 load_test.js 로 본다.
+// 실행: node test/gas_test.js
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const now = () => new Date().toTimeString().slice(0, 8);
+let pass = 0, fail = 0;
+// 결과와 기대값을 JSON 으로 비교 (반복 비교라 함수로 둠)
+function check(name, actual, expected) {
+  const ok = JSON.stringify(actual) === JSON.stringify(expected);
+  ok ? pass++ : fail++;
+  console.log(`${ok ? '일치  ' : '불일치'} | ${name}`);
+  if (!ok) console.log('   결과:', JSON.stringify(actual), '\n   기대:', JSON.stringify(expected));
+}
+
+// ── 1. 가짜 구글 서비스 ─────────────────────────────────────────
+// 스프레드시트처럼 숫자 모양 문자열은 숫자로, 'true'/'false' 는 참/거짓으로 바꿔 저장한다
+const coerce = v => {
+  if (typeof v === 'string' && v.trim() !== '' && !isNaN(Number(v))) return Number(v);
+  if (v === 'true' || v === 'TRUE') return true;
+  if (v === 'false' || v === 'FALSE') return false;
+  return v;
+};
+function makeSheet() {
+  const data = [];
+  const lastRow = () => { let n = data.length; while (n > 0 && data[n - 1].every(c => c === '')) n--; return n; };
+  return {
+    data,
+    getDataRange: () => ({ getValues: () => data.slice(0, Math.max(1, lastRow())).map(r => r.slice()) }),
+    getRange: (row, col, nr, nc) => ({
+      setValues: vals => {
+        for (let i = 0; i < nr; i++) {
+          while (data.length < row + i) data.push([]);
+          for (let j = 0; j < nc; j++) data[row - 1 + i][col - 1 + j] = coerce(vals[i][j]);
+        }
+      },
+      clearContent: () => {
+        for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) if (data[row - 1 + i]) data[row - 1 + i][col - 1 + j] = '';
+      }
+    }),
+    appendRow: r => { const n = lastRow(); data.splice(n, 0, r.map(coerce)); }
+  };
+}
+const sheets = {};
+const cache = {};
+let props = { ADMIN_KEY: 'test-key', TEAM_COUNT: '8', FORTUNE_COUNT: '3', ANSWERS: '{"quiz":[2,2,1]}', CLOSE_AT: '' };
+const ctx = {
+  SpreadsheetApp: { getActiveSpreadsheet: () => ({
+    getSheetByName: n => sheets[n] || null,
+    insertSheet: n => (sheets[n] = makeSheet())
+  }) },
+  CacheService: { getScriptCache: () => ({
+    get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; }
+  }) },
+  LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
+  PropertiesService: { getScriptProperties: () => ({ getProperties: () => Object.assign({}, props) }) },
+  ContentService: { MimeType: { JSON: 'json' }, createTextOutput: s => ({ setMimeType() { return this; }, text: s }) },
+  Logger: { log: m => console.log('  [Logger] ' + m) },
+  Date, JSON, Math, Number, String, Object
+};
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../apps_script/Code.gs'), 'utf8'), ctx);
+
+// 웹 앱 호출 흉내
+const post = body => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(body) } }).text);
+const get = a => JSON.parse(ctx.doGet({ parameter: { a } }).text);
+const admin = (a, body) => post(Object.assign({ a, key: 'test-key' }, body));
+const sub = (device_id, team, program, step, value, extra) => post({ a: 'submit', device_id, team, program, step, value, extra });
+
+// ── 2. 준비 ──────────────────────────────────────────────────
+console.log(`[1] 준비 | ${now()}`);
+ctx.setup();
+check('기본 상태', [get('state').program, get('state').phase, get('state').rev], ['lobby', 'ready', 0]);
+
+// ── 3. 참가 등록 ──────────────────────────────────────────────
+console.log(`\n[2] 참가 등록 | ${now()}`);
+['tabA', 'tabB'].forEach(d => post({ a: 'join', device_id: d, team: 1 }));
+post({ a: 'join', device_id: 'tabC', team: 3 });
+post({ a: 'join', device_id: 'tabC', team: 3 }); // 다시 접속해도 한 줄
+let g = admin('agg', { program: 'lobby', step: 0 });
+check('조별 접속 기기 수', g.devicesByTeam, { 1: 2, 3: 1 });
+check('잘못된 기기 번호 거절', post({ a: 'join', device_id: '=HYPERLINK("x")', team: 1 }).reason, 'invalid');
+check('없는 조 거절', post({ a: 'join', device_id: 'tabZ', team: 9 }).reason, 'invalid');
+
+// ── 4. 퀴즈 한 문제: 열기 → 응답 → 마감(늦은 응답) → 결과 ──────────────
+console.log(`\n[3] 퀴즈 흐름 | ${now()}`);
+check('ready 중 제출 거절', (admin('admin_set', { program: 'game_quiz', step: 0, phase: 'ready' }), sub('tabA', 1, 'game_quiz', 0, 2, { choice: 2 }).reason), 'closed');
+admin('admin_set', { program: 'game_quiz', step: 0, phase: 'open' });
+sub('tabA', 1, 'game_quiz', 0, 2, { choice: 2 });
+sub('tabB', 1, 'game_quiz', 0, 0, { choice: 0 });
+sub('tabC', 3, 'game_quiz', 0, 2, { choice: 2 });
+check('다른 문제 번호 제출 거절', sub('tabA', 1, 'game_quiz', 1, 2, { choice: 2 }).reason, 'closed');
+admin('admin_set', { program: 'game_quiz', step: 0, phase: 'closed' });
+check('마감 직후 늦은 응답 받음', sub('tabB', 1, 'game_quiz', 0, 2, { choice: 2 }).ok, true);
+g = admin('agg', { program: 'game_quiz', step: 0 });
+check('기기별 마지막 응답 · 정답 판정', g.responses.map(r => `${r.device}:${r.value}:${r.correct}`).sort(), ['tabA:2:true', 'tabB:2:true', 'tabC:2:true']);
+check('정답 번호', g.answer, 2);
+// 관리자 화면이 scoring.js 로 계산해 보내는 결과를 흉내
+const result = { ranks: [{ team: 1, rank: 1, record: 100, points: 10 }], excluded: [3] };
+let st = admin('admin_set', { program: 'game_quiz', step: 0, phase: 'result', payload: { result } });
+check('결과 공개 누적 점수', st.payload.result.totals[1], 10);
+st = admin('admin_set', { program: 'game_quiz', step: 0, phase: 'result', payload: { result } });
+check('결과 공개 두 번 눌러도 10점', st.payload.result.totals[1], 10);
+check('결과 공개 뒤 제출 거절', sub('tabA', 1, 'game_quiz', 0, 1, { choice: 1 }).reason, 'closed');
+check('참석자 상태 조회에 결과', get('state').payload.result.ranks[0].team, 1);
+
+// 마감 10초가 지나면 거절: 마감 시각을 11초 전으로 돌려 확인
+admin('admin_set', { program: 'game_quiz', step: 1, phase: 'open' });
+admin('admin_set', { program: 'game_quiz', step: 1, phase: 'closed' });
+const s1 = JSON.parse(cache.state); s1.phaseAt -= 11000; cache.state = JSON.stringify(s1);
+check('마감 10초 뒤 응답 거절', sub('tabA', 1, 'game_quiz', 1, 2, { choice: 2 }).reason, 'closed');
+
+// ── 5. 점수 조정 · 다시 하기 · 캐시 비었을 때 ─────────────────────────
+console.log(`\n[4] 점수 조정 · 다시 하기 | ${now()}`);
+check('점수 +5', admin('score', { team: 1, delta: 5 })[1], 15);
+check('정해진 값 외 조정 거절', admin('score', { team: 1, delta: 100 }).reason, 'invalid');
+st = admin('redo', { program: 'game_quiz', step: 0 });
+check('다시 하기 → ready', [st.program, st.step, st.phase], ['game_quiz', 0, 'ready']);
+g = admin('agg', { program: 'game_quiz', step: 0 });
+check('다시 하기 → 응답 · 점수 지움(조정 5점은 남음)', [g.responses.length, g.totals[1]], [0, 5]);
+const revBefore = get('state').rev;
+delete cache.state; // 캐시가 사라져도 시트에서 복구
+check('캐시 비면 시트에서 복구', [get('state').rev, get('state').program], [revBefore, 'game_quiz']);
+
+// ── 6. 가격 맞히기 live ─────────────────────────────────────────
+console.log(`\n[5] 가격 맞히기 live | ${now()}`);
+admin('admin_set', { program: 'game_price', step: 0, phase: 'open' });
+const revPrice = get('state').rev;
+sub('tabA', 1, 'game_price', 0, 12000, {});
+sub('tabB', 1, 'game_price', 0, 9900, {});
+check('조별 마지막 제출값 · rev 그대로', [get('state').live.price[1], get('state').rev], [9900, revPrice]);
+admin('admin_set', { program: 'game_price', step: 1, phase: 'ready' });
+check('문제 바뀌면 live 비움', get('state').live, {});
+
+// ── 7. 운세 뽑기 ──────────────────────────────────────────────
+console.log(`\n[6] 운세 뽑기 | ${now()}`);
+const ids = ['d1', 'd2', 'd3'].map(d => post({ a: 'draw', device_id: d }).fortune_id);
+check('문구 3개가 겹치지 않음', ids.slice().sort(), [1, 2, 3]);
+check('같은 기기는 처음 문구', post({ a: 'draw', device_id: 'd2' }).fortune_id, ids[1]);
+check('모두 뽑힌 뒤에도 뽑힘', [1, 2, 3].includes(post({ a: 'draw', device_id: 'd4' }).fortune_id), true);
+check('뽑은 기기 수', admin('agg', { program: 'fortune', step: 0 }).drawCount, 4);
+
+// ── 8. 권한 · 마감 시각 · 전체 초기화 ───────────────────────────────
+console.log(`\n[7] 권한 · 마감 · 초기화 | ${now()}`);
+check('비밀번호 틀리면 거절', post({ a: 'agg', key: 'wrong', program: 'x', step: 0 }).reason, 'auth');
+check('비밀번호 없으면 거절', post({ a: 'reset', scope: 'all' }).reason, 'auth');
+admin('reset', { scope: 'all' });
+g = admin('agg', { program: 'game_quiz', step: 0 });
+check('전체 초기화: 점수 0 · 뽑기 0 · 기기 남음', [g.totals[1], g.drawCount, g.devicesByTeam[1]], [0, 0, 2]);
+check('전체 초기화: 상태 lobby', get('state').program, 'lobby');
+props.CLOSE_AT = '2000-01-01T00:00:00+09:00';
+delete cache.props;
+check('CLOSE_AT 지나면 참가 거절', post({ a: 'join', device_id: 'tabA', team: 1 }).reason, 'closed');
+check('CLOSE_AT 지나면 뽑기 거절', post({ a: 'draw', device_id: 'new' }).reason, 'closed');
+
+// ── 결과 요약 ──────────────────────────────────────────────────
+console.log(`\n결과 | 일치 ${pass}건, 불일치 ${fail}건 | ${now()}`);

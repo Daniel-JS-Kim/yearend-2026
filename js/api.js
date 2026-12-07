@@ -172,7 +172,21 @@
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(Object.assign({ a: action }, body))
-    }).then(r => r.json());
+    }).then(r => r.json()).then(res => {
+      // 서버가 잠금을 못 얻으면(busy) 네트워크 실패와 똑같이 다시 보내게 한다
+      if (res && res.ok === false && res.reason === 'busy') return Promise.reject(new Error('busy'));
+      return res;
+    });
+  }
+
+  // 1·2·4초 간격으로 세 번까지 다시 부른다 (참가 등록 · 운세 뽑기 · 관리자 호출)
+  function callRetry(action, body) {
+    const delays = [1000, 2000, 4000];
+    const attempt = n => call(action, body).catch(err => {
+      if (n >= delays.length) return Promise.reject(err);
+      return new Promise(r => setTimeout(r, delays[n])).then(() => attempt(n + 1));
+    });
+    return attempt(0);
   }
 
   // ── 5. 재전송 대기열 (8-2) ───────────────────────────────────
@@ -222,11 +236,19 @@
   window.Api = {
     MOCK, deviceId, store, data, loadData,
     getState: () => call('state'),
-    join: team => call('join', { device_id: deviceId, team }),
+    join: team => callRetry('join', { device_id: deviceId, team }).catch(() => null),
     submit, flush,
     pendingCount: () => Object.keys(queue()).length,
     onQueue: fn => listeners.push(fn),
-    draw: () => call('draw', { device_id: deviceId }),
-    admin: (action, body) => call(action, Object.assign({ key: sessionStorage.getItem('admin_key') }, body))
+    draw: () => callRetry('draw', { device_id: deviceId }),
+    // 관리자 호출: 비밀번호가 틀리면 저장값을 지우고 로그인 화면으로
+    admin: (action, body) => callRetry(action, Object.assign({ key: sessionStorage.getItem('admin_key') }, body)).then(res => {
+      if (res && res.ok === false && res.reason === 'auth') {
+        sessionStorage.removeItem('admin_key');
+        location.reload();
+        return new Promise(() => {});
+      }
+      return res;
+    })
   };
 })();
