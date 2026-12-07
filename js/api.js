@@ -34,7 +34,11 @@
     const get = p => fetch(p, { cache: 'no-cache' }).then(r => r.json());
     data.config = await get('data/config.json');
     data.games = await get('data/games.json');
-    if (MOCK) data.answers = await get('data/answers_mock.json');
+    if (MOCK) {
+      data.answers = await get('data/answers_mock.json');
+      // 목업 서버의 운세 뽑기용 문구 번호 (실제 서버는 시트에 문구 수를 둔다)
+      data.fortuneIds = (await get('data/fortunes.json')).map(f => f.id);
+    }
     return data;
   }
 
@@ -116,7 +120,20 @@
           else if (answer !== undefined) row.correct = r.extra.choice === answer;
           return row;
         });
-      return { devicesByTeam, responses, totals: mockTotals() };
+      return { devicesByTeam, responses, totals: mockTotals(), drawCount: Object.keys(M.read('draws') || {}).length };
+    },
+    // 운세 뽑기: 같은 기기는 처음 문구, 아니면 아직 안 뽑힌 문구 중 하나(모두 뽑혔으면 전체에서)
+    draw(b) {
+      const draws = M.read('draws') || {};
+      if (draws[b.device_id]) return { fortune_id: draws[b.device_id].fortune_id };
+      const ids = (data.fortuneIds || []);
+      const used = new Set(Object.keys(draws).map(d => draws[d].fortune_id));
+      const unused = ids.filter(id => !used.has(id));
+      const pool = unused.length ? unused : ids;
+      const id = pool[Math.floor(Math.random() * pool.length)];
+      draws[b.device_id] = { ts: Date.now(), fortune_id: id };
+      M.write('draws', draws);
+      return { fortune_id: id };
     },
     score(b) {
       M.write('adjustments', (M.read('adjustments') || []).concat([{ ts: Date.now(), team: b.team, delta: b.delta }]));

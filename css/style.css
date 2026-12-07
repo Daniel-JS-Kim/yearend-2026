@@ -96,3 +96,21 @@ button.danger.armed { background: var(--bad); color: #fff; }
 .login { max-width: 360px; margin: 20vh auto; padding: 0 16px; }
 .login input { width: 100%; font: inherit; padding: 12px; border: 2px solid var(--ink); border-radius: 10px; margin: 8px 0 12px; }
 .kbd { font-size: 14px; color: var(--muted); }
+
+/* ── 우수 조 투표 결과 ─────────────────────── */
+.vote-top { display: flex; justify-content: space-between; align-items: baseline; padding: 16px; margin-bottom: 10px; border-radius: 14px; background: var(--mine); }
+.vote-top b { font-size: 40px; }
+.vote-top span { font-size: 20px; font-weight: 700; }
+
+/* ── 운세 카드 ─────────────────────────────── */
+.f-flip { perspective: 800px; margin: 12px auto 0; width: 200px; height: 280px; }
+.f-back { width: 100%; height: 100%; border-radius: 16px; background: var(--accent); color: #fff; font-size: 96px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.f-flip.spin .f-back { animation: f-spin 1.5s ease-in-out; }
+@keyframes f-spin { from { transform: rotateY(0); } to { transform: rotateY(720deg); } }
+.f-card { border: 2px solid var(--ink); border-radius: 16px; padding: 20px; background: var(--card); animation: f-in .4s ease-out; }
+@keyframes f-in { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
+.f-title { font-size: 26px; font-weight: 800; margin: 0 0 12px; }
+.f-card dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; }
+.f-card dt { font-weight: 800; color: var(--muted); }
+.f-card dd { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .f-flip.spin .f-back, .f-card { animation: none; } }
