@@ -13,7 +13,9 @@ const URL_ = process.argv[2];
 const DEVICES = Number(process.argv[3] || 60);
 const MINUTES = Number(process.argv[4] || 5);
 const BURST_AT = Number(process.argv[5] || 60) * 1000;
-const KEY = process.env.ADMIN_KEY;
+// 관리자 비밀번호: 환경변수 ADMIN_KEY, 없으면 저장소 맨 위 .admin_key 파일(깃에 올라가지 않음)
+const keyFile = require('path').join(__dirname, '..', '.admin_key');
+const KEY = process.env.ADMIN_KEY || (require('fs').existsSync(keyFile) ? require('fs').readFileSync(keyFile, 'utf8').trim() : '');
 const POLL_MS = 3000, JITTER_MS = 500, BURST_SPREAD_MS = 5000, TIMEOUT_MS = 15000;
 const PROGRAM = 'game_reaction', STEP = 0;
 if (!URL_ || !KEY) {
