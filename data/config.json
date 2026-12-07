@@ -5,13 +5,14 @@
   "pollJitterMs": 500,
   "aggPollMs": 2000,
   "lateAcceptMs": 10000,
+  "shakeThreshold": 15,
   "scoring": {
     "rankPoints": [10, 7, 5, 3],
     "otherPoints": 1,
     "excludedPoints": 0,
     "minResponses": 2
   },
-  "programs": ["lobby", "vote", "fortune", "game_quiz", "game_ten", "game_reaction", "end"],
+  "programs": ["lobby", "vote", "fortune", "game_quiz", "game_zoom", "game_price", "game_balance", "game_ten", "game_reaction", "game_shake", "end"],
   "programNames": {
     "lobby": "대기",
     "vote": "우수 조 투표",

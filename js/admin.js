@@ -49,17 +49,25 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     return {};
   }
 
+  // 같은 문제 안에서 단계를 바꿀 때는 payload(예: 밸런스 게임 생존자)를 그대로 넘기고 결과만 뺀다
+  function basePayload() {
+    const p = Object.assign({}, state.payload);
+    delete p.result;
+    return p;
+  }
   async function goPhase(phase) {
     if (phase === 'result') {
       // 결과는 방금 집계한 최신 응답으로 계산한다
       const a = await Api.admin('agg', { program: state.program, step: state.step });
-      return setState(state.program, state.step, 'result', { result: computeResult(a) });
+      return setState(state.program, state.step, 'result', Object.assign(basePayload(), { result: computeResult(a) }));
     }
-    return setState(state.program, state.step, phase);
+    return setState(state.program, state.step, phase, basePayload());
   }
+  // 다음 문제로 갈 때 게임이 넘길 값이 있으면 stepPayload 로 받는다 (밸런스 게임 생존자)
   function goStep(step) {
     if (step < 0 || step >= stepsOf(state.program)) return;
-    setState(state.program, step, 'ready');
+    const mod = AdminGames[state.program];
+    setState(state.program, step, 'ready', mod && mod.stepPayload ? mod.stepPayload(state, step) : {});
   }
   // 마감 잠금: 게임이 closeLockUntil 을 주면 응답 중에 그 시각까지 마감 버튼을 잠근다 (7-8)
   function closeLockLeft() {
@@ -71,6 +79,9 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   // 스페이스: 단계 순서대로, result 다음에는 다음 문제 (마감 잠금 중이면 넘어가지 않음)
   function nextStage() {
     if (closeLockLeft() > 0) return;
+    // 게임이 끝났으면(밸런스 게임 종료) 다음 문제로 넘어가지 않는다
+    const mod = AdminGames[state.program];
+    if (state.phase === 'result' && mod && mod.canAdvance && !mod.canAdvance(state)) return;
     const i = PHASES.indexOf(state.phase);
     if (i < PHASES.length - 1) return goPhase(PHASES[i + 1]);
     if (state.step + 1 < stepsOf(state.program)) return goStep(state.step + 1);
@@ -199,7 +210,10 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
 
   // ── 7. 도구 버튼 ────────────────────────────────────────────
   $('redo').addEventListener('click', async () => {
+    // 다시 하기: 서버가 payload 를 비우므로, 넘겨받은 값(생존자 등)이 있으면 다시 넣는다
+    const keep = basePayload();
     state = await Api.admin('redo', { program: state.program, step: state.step });
+    if (Object.keys(keep).length) state = await Api.admin('admin_set', { program: state.program, step: state.step, phase: 'ready', payload: keep });
     drawAll();
     refreshAgg();
   });

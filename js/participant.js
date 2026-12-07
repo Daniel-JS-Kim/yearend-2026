@@ -99,6 +99,8 @@ window.Games = window.Games || {};
   function drawDefault(s) {
     if (s.program === 'lobby') {
       main.innerHTML = `<p class="p-big">잠시 후 시작합니다</p><p class="p-sub" style="text-align:center">${team}조로 참여 중</p>`;
+      // 대기 중에 게임 사진을 미리 받아 둔다 (6-1)
+      ['zoom', 'price'].forEach(k => (games[k] || []).forEach(q => { new Image().src = q.img; }));
       return;
     }
     if (s.program === 'end') {

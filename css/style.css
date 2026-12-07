@@ -133,3 +133,16 @@ button.danger.armed { background: var(--bad); color: #fff; }
 .pad.early { background: #fff4e5; border-color: var(--warn); color: var(--warn); }
 /* 관리자: 잠긴 마감 버튼 */
 .phase-bar button.locked { border-style: dashed; color: var(--muted); }
+
+/* ── 확대 사진 · 가격 맞히기 · 밸런스 ─────────── */
+.zoom-box { width: 100%; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 16px; border: 2px solid var(--line); background: #fff; margin: 8px 0; }
+.zoom-box img { width: 100%; height: 100%; object-fit: cover; display: block; will-change: transform; }
+.price-box { width: 70%; max-width: 280px; margin: 8px auto 0; aspect-ratio: 1 / 1; border-radius: 16px; overflow: hidden; border: 2px solid var(--line); background: #fff; }
+.price-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.price-input { display: flex; align-items: center; gap: 8px; }
+.price-input input { flex: 1; min-width: 0; font: inherit; font-size: 26px; font-weight: 800; text-align: right; padding: 12px 14px; border: 2px solid var(--ink); border-radius: 12px; }
+.price-input span { font-size: 22px; font-weight: 800; }
+.bal-grid { display: grid; gap: 12px; margin-top: 12px; }
+.bal-grid button { min-height: 96px; font-size: 22px; font-weight: 800; line-height: 1.3; padding: 12px 16px; }
+.bal-grid button small { display: block; font-size: 15px; color: inherit; opacity: .7; }
+.best-banner .code { display: inline-block; margin-top: 8px; font-size: 48px; letter-spacing: 8px; }
