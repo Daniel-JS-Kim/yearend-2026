@@ -69,6 +69,7 @@ window.Games = window.Games || {};
   const ctx = {
     get team() { return team; },
     device: Api.deviceId, config, games, esc, toast, Api,
+    resultTable: (result, unit) => drawResultTable(result, unit),
     submit(value, extra) {
       Api.submit({ team, program: state.program, step: state.step, value, extra: extra || {}, rev: state.rev });
     }
@@ -76,11 +77,17 @@ window.Games = window.Games || {};
 
   // ── 6. 기본 화면 (게임 모듈이 없을 때) ─────────────────────────
   const PHASE_TEXT = { ready: '곧 시작합니다', open: '응답을 받고 있습니다', closed: '마감되었습니다', result: '결과 발표' };
-  function drawResultTable(result) {
+  // unit: 기록 뒤에 붙일 단위 (예: 'ms', '초', '%')
+  function drawResultTable(result, unit) {
     if (!result || !result.ranks) return '';
-    let html = '<table class="rank-table"><tr><th>순위</th><th>조</th><th>기록</th><th>점수</th></tr>';
+    let html = '';
+    // 개인 최고 기록이 이 기기면 크게 알린다 (best.device 는 기기 번호 앞 4자리)
+    if (result.best && String(Api.deviceId).slice(0, 4) === result.best.device) {
+      html += `<div class="best-banner">🏆 최고 기록! ${esc(result.best.record)}${unit || ''}</div>`;
+    }
+    html += '<table class="rank-table"><tr><th>순위</th><th>조</th><th>기록</th><th>점수</th></tr>';
     result.ranks.forEach(r => {
-      html += `<tr class="${r.team === team ? 'mine' : ''}"><td>${r.rank}위</td><td>${r.team}조</td><td>${esc(r.record)}</td><td>+${r.points}</td></tr>`;
+      html += `<tr class="${r.team === team ? 'mine' : ''}"><td>${r.rank}위</td><td>${r.team}조</td><td>${esc(r.record)}${unit || ''}</td><td>+${r.points}</td></tr>`;
     });
     (result.excluded || []).forEach(t => {
       html += `<tr class="${t === team ? 'mine' : ''}"><td>-</td><td>${t}조</td><td colspan="2">참여 인원 부족</td></tr>`;

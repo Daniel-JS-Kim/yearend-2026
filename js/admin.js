@@ -61,12 +61,45 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     if (step < 0 || step >= stepsOf(state.program)) return;
     setState(state.program, step, 'ready');
   }
-  // 스페이스: 단계 순서대로, result 다음에는 다음 문제
+  // 마감 잠금: 게임이 closeLockUntil 을 주면 응답 중에 그 시각까지 마감 버튼을 잠근다 (7-8)
+  function closeLockLeft() {
+    const mod = AdminGames[state.program];
+    if (state.phase !== 'open' || !mod || !mod.closeLockUntil) return 0;
+    return Math.max(0, mod.closeLockUntil(state, { config, games }) - Date.now());
+  }
+
+  // 스페이스: 단계 순서대로, result 다음에는 다음 문제 (마감 잠금 중이면 넘어가지 않음)
   function nextStage() {
+    if (closeLockLeft() > 0) return;
     const i = PHASES.indexOf(state.phase);
     if (i < PHASES.length - 1) return goPhase(PHASES[i + 1]);
     if (state.step + 1 < stepsOf(state.program)) return goStep(state.step + 1);
   }
+
+  // 단계 버튼: 이벤트는 한 번만 (위임). 잠긴 마감 버튼은 1초 길게 누르면 바로 마감
+  let holdTimer = null;
+  $('phase-bar').addEventListener('click', e => {
+    const b = e.target.closest('[data-ph]');
+    if (!b) return;
+    if (b.dataset.ph === 'closed' && closeLockLeft() > 0) return;
+    goPhase(b.dataset.ph);
+  });
+  $('phase-bar').addEventListener('pointerdown', e => {
+    const b = e.target.closest('[data-ph="closed"]');
+    if (!b || closeLockLeft() <= 0) return;
+    holdTimer = setTimeout(() => goPhase('closed'), 1000);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev =>
+    $('phase-bar').addEventListener(ev, () => clearTimeout(holdTimer)));
+
+  function drawLockInfo() {
+    const left = closeLockLeft();
+    $('lock-info').textContent = left > 0 ? `마감 버튼은 ${Math.ceil(left / 1000)}초 뒤에 켜집니다 (급하면 1초 길게 누르기)` : '';
+    // 잠금이 풀리는 순간 버튼 모양도 바꾼다
+    const cb = document.querySelector('[data-ph="closed"]');
+    if (cb) cb.classList.toggle('locked', left > 0);
+  }
+  setInterval(drawLockInfo, 500);
 
   // ── 4. 왼쪽: 프로그램 목록 · 문제 번호 ─────────────────────────
   function drawLeft() {
@@ -86,9 +119,13 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     $('now').textContent = names[state.program] || state.program;
     $('now-sub').textContent = `${PHASE_NAMES[state.phase]} · rev ${state.rev}` + (stepsOf(state.program) > 1 ? ` · 문제 ${state.step + 1}` : '');
     const showPhases = state.program !== 'lobby' && state.program !== 'end';
-    $('phase-bar').innerHTML = showPhases ? PHASES.map(p =>
-      `<button data-ph="${p}" class="${p === state.phase ? 'on' : ''}">${PHASE_NAMES[p]}</button>`).join('') : '';
-    $('phase-bar').querySelectorAll('[data-ph]').forEach(b => b.addEventListener('click', () => goPhase(b.dataset.ph)));
+    // 버튼 줄은 바뀔 때만 다시 그린다 (길게 누르는 중에 버튼이 바뀌지 않도록)
+    const locked = closeLockLeft() > 0;
+    const cls = p => [p === state.phase ? 'on' : '', p === 'closed' && locked ? 'locked' : ''].filter(Boolean).join(' ');
+    const bar = showPhases ? PHASES.map(p =>
+      `<button data-ph="${p}" class="${cls(p)}">${PHASE_NAMES[p]}</button>`).join('') : '';
+    if ($('phase-bar').innerHTML !== bar) $('phase-bar').innerHTML = bar;
+    drawLockInfo();
     $('redo').classList.toggle('hidden', !showPhases);
 
     const c = $('center');

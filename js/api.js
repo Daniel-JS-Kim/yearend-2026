@@ -120,7 +120,7 @@
           else if (answer !== undefined) row.correct = r.extra.choice === answer;
           return row;
         });
-      return { devicesByTeam, responses, totals: mockTotals(), drawCount: Object.keys(M.read('draws') || {}).length };
+      return { devicesByTeam, responses, answer, totals: mockTotals(), drawCount: Object.keys(M.read('draws') || {}).length };
     },
     // 운세 뽑기: 같은 기기는 처음 문구, 아니면 아직 안 뽑힌 문구 중 하나(모두 뽑혔으면 전체에서)
     draw(b) {
