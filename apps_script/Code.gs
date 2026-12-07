@@ -11,7 +11,7 @@
 
 // ── 1. 설정 ─────────────────────────────────────────────────
 var SHEETS = {
-  state: ['rev', 'program', 'step', 'phase', 'phaseAt', 'payload', 'live', 'updated_at'],
+  state: ['rev', 'program', 'step', 'phase', 'phaseAt', 'payload', 'live', 'updated_at', 'epoch'],
   devices: ['device_id', 'team', 'joined_at', 'last_join_at'],
   responses: ['ts', 'device_id', 'team', 'program', 'step', 'value', 'extra'],
   results: ['key', 'program', 'step', 'team_points', 'updated_at'],
@@ -67,8 +67,26 @@ function withLock(fn) {
 function validDevice(d) { return typeof d === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(d); }
 function validTeam(t) { return t === Math.floor(t) && t >= 1 && t <= teamCount(); }
 
+// 응답 캐시 키: 문제 + 기기마다 한 칸이라 서로 겹치지 않아 잠금이 필요 없다
+// epoch 는 전체 초기화 때 1씩 늘려, 그 전 캐시 응답을 한꺼번에 무시한다
+function respKey(epoch, program, step, device) { return ['r', epoch, program, step, device].join('|'); }
+function cacheGetAll(keys) {
+  var cache = CacheService.getScriptCache();
+  var outAll = {};
+  for (var i = 0; i < keys.length; i += 100) {
+    var part = cache.getAll(keys.slice(i, i + 100));
+    Object.keys(part).forEach(function (k) { outAll[k] = part[k]; });
+  }
+  return outAll;
+}
+function cacheRemoveAll(keys) {
+  var cache = CacheService.getScriptCache();
+  for (var i = 0; i < keys.length; i += 100) cache.removeAll(keys.slice(i, i + 100));
+}
+function deviceIds() { return rows('devices').map(function (r) { return String(r[0]); }); }
+
 // ── 4. 진행 상태: 캐시에서 읽고, 없으면 시트에서 ─────────────────────
-function defaultState() { return { rev: 0, program: 'lobby', step: 0, phase: 'ready', phaseAt: Date.now(), payload: {}, live: {} }; }
+function defaultState() { return { rev: 0, program: 'lobby', step: 0, phase: 'ready', phaseAt: Date.now(), payload: {}, live: {}, epoch: 0 }; }
 function readState() {
   var cache = CacheService.getScriptCache();
   var c = cache.get('state');
@@ -78,14 +96,14 @@ function readState() {
   if (v.length >= 2 && v[1][0] !== '') {
     var r = v[1];
     s = { rev: Number(r[0]), program: String(r[1]), step: Number(r[2]), phase: String(r[3]), phaseAt: Number(r[4]),
-          payload: JSON.parse(r[5] || '{}'), live: JSON.parse(r[6] || '{}') };
+          payload: JSON.parse(r[5] || '{}'), live: JSON.parse(r[6] || '{}'), epoch: Number(r[8] || 0) };
   }
   cache.put('state', JSON.stringify(s), CACHE_SEC);
   return s;
 }
 function writeState(s) {
-  sheet('state').getRange(2, 1, 1, 8).setValues([[s.rev, s.program, s.step, s.phase, s.phaseAt,
-    JSON.stringify(s.payload), JSON.stringify(s.live), new Date()]]);
+  sheet('state').getRange(2, 1, 1, 9).setValues([[s.rev, s.program, s.step, s.phase, s.phaseAt,
+    JSON.stringify(s.payload), JSON.stringify(s.live), new Date(), s.epoch || 0]]);
   CacheService.getScriptCache().put('state', JSON.stringify(s), CACHE_SEC);
 }
 
@@ -136,23 +154,26 @@ function submit(b) {
   var same = s.program === b.program && s.step === b.step;
   var lateOk = s.phase === 'closed' && Date.now() - s.phaseAt <= LATE_MS;
   if (!same || !(s.phase === 'open' || lateOk)) return { ok: false, reason: 'closed' };
-  var value = JSON.stringify(b.value === undefined ? null : b.value);
-  var extra = JSON.stringify(b.extra || {});
-  if (value.length > 200 || extra.length > 500) return { ok: false, reason: 'invalid' };
+  var rec = { ts: Date.now(), device_id: b.device_id, team: b.team, program: b.program, step: b.step,
+              value: b.value === undefined ? null : b.value, extra: b.extra || {} };
+  var json = JSON.stringify(rec);
+  if (json.length > 1000) return { ok: false, reason: 'invalid' };
 
-  return withLock(function () {
-    // 값은 JSON 문자열로 저장: 숫자 · 문자 구분이 유지되고, = 로 시작하지 않아 수식으로 읽히지 않는다
-    sheet('responses').appendRow([Date.now(), b.device_id, b.team, b.program, b.step, value, extra]);
-    // 가격 맞히기는 조별 제출값을 live 로 알린다 (rev 그대로)
-    if (b.program === 'game_price') {
+  // 잠금 없이 캐시에 기기별 한 칸 (같은 기기가 다시 보내면 덮어써 마지막 것만 남는다)
+  // 시트로 옮겨 적는 일은 관리자 집계(agg)가 한다
+  CacheService.getScriptCache().put(respKey(s.epoch || 0, b.program, b.step, b.device_id), json, CACHE_SEC);
+
+  // 가격 맞히기는 조별 제출값을 live 로 알린다 (rev 그대로). 상태를 고쳐 써야 해서 잠금이 필요하다
+  if (b.program === 'game_price') {
+    withLock(function () {
       var st = readState();
       st.live = st.live || {};
       st.live.price = st.live.price || {};
       st.live.price[b.team] = b.value;
       writeState(st);
-    }
-    return { ok: true };
-  });
+    });
+  }
+  return { ok: true };
 }
 
 function draw(b) {
@@ -183,7 +204,8 @@ function adminSet(b) {
       rev: s.rev + 1, program: b.program, step: Number(b.step), phase: b.phase,
       phaseAt: (moved || s.phase !== b.phase) ? Date.now() : s.phaseAt,
       payload: b.payload || {},
-      live: moved ? {} : (s.live || {})
+      live: moved ? {} : (s.live || {}),
+      epoch: s.epoch || 0
     };
     // 결과 공개: 문제별 점수를 덮어쓰고(두 번 눌러도 한 번만 반영) 누적 점수를 붙인다
     if (b.phase === 'result' && next.payload.result) {
@@ -209,13 +231,42 @@ function agg(b) {
   var key = { game_quiz: 'quiz', game_zoom: 'zoom', game_price: 'price' }[b.program];
   var answer = key && answers[key] ? answers[key][b.step] : undefined;
 
-  // 기기별 마지막 응답만
-  var last = {};
-  rows('responses').forEach(function (r) {
-    if (r[3] !== b.program || Number(r[4]) !== Number(b.step)) return;
-    if (!last[r[1]] || Number(r[0]) >= last[r[1]].ts) {
-      last[r[1]] = { device: r[1], team: Number(r[2]), ts: Number(r[0]), value: JSON.parse(r[5]), extra: JSON.parse(r[6] || '{}') };
+  // 1) 캐시에서 접속 기기 전체의 응답을 한 번에 읽는다
+  var epoch = readState().epoch || 0;
+  var cached = cacheGetAll(deviceIds().map(function (d) { return respKey(epoch, b.program, b.step, d); }));
+  var fromCache = {};
+  Object.keys(cached).forEach(function (k) { var r = JSON.parse(cached[k]); fromCache[r.device_id] = r; });
+
+  // 2) 시트에 있는 응답(기기별 마지막)을 읽고, 캐시에만 있는 새 응답을 시트로 옮겨 적는다
+  //    잠금을 못 얻으면 이번에는 옮겨 적기만 건너뛴다 (2초 뒤 다음 집계에서 다시)
+  var lock = LockService.getScriptLock();
+  var locked = lock.tryLock(LOCK_MS);
+  var fromSheet = {};
+  try {
+    rows('responses').forEach(function (r) {
+      if (r[3] !== b.program || Number(r[4]) !== Number(b.step)) return;
+      var rec = { ts: Number(r[0]), device_id: String(r[1]), team: Number(r[2]), value: JSON.parse(r[5]), extra: JSON.parse(r[6] || '{}') };
+      if (!fromSheet[rec.device_id] || rec.ts >= fromSheet[rec.device_id].ts) fromSheet[rec.device_id] = rec;
+    });
+    if (locked) {
+      var newRows = Object.keys(fromCache).map(function (d) { return fromCache[d]; })
+        .filter(function (r) { return !fromSheet[r.device_id] || r.ts > fromSheet[r.device_id].ts; })
+        // 값은 JSON 문자열로 저장: 숫자 · 문자 구분이 유지되고, = 로 시작하지 않아 수식으로 읽히지 않는다
+        .map(function (r) { return [r.ts, r.device_id, r.team, r.program, r.step, JSON.stringify(r.value), JSON.stringify(r.extra)]; });
+      if (newRows.length) {
+        var sh = sheet('responses');
+        sh.getRange(sh.getLastRow() + 1, 1, newRows.length, 7).setValues(newRows);
+      }
     }
+  } finally { if (locked) lock.releaseLock(); }
+
+  // 3) 기기별로 캐시 · 시트 중 더 늦은 것 (캐시가 지워져도 시트 것이 남는다)
+  var last = {};
+  [fromSheet, fromCache].forEach(function (src) {
+    Object.keys(src).forEach(function (d) {
+      var r = src[d];
+      if (!last[d] || r.ts >= last[d].ts) last[d] = { device: d, team: Number(r.team), ts: r.ts, value: r.value, extra: r.extra || {} };
+    });
   });
   var responses = Object.keys(last).map(function (d) {
     var row = last[d];
@@ -238,6 +289,8 @@ function redo(b) {
   var r = withLock(function () {
     removeRows('responses', function (r) { return !(r[3] === b.program && Number(r[4]) === Number(b.step)); });
     removeRows('results', function (r) { return r[0] !== b.program + '|' + b.step; });
+    var epoch = readState().epoch || 0;
+    cacheRemoveAll(deviceIds().map(function (d) { return respKey(epoch, b.program, Number(b.step), d); }));
     return { ok: true };
   });
   if (r.ok === false) return r;
@@ -249,13 +302,23 @@ function reset(b) {
     var s = readState();
     return redo({ program: s.program, step: s.step });
   }
+  // 부하 시험 기기(load-로 시작)만 접속 기기 목록에서 지운다
+  if (b.scope === 'load') {
+    return withLock(function () {
+      removeRows('devices', function (r) { return String(r[0]).indexOf('load-') !== 0; });
+      return { ok: true };
+    });
+  }
   // 전체 초기화: 접속 기기 목록은 남긴다 (참석자 휴대폰은 조를 기억하고 있으므로)
+  // epoch 를 올려 캐시에 남은 예전 응답을 모두 무시한다
   return withLock(function () {
     ['responses', 'results', 'adjustments', 'fortune_draws', 'log'].forEach(function (name) {
       removeRows(name, function () { return false; });
     });
+    var old = readState();
     var s = defaultState();
-    s.rev = readState().rev + 1;
+    s.rev = old.rev + 1;
+    s.epoch = (old.epoch || 0) + 1;
     writeState(s);
     return { ok: true };
   });

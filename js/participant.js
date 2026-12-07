@@ -57,7 +57,7 @@ window.Games = window.Games || {};
     main.querySelectorAll('[data-team]').forEach(b => b.addEventListener('click', () => {
       team = Number(b.dataset.team);
       Api.store.set('team', team);
-      Api.join(team);
+      ensureJoined();
       drawnRev = -1;
       render();
     }));
@@ -133,6 +133,7 @@ window.Games = window.Games || {};
       if (s.rev !== drawnRev) render();
       else if (liveChanged && window.Games[s.program] && window.Games[s.program].onLive) window.Games[s.program].onLive(s, ctx);
       Api.flush(); // 대기열에 남은 응답이 있으면 다시 보낸다
+      ensureJoined(); // 참가 등록이 아직 안 됐으면 다시 (서버는 등록된 기기의 응답만 집계)
     }
     drawHead();
     timer = setTimeout(poll, pollMs + (Math.random() * 2 - 1) * jitter);
@@ -140,8 +141,21 @@ window.Games = window.Games || {};
   // 화면이 다시 켜지면 기다리지 않고 바로 조회
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') poll(); });
 
-  // ── 9. 시작 ────────────────────────────────────────────────
-  if (team) Api.join(team); // 다시 접속해도 접속 기기 수에 잡히도록
+  // ── 9. 참가 등록: 성공할 때까지 조회마다 다시 시도 ──────────────────
+  // joined 에 등록된 조 번호를 기억한다. 조를 바꾸면 다시 등록된다
+  let joining = false;
+  function ensureJoined() {
+    if (!team || joining || Api.store.get('joined') === team) return;
+    joining = true;
+    Api.join(team).then(res => {
+      joining = false;
+      if (res && res.ok) Api.store.set('joined', team);
+    });
+  }
+
+  // ── 10. 시작 ───────────────────────────────────────────────
+  Api.store.del('joined'); // 다시 접속하면 한 번 더 등록 (서버 목록이 초기화됐을 수 있음)
+  ensureJoined();
   render();
   poll();
 })();

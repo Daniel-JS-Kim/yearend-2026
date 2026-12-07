@@ -49,15 +49,31 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // ── 3. 조회 부하 + 일제 제출 ─────────────────────────────────
   const polls = [];
   const submits = []; // 기기별 { attempts, ok, busy, ms }
+  const joins = [];   // 기기별 { attempts, ok }
   const end = Date.now() + MINUTES * 60000;
   const start = Date.now();
 
   async function deviceLoop(i) {
     const id = 'load-' + String(i).padStart(3, '0');
-    await sleep(Math.random() * POLL_MS); // 시작을 흩뜨림
+    // 참가 등록: 처음 20초 안에 흩어서, 실패하면 1·2·4·8초 뒤 다시 (응답은 등록된 기기만 집계됨)
+    await sleep(Math.random() * 20000);
+    const j = { id, attempts: 0, ok: false };
+    for (const d of [0, 1000, 2000, 4000, 8000]) {
+      await sleep(d);
+      j.attempts++;
+      const r = await post({ a: 'join', device_id: id, team: (i % 8) + 1 });
+      if (r.net && r.body.ok) { j.ok = true; break; }
+    }
+    joins.push(j);
     let submitted = false;
     while (Date.now() < end) {
       polls.push(await getState());
+      // 참석자 화면과 같이: 참가 등록이 안 됐으면 조회할 때마다 다시 시도
+      if (!j.ok) {
+        j.attempts++;
+        const r = await post({ a: 'join', device_id: id, team: (i % 8) + 1 });
+        if (r.net && r.body.ok) { j.ok = true; j.lateAt = Math.round((Date.now() - start) / 1000); }
+      }
       // 제출 시점이 지나면 0~5초 사이 한 번 제출 (조회와 따로 진행)
       if (!submitted && Date.now() - start >= BURST_AT) {
         submitted = true;
@@ -92,9 +108,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // ── 4. 결과 정리 ──────────────────────────────────────────
   const pct = (a, b) => (b ? (a / b * 100).toFixed(2) : '0.00') + '%';
   const q = (arr, p) => { const s = arr.slice().sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : 0; };
+  const joinRetry = joins.filter(j => j.ok && j.attempts > 1).length;
+  const joinLost = joins.filter(j => !j.ok).length;
+  const lateJoins = joins.filter(j => j.lateAt).map(j => j.lateAt);
+  console.log(`\n[참가 등록] ${joins.length}대 | 재시도 뒤 성공 ${joinRetry}(그중 조회 중 재시도로 성공 ${lateJoins.length}, 늦어도 시작 ${lateJoins.length ? Math.max(...lateJoins) : 0}초), 최종 실패 ${joinLost} | 최대 시도 ${Math.max(...joins.map(j => j.attempts))}회 | ${ts()}`);
   const pollMs = polls.filter(p => p.net).map(p => p.ms);
   const pollFail = polls.filter(p => !p.net).length;
-  console.log(`\n[조회] ${polls.length}건 | 실패 ${pollFail}건 (${pct(pollFail, polls.length)}) | 응답시간 중앙값 ${q(pollMs, 0.5)}ms, 95% ${q(pollMs, 0.95)}ms, 최대 ${Math.max(0, ...pollMs)}ms | ${ts()}`);
+  console.log(`[조회] ${polls.length}건 | 실패 ${pollFail}건 (${pct(pollFail, polls.length)}) | 응답시간 중앙값 ${q(pollMs, 0.5)}ms, 95% ${q(pollMs, 0.95)}ms, 최대 ${Math.max(0, ...pollMs)}ms | ${ts()}`);
 
   const firstOk = submits.filter(s => s.ok && s.attempts === 1).length;
   const retryOk = submits.filter(s => s.ok && s.attempts > 1).length;
@@ -113,6 +133,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const passPoll = pollFail / Math.max(1, polls.length) < 0.01;
   console.log(`\n판정 | 조회 실패율 1% 미만: ${passPoll ? '통과' : '미달'} | 모든 응답 저장: ${saved === DEVICES ? '통과' : '미달'} | ${ts()}`);
   await post({ a: 'redo', key: KEY, program: PROGRAM, step: STEP });
+  await post({ a: 'reset', key: KEY, scope: 'load' });
   await post({ a: 'admin_set', key: KEY, program: 'lobby', step: 0, phase: 'ready', payload: {} });
-  console.log(`정리 | 시험 응답 삭제, 대기 화면으로 복귀 | ${ts()}`);
+  console.log(`정리 | 시험 응답 · 시험 기기 삭제, 대기 화면으로 복귀 | ${ts()}`);
 })();

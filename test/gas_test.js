@@ -40,7 +40,8 @@ function makeSheet() {
         for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) if (data[row - 1 + i]) data[row - 1 + i][col - 1 + j] = '';
       }
     }),
-    appendRow: r => { const n = lastRow(); data.splice(n, 0, r.map(coerce)); }
+    appendRow: r => { const n = lastRow(); data.splice(n, 0, r.map(coerce)); },
+    getLastRow: () => lastRow()
   };
 }
 const sheets = {};
@@ -52,7 +53,9 @@ const ctx = {
     insertSheet: n => (sheets[n] = makeSheet())
   }) },
   CacheService: { getScriptCache: () => ({
-    get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; }
+    get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; },
+    getAll: ks => Object.fromEntries(ks.filter(k => k in cache).map(k => [k, cache[k]])),
+    removeAll: ks => ks.forEach(k => { delete cache[k]; })
   }) },
   LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
   PropertiesService: { getScriptProperties: () => ({ getProperties: () => Object.assign({}, props) }) },
@@ -94,9 +97,16 @@ sub('tabC', 3, 'game_quiz', 0, 2, { choice: 2 });
 check('다른 문제 번호 제출 거절', sub('tabA', 1, 'game_quiz', 1, 2, { choice: 2 }).reason, 'closed');
 admin('admin_set', { program: 'game_quiz', step: 0, phase: 'closed' });
 check('마감 직후 늦은 응답 받음', sub('tabB', 1, 'game_quiz', 0, 2, { choice: 2 }).ok, true);
+sub('ghost', 2, 'game_quiz', 0, 2, { choice: 2 }); // 참가 등록 안 한 기기 (마감 직후라 받아는 줌)
 g = admin('agg', { program: 'game_quiz', step: 0 });
 check('기기별 마지막 응답 · 정답 판정', g.responses.map(r => `${r.device}:${r.value}:${r.correct}`).sort(), ['tabA:2:true', 'tabB:2:true', 'tabC:2:true']);
 check('정답 번호', g.answer, 2);
+check('집계 때 시트로 옮겨 적음(기기당 한 줄)', sheets.responses.data.slice(1).filter(r => r[3] === 'game_quiz' && r.some(c => c !== '')).length, 3);
+admin('agg', { program: 'game_quiz', step: 0 });
+check('다시 집계해도 시트 줄 늘지 않음', sheets.responses.data.slice(1).filter(r => r[3] === 'game_quiz').length, 3);
+Object.keys(cache).filter(k => k.startsWith('r|')).forEach(k => delete cache[k]); // 캐시가 통째로 지워진 경우
+g = admin('agg', { program: 'game_quiz', step: 0 });
+check('캐시 지워져도 시트 백업으로 집계', g.responses.map(r => `${r.device}:${r.value}`).sort(), ['tabA:2', 'tabB:2', 'tabC:2']);
 // 관리자 화면이 scoring.js 로 계산해 보내는 결과를 흉내
 const result = { ranks: [{ team: 1, rank: 1, record: 100, points: 10 }], excluded: [3] };
 let st = admin('admin_set', { program: 'game_quiz', step: 0, phase: 'result', payload: { result } });
@@ -150,6 +160,13 @@ admin('reset', { scope: 'all' });
 g = admin('agg', { program: 'game_quiz', step: 0 });
 check('전체 초기화: 점수 0 · 뽑기 0 · 기기 남음', [g.totals[1], g.drawCount, g.devicesByTeam[1]], [0, 0, 2]);
 check('전체 초기화: 상태 lobby', get('state').program, 'lobby');
+check('전체 초기화: epoch 증가', JSON.parse(cache.state).epoch, 1);
+admin('admin_set', { program: 'game_quiz', step: 0, phase: 'open' });
+cache['r|0|game_quiz|0|tabA'] = JSON.stringify({ ts: 1, device_id: 'tabA', team: 1, program: 'game_quiz', step: 0, value: 1, extra: { choice: 1 } }); // 초기화 전 캐시 응답이 남은 경우
+check('초기화 전 캐시 응답은 무시', admin('agg', { program: 'game_quiz', step: 0 }).responses.length, 0);
+['load-001', 'load-002'].forEach(d => post({ a: 'join', device_id: d, team: 2 }));
+admin('reset', { scope: 'load' });
+check('부하 시험 기기만 지움', admin('agg', { program: 'lobby', step: 0 }).devicesByTeam, { 1: 2, 3: 1 });
 props.CLOSE_AT = '2000-01-01T00:00:00+09:00';
 delete cache.props;
 check('CLOSE_AT 지나면 참가 거절', post({ a: 'join', device_id: 'tabA', team: 1 }).reason, 'closed');
