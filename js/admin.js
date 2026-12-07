@@ -67,7 +67,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   function goStep(step) {
     if (step < 0 || step >= stepsOf(state.program)) return;
     const mod = AdminGames[state.program];
-    setState(state.program, step, 'ready', mod && mod.stepPayload ? mod.stepPayload(state, step) : {});
+    return setState(state.program, step, 'ready', mod && mod.stepPayload ? mod.stepPayload(state, step) : {});
   }
   // 마감 잠금: 게임이 closeLockUntil 을 주면 응답 중에 그 시각까지 마감 버튼을 잠근다 (7-8)
   function closeLockLeft() {
@@ -77,15 +77,50 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   }
 
   // 스페이스: 단계 순서대로, result 다음에는 다음 문제 (마감 잠금 중이면 넘어가지 않음)
+  // 서버 응답을 기다리는 동안(1~2초) 다시 눌러 두 단계가 넘어가지 않게 막는다
+  let advancing = false;
   function nextStage() {
-    if (closeLockLeft() > 0) return;
+    if (advancing || closeLockLeft() > 0) return;
+    if (state.program === 'lobby' || state.program === 'end') return;
     // 게임이 끝났으면(밸런스 게임 종료) 다음 문제로 넘어가지 않는다
     const mod = AdminGames[state.program];
     if (state.phase === 'result' && mod && mod.canAdvance && !mod.canAdvance(state)) return;
     const i = PHASES.indexOf(state.phase);
-    if (i < PHASES.length - 1) return goPhase(PHASES[i + 1]);
-    if (state.step + 1 < stepsOf(state.program)) return goStep(state.step + 1);
+    let p = null;
+    if (i < PHASES.length - 1) p = goPhase(PHASES[i + 1]);
+    else if (state.step + 1 < stepsOf(state.program)) p = goStep(state.step + 1);
+    if (!p) return;
+    advancing = true;
+    drawNextBtn();
+    Promise.resolve(p).finally(() => { advancing = false; drawNextBtn(); });
   }
+
+  // 큰 «다음 단계» 버튼: 지금 눌러야 할 것을 글자로 보여 준다
+  function nextLabel() {
+    if (state.program === 'end') return null;
+    if (state.program === 'lobby') return { text: '왼쪽 목록에서 첫 프로그램을 고르세요', ok: false };
+    if (advancing) return { text: '처리 중…', ok: false };
+    const mod = AdminGames[state.program];
+    const n = stepsOf(state.program);
+    if (state.phase === 'ready') return { text: n > 1 ? `▶ 시작 (문제 ${state.step + 1}/${n} 응답 받기)` : '▶ 시작 (응답 받기)', ok: true };
+    if (state.phase === 'open') {
+      const left = closeLockLeft();
+      return left > 0 ? { text: `■ 응답 마감 (${Math.ceil(left / 1000)}초 뒤 가능)`, ok: false } : { text: '■ 응답 마감', ok: true };
+    }
+    if (state.phase === 'closed') return { text: '결과 공개', ok: true };
+    if (mod && mod.canAdvance && !mod.canAdvance(state)) return { text: '게임 끝 · 왼쪽에서 다음 프로그램을 고르세요', ok: false };
+    if (state.step + 1 < n) return { text: `다음 문제 (${state.step + 2}/${n}) ▶`, ok: true };
+    return { text: '끝 · 왼쪽에서 다음 프로그램을 고르세요', ok: false };
+  }
+  function drawNextBtn() {
+    const b = $('next-btn');
+    const l = nextLabel();
+    b.classList.toggle('hidden', !l);
+    if (!l) return;
+    b.textContent = l.text;
+    b.disabled = !l.ok;
+  }
+  $('next-btn').addEventListener('click', () => nextStage());
 
   // 단계 버튼: 이벤트는 한 번만 (위임). 잠긴 마감 버튼은 1초 길게 누르면 바로 마감
   let holdTimer = null;
@@ -109,6 +144,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     // 잠금이 풀리는 순간 버튼 모양도 바꾼다
     const cb = document.querySelector('[data-ph="closed"]');
     if (cb) cb.classList.toggle('locked', left > 0);
+    drawNextBtn(); // 마감 남은 초 표시
   }
   setInterval(drawLockInfo, 500);
 
