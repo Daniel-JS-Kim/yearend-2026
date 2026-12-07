@@ -1,0 +1,164 @@
+// 점수 계산 시험: scoring.js 결과를 손 계산 값과 대조한다 (설계 문서 9장)
+// 실행: node test/scoring_test.js
+const S = require('../js/scoring.js');
+
+const now = () => new Date().toTimeString().slice(0, 8);
+let pass = 0, fail = 0;
+
+// 결과와 손 계산 값을 JSON 으로 비교해 일치 여부를 출력 (반복 비교라 함수로 둠)
+function check(name, actual, expected) {
+  const ok = JSON.stringify(actual) === JSON.stringify(expected);
+  ok ? pass++ : fail++;
+  console.log(`${ok ? '일치  ' : '불일치'} | ${name}`);
+  if (!ok) console.log('   결과:', JSON.stringify(actual), '\n   기대:', JSON.stringify(expected));
+}
+// 순위표를 '조:기록:순위:점수' 문자열로 줄여 비교하기 쉽게
+const brief = ranks => ranks.map(r => `${r.team}:${r.record}:${r.rank}:${r.points}`);
+
+// ── 1. 반응 속도: 평균 ms, 작을수록 좋음, 공동 순위, 응답 부족 조 ─────────
+// 손 계산: 3조 220 → 1위 10점 / 1조 250, 2조 250 → 공동 2위 7점 / 5조 310 → 4위 3점
+//         6조 350 → 5위 1점 / 7조 500 → 6위 1점 / 4조 응답 1개 → 제외
+const reaction = [
+  { device: 'd101', team: 1, value: 200 }, { device: 'd102', team: 1, value: 300 },
+  { device: 'd201', team: 2, value: 250 }, { device: 'd202', team: 2, value: 250 },
+  { device: 'd301', team: 3, value: 180 }, { device: 'd302', team: 3, value: 220 }, { device: 'd303', team: 3, value: 260 },
+  { device: 'd401', team: 4, value: 150 },
+  { device: 'd501', team: 5, value: 300 }, { device: 'd502', team: 5, value: 320 },
+  { device: 'd601', team: 6, value: 350 }, { device: 'd602', team: 6, value: 350 },
+  { device: 'd701', team: 7, value: 500 }, { device: 'd702', team: 7, value: 500 }
+];
+const r1 = S.scoreGame('game_reaction', reaction);
+console.log(`\n[1] 반응 속도 | 응답 ${reaction.length}개 | ${now()}`);
+console.table(r1.ranks);
+check('순위 · 점수', brief(r1.ranks), ['3:220:1:10', '1:250:2:7', '2:250:2:7', '5:310:4:3', '6:350:5:1', '7:500:6:1']);
+check('제외 조', r1.excluded, [4]);
+// 개인 최고는 응답 부족으로 빠진 4조(150ms)도 개인 기록이라 포함된다
+check('개인 최고 기록', r1.best, { device: 'd401', record: 150 });
+
+// ── 2. 10초 멈추기: 평균 오차, 부동소수점 반올림 ──────────────────────
+// 손 계산: 1조 오차 0.05, 0.10 → 평균 0.075 → 0.08 / 2조 0.00, 0.08 → 0.04 / 3조 0.30, 0.30 → 0.30
+const ten = [
+  { device: 'e101', team: 1, value: 9.95 }, { device: 'e102', team: 1, value: 10.10 },
+  { device: 'e201', team: 2, value: 10.00 }, { device: 'e202', team: 2, value: 9.92 },
+  { device: 'e301', team: 3, value: 10.30 }, { device: 'e302', team: 3, value: 9.70 }
+];
+const r2 = S.scoreGame('game_ten', ten);
+console.log(`\n[2] 10초 멈추기 | 응답 ${ten.length}개 | ${now()}`);
+console.table(r2.ranks);
+check('순위 · 점수', brief(r2.ranks), ['2:0.04:1:10', '1:0.08:2:7', '3:0.3:3:5']);
+check('개인 최고 기록', r2.best, { device: 'e201', record: 0 });
+
+// ── 3. 객관식 퀴즈: 정답률, 공동 1위 다음은 3위 ─────────────────────
+// 손 계산: 2조 2/2 100, 3조 2/2 100 → 공동 1위 / 1조 2/3 66.7 → 3위 5점 / 5조 0/2 → 4위 3점 / 4조 1개 → 제외
+const quiz = [
+  { device: 'q101', team: 1, correct: true }, { device: 'q102', team: 1, correct: true }, { device: 'q103', team: 1, correct: false },
+  { device: 'q201', team: 2, correct: true }, { device: 'q202', team: 2, correct: true },
+  { device: 'q301', team: 3, correct: true }, { device: 'q302', team: 3, correct: true },
+  { device: 'q401', team: 4, correct: true },
+  { device: 'q501', team: 5, correct: false }, { device: 'q502', team: 5, correct: false }
+];
+const r3 = S.scoreGame('game_quiz', quiz);
+console.log(`\n[3] 객관식 퀴즈 | 응답 ${quiz.length}개 | ${now()}`);
+console.table(r3.ranks);
+check('순위 · 점수', brief(r3.ranks), ['2:100:1:10', '3:100:1:10', '1:66.7:3:5', '5:0:4:3']);
+check('제외 조', r3.excluded, [4]);
+check('퀴즈는 개인 최고 없음', r3.best, null);
+
+// ── 4. 확대 사진 퀴즈: 개인 점수 = 정답이면 max(0, 100 − 초×5) ─────────
+// 손 계산: 1조 (4초 정답 80, 오답 0) → 40 / 2조 (2.5초 정답 87.5, 30초 정답 0) → 43.75 → 43.8
+const zoom = [
+  { device: 'z101', team: 1, value: 4, correct: true }, { device: 'z102', team: 1, value: 3, correct: false },
+  { device: 'z201', team: 2, value: 2.5, correct: true }, { device: 'z202', team: 2, value: 30, correct: true }
+];
+const r4 = S.scoreGame('game_zoom', zoom);
+console.log(`\n[4] 확대 사진 | 응답 ${zoom.length}개 | ${now()}`);
+console.table(r4.ranks);
+check('순위 · 점수', brief(r4.ranks), ['2:43.8:1:10', '1:40:2:7']);
+check('개인 최고 기록', r4.best, { device: 'z201', record: 87.5 });
+
+// ── 5. 휴대폰 흔들기: 센서 없는 기기는 집계 제외 ─────────────────────
+// 손 계산: 1조 30, 40 → 35 / 3조 35, 35 → 35 (공동 1위) / 2조 유효 1개 → 제외
+const shake = [
+  { device: 's101', team: 1, value: 30 }, { device: 's102', team: 1, value: 40 }, { device: 's103', team: 1, value: 0, extra: { unsupported: true } },
+  { device: 's201', team: 2, value: 50 }, { device: 's202', team: 2, value: 0, extra: { unsupported: true } },
+  { device: 's301', team: 3, value: 35 }, { device: 's302', team: 3, value: 35 }
+];
+const r5 = S.scoreGame('game_shake', shake);
+console.log(`\n[5] 흔들기 | 응답 ${shake.length}개 | ${now()}`);
+console.table(r5.ranks);
+check('순위 · 점수', brief(r5.ranks), ['1:35:1:10', '3:35:1:10']);
+check('제외 조', r5.excluded, [2]);
+
+// ── 6. 가격 맞히기: 조의 마지막 제출, 응답 1개도 인정 ──────────────────
+// 손 계산: 1조 마지막(ts 20) 오차 100 / 2조 100 → 공동 1위 / 3조 2000 → 3위 5점
+const price = [
+  { device: 'p101', team: 1, ts: 10, error: 500 }, { device: 'p102', team: 1, ts: 20, error: 100 },
+  { device: 'p201', team: 2, ts: 15, error: 100 },
+  { device: 'p301', team: 3, ts: 12, error: 2000 }
+];
+const r6 = S.scoreGame('game_price', price);
+console.log(`\n[6] 가격 맞히기 | 응답 ${price.length}개 | ${now()}`);
+console.table(r6.ranks);
+check('순위 · 점수', brief(r6.ranks), ['1:100:1:10', '2:100:1:10', '3:2000:3:5']);
+
+// ── 7. 우수 조 투표: 상위 2개조, 공동이면 함께 ──────────────────────
+// 손 계산 A: 5조 3표, 3조 2표, 1조 1표 → 상위 5조, 3조
+// 손 계산 B: 2조 2표, 3조 2표, 4조 1표 → 공동 1위 둘, 4조는 3위라 빠짐
+const vA = S.scoreVote([3, 3, 5, 5, 5, 1].map(v => ({ value: v })));
+const vB = S.scoreVote([2, 2, 3, 3, 4].map(v => ({ value: v })));
+console.log(`\n[7] 우수 조 투표 | ${now()}`);
+console.table(vA.votes);
+check('상위 2개조 (A)', vA.top.map(r => r.team), [5, 3]);
+check('공동 1위 (B)', vB.top.map(r => r.team), [2, 3]);
+
+// ── 8. 밸런스 게임 ──────────────────────────────────────────────
+const devs = n => Array.from({ length: n }, (_, i) => 'b' + String(i + 1).padStart(2, '0'));
+const pick = (list, v) => list.map(d => ({ device: d, value: v }));
+console.log(`\n[8] 밸런스 게임 | ${now()}`);
+
+// 8-1. 첫 문제 a 3명, b 7명 → 소수 a 3명 생존, 3대 이하라 종료
+const d10 = devs(10);
+const b1 = S.scoreBalance(null, pick(d10.slice(0, 3), 'a').concat(pick(d10.slice(3), 'b')), false);
+check('첫 문제 소수 생존 · 종료', [b1.countA, b1.countB, b1.survivors.length, b1.finished], [3, 7, 3, true]);
+
+// 8-2. 직전 생존 4명(b01~b04) 중 b01·b02 a, b03 b, b04 무응답, 참가 대상 아닌 b09 b
+//      → a 2, b 1 → b03만 생존(b04 무응답 탈락, b09 무시)
+const prev4 = devs(4);
+const b2 = S.scoreBalance(prev4, [
+  { device: 'b01', value: 'a' }, { device: 'b02', value: 'a' }, { device: 'b03', value: 'b' }, { device: 'b09', value: 'b' }
+], false);
+check('무응답 탈락 · 대상 외 무시', [b2.countA, b2.countB, b2.survivors], [2, 1, ['b03']]);
+
+// 8-3. 2 대 2 동수 → 모두 생존 / 8-4. 전원 a → 모두 생존
+const b3 = S.scoreBalance(prev4, pick(prev4.slice(0, 2), 'a').concat(pick(prev4.slice(2), 'b')), false);
+const b4 = S.scoreBalance(prev4, pick(prev4, 'a'), false);
+check('동수면 모두 생존', b3.survivors, prev4);
+check('한쪽 0명이면 모두 생존', b4.survivors, prev4);
+
+// 8-5. 아무도 안 고름 → 문제 무효, 직전 생존자 유지
+const b5 = S.scoreBalance(['b01', 'b02', 'b05', 'b06', 'b07'], [], false);
+check('생존자 0명이면 무효', [b5.voided, b5.survivors.length], [true, 5]);
+
+// 8-6. 마지막 문제면 생존자가 많아도 종료
+const b6 = S.scoreBalance(d10, pick(d10, 'a'), true);
+check('마지막 문제 종료', [b6.survivors.length, b6.finished], [10, true]);
+
+// ── 9. 확인 번호: 4자리, 같은 기기는 늘 같은 번호 ─────────────────────
+// 60대 가상 UUID 로 겹침 수를 본다 (겹치면 관리자 화면이 표시하는 규칙)
+const crypto = require('crypto');
+const ids = Array.from({ length: 60 }, () => crypto.randomUUID());
+const codes = ids.map(S.confirmCode);
+const dup = codes.length - new Set(codes).size;
+console.log(`\n[9] 확인 번호 | 예: ${ids[0].slice(0, 8)}… → ${codes[0]} | 60대 중 겹침 ${dup}건 | ${now()}`);
+check('4자리 · 재계산 동일', [codes.every(c => /^\d{4}$/.test(c)), S.confirmCode(ids[0]) === codes[0]], [true, true]);
+
+// ── 10. 누적 점수: 문제별 점수 합 + 수동 조정 ─────────────────────────
+// 손 계산(8개조): 1조 7+5-1 = 11 / 2조 7+10 = 17 / 3조 10+10+5 = 25 / 4조 0 / 5조 3+3 = 6
+//                6조 1 / 7조 1 / 8조 0
+const tot = S.totals(8, [r1.ranks, r3.ranks], [{ team: 3, delta: 5 }, { team: 1, delta: -1 }]);
+console.log(`\n[10] 누적 점수 | ${now()}`);
+console.table(tot);
+check('누적 점수', tot, { 1: 11, 2: 17, 3: 25, 4: 0, 5: 6, 6: 1, 7: 1, 8: 0 });
+
+// ── 결과 요약 ──────────────────────────────────────────────────
+console.log(`\n결과 | 일치 ${pass}건, 불일치 ${fail}건 | ${now()}`);

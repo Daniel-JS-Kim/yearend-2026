@@ -1,0 +1,140 @@
+// 참석자 화면 (설계 문서 6-1)
+// 상태를 3초(±0.5초) 간격으로 조회하고, rev 가 바뀔 때만 화면을 다시 그린다.
+// 게임별 화면은 js/games/*.js 가 window.Games[program] 에 등록한다. 없으면 기본 화면을 그린다.
+window.Games = window.Games || {};
+
+(async function () {
+  const $ = id => document.getElementById(id);
+  const main = $('main');
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // ── 1. 데이터 불러오기 ─────────────────────────────────────
+  const { config, games } = await Api.loadData();
+  const names = config.programNames;
+  const params = new URLSearchParams(location.search);
+  const pollMs = params.get('fast') === '1' ? 500 : config.pollMs;
+  const jitter = params.get('fast') === '1' ? 0 : config.pollJitterMs;
+
+  let team = Api.store.get('team');
+  let state = null;       // 마지막으로 받은 상태
+  let drawnRev = -1;      // 마지막으로 그린 rev
+  let netOk = true;
+
+  // ── 2. 상단 표시: 조 번호 · 연결 상태 ─────────────────────────
+  function drawHead() {
+    $('team-label').textContent = team ? `${team}조` : '';
+    const pending = Api.pendingCount();
+    const net = $('net');
+    if (!netOk) { net.textContent = '연결 확인 중…'; net.className = 'p-net warn'; }
+    else if (pending) { net.textContent = '다시 보내는 중'; net.className = 'p-net warn'; }
+    else { net.textContent = Api.MOCK ? '목업 모드' : ''; net.className = 'p-net'; }
+    // 투표가 열려 있는 동안은 조 바꾸기를 숨긴다
+    const voteOpen = state && state.program === 'vote' && state.phase === 'open';
+    $('change-team').classList.toggle('hidden', !team || voteOpen);
+  }
+
+  // ── 3. 제출 결과 알림 ───────────────────────────────────────
+  // 화면 안에 id="toast" 칸이 있으면 거기에 표시한다
+  function toast(text, kind) {
+    const el = $('toast');
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'toast' + (kind ? ' ' + kind : '');
+  }
+  Api.onQueue(ev => {
+    if (ev.type === 'queued') toast('제출했습니다');
+    if (ev.type === 'retrying') toast('다시 보내는 중…', 'warn');
+    if (ev.type === 'saved') toast('제출했습니다 ✓');
+    if (ev.type === 'rejected') toast('마감 뒤에 도착해 반영되지 않았습니다', 'bad');
+    drawHead();
+  });
+
+  // ── 4. 조 선택 화면 ─────────────────────────────────────────
+  function drawTeamSelect() {
+    let html = `<p class="p-title">몇 조인가요?</p><p class="p-sub">앉은 테이블의 조 번호를 눌러 주세요.</p><div class="team-grid">`;
+    for (let t = 1; t <= config.teamCount; t++) html += `<button data-team="${t}">${t}조</button>`;
+    main.innerHTML = html + '</div>';
+    main.querySelectorAll('[data-team]').forEach(b => b.addEventListener('click', () => {
+      team = Number(b.dataset.team);
+      Api.store.set('team', team);
+      Api.join(team);
+      drawnRev = -1;
+      render();
+    }));
+    drawHead();
+  }
+  $('change-team').addEventListener('click', () => { team = null; Api.store.del('team'); drawTeamSelect(); });
+
+  // ── 5. 게임 화면에 넘겨줄 도구 ───────────────────────────────
+  const ctx = {
+    get team() { return team; },
+    device: Api.deviceId, config, games, esc, toast, Api,
+    submit(value, extra) {
+      Api.submit({ team, program: state.program, step: state.step, value, extra: extra || {}, rev: state.rev });
+    }
+  };
+
+  // ── 6. 기본 화면 (게임 모듈이 없을 때) ─────────────────────────
+  const PHASE_TEXT = { ready: '곧 시작합니다', open: '응답을 받고 있습니다', closed: '마감되었습니다', result: '결과 발표' };
+  function drawResultTable(result) {
+    if (!result || !result.ranks) return '';
+    let html = '<table class="rank-table"><tr><th>순위</th><th>조</th><th>기록</th><th>점수</th></tr>';
+    result.ranks.forEach(r => {
+      html += `<tr class="${r.team === team ? 'mine' : ''}"><td>${r.rank}위</td><td>${r.team}조</td><td>${esc(r.record)}</td><td>+${r.points}</td></tr>`;
+    });
+    (result.excluded || []).forEach(t => {
+      html += `<tr class="${t === team ? 'mine' : ''}"><td>-</td><td>${t}조</td><td colspan="2">참여 인원 부족</td></tr>`;
+    });
+    html += '</table>';
+    if (result.totals) html += `<p class="p-sub" style="margin-top:16px">우리 조 누적 점수: <b>${result.totals[team] || 0}점</b></p>`;
+    return html;
+  }
+  function drawDefault(s) {
+    if (s.program === 'lobby') {
+      main.innerHTML = `<p class="p-big">잠시 후 시작합니다</p><p class="p-sub" style="text-align:center">${team}조로 참여 중</p>`;
+      return;
+    }
+    if (s.program === 'end') {
+      main.innerHTML = `<p class="p-big">함께해 주셔서 감사합니다</p>`;
+      return;
+    }
+    main.innerHTML = `<p class="p-title">${esc(names[s.program] || s.program)}</p>
+      <p><span class="phase-tag">${PHASE_TEXT[s.phase] || s.phase}</span></p>
+      ${s.phase === 'result' ? drawResultTable(s.payload.result) : ''}
+      <div id="toast" class="hidden"></div>`;
+  }
+
+  // ── 7. 화면 그리기 ──────────────────────────────────────────
+  function render() {
+    if (!team) return drawTeamSelect();
+    if (!state) { main.innerHTML = '<p class="p-big">불러오는 중…</p>'; drawHead(); return; }
+    drawnRev = state.rev;
+    const mod = window.Games[state.program];
+    if (mod) mod.render(main, state, ctx);
+    else drawDefault(state);
+    drawHead();
+  }
+
+  // ── 8. 상태 조회 반복 ───────────────────────────────────────
+  let timer = null;
+  async function poll() {
+    clearTimeout(timer);
+    const s = await Api.getState().then(x => { netOk = true; return x; }, () => { netOk = false; return null; });
+    if (s) {
+      const liveChanged = state && JSON.stringify(s.live) !== JSON.stringify(state.live);
+      state = s;
+      if (s.rev !== drawnRev) render();
+      else if (liveChanged && window.Games[s.program] && window.Games[s.program].onLive) window.Games[s.program].onLive(s, ctx);
+      Api.flush(); // 대기열에 남은 응답이 있으면 다시 보낸다
+    }
+    drawHead();
+    timer = setTimeout(poll, pollMs + (Math.random() * 2 - 1) * jitter);
+  }
+  // 화면이 다시 켜지면 기다리지 않고 바로 조회
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') poll(); });
+
+  // ── 9. 시작 ────────────────────────────────────────────────
+  if (team) Api.join(team); // 다시 접속해도 접속 기기 수에 잡히도록
+  render();
+  poll();
+})();

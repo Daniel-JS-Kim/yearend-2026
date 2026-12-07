@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>진행 관리</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="login hidden" id="login">
+  <p class="p-title">진행자 로그인</p>
+  <input id="key" type="password" placeholder="관리자 비밀번호" autocomplete="off">
+  <button class="primary" id="login-btn" style="width:100%">들어가기</button>
+  <p class="muted" id="login-hint"></p>
+</div>
+<div class="a-app hidden" id="app">
+  <section class="a-col a-left">
+    <h2>프로그램</h2>
+    <div class="prog-list" id="prog-list"></div>
+    <div class="step-nav" id="step-nav">
+      <button id="step-prev">◀</button>
+      <span id="step-label"></span>
+      <button id="step-next">▶</button>
+    </div>
+    <p class="kbd">스페이스: 다음 단계 · ←→: 문제 이동</p>
+  </section>
+  <section class="a-col a-center">
+    <p class="now" id="now"></p>
+    <p class="now-sub" id="now-sub"></p>
+    <div class="phase-bar" id="phase-bar"></div>
+    <div class="tools">
+      <button id="redo">이 문제 다시 하기</button>
+      <button id="reset-all" class="danger">전체 초기화</button>
+    </div>
+    <div id="center"></div>
+  </section>
+  <section class="a-col a-right">
+    <h2>조별 점수</h2>
+    <div id="scores"></div>
+  </section>
+</div>
+<script src="vendor/qrcode.min.js"></script>
+<script src="js/scoring.js"></script>
+<script src="js/api.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>

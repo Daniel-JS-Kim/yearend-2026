@@ -1,0 +1,28 @@
+{
+  "teamCount": 8,
+  "webAppUrl": "",
+  "pollMs": 3000,
+  "pollJitterMs": 500,
+  "aggPollMs": 2000,
+  "lateAcceptMs": 10000,
+  "scoring": {
+    "rankPoints": [10, 7, 5, 3],
+    "otherPoints": 1,
+    "excludedPoints": 0,
+    "minResponses": 2
+  },
+  "programs": ["lobby", "vote", "fortune", "game_quiz", "game_ten", "game_reaction", "end"],
+  "programNames": {
+    "lobby": "대기",
+    "vote": "우수 조 투표",
+    "fortune": "운세 뽑기",
+    "game_reaction": "반응 속도",
+    "game_ten": "10초 멈추기",
+    "game_shake": "휴대폰 흔들기",
+    "game_balance": "밸런스 게임",
+    "game_price": "가격 맞히기",
+    "game_quiz": "객관식 퀴즈",
+    "game_zoom": "확대 사진 퀴즈",
+    "end": "마무리"
+  }
+}

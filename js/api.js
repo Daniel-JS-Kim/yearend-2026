@@ -1,0 +1,215 @@
+// 서버 호출 모듈 (설계 문서 5장, 8장)
+// - 실제 모드: Apps Script 웹 앱 호출
+// - 목업 모드(?mock=1): 같은 브라우저의 localStorage 를 서버 삼아 같은 규칙으로 흉내
+// 저장소를 Firebase 로 바꾸게 되면 이 파일만 바꾼다.
+(function () {
+  const params = new URLSearchParams(location.search);
+  const MOCK = params.get('mock') === '1';
+
+  // ── 1. 기기 쪽 저장 공간 ─────────────────────────────────────
+  // 목업 모드는 탭마다 다른 기기로 보이도록 sessionStorage 를 쓴다
+  const deviceStore = MOCK ? sessionStorage : localStorage;
+  const store = {
+    get: k => JSON.parse(deviceStore.getItem(k) || 'null'),
+    set: (k, v) => deviceStore.setItem(k, JSON.stringify(v)),
+    del: k => deviceStore.removeItem(k)
+  };
+
+  // 기기 번호: 목업에서 &dev=이름 이 있으면 그 이름
+  function makeUUID() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    const b = crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  }
+  let deviceId = (MOCK && params.get('dev')) || store.get('device_id');
+  if (!deviceId) deviceId = makeUUID();
+  store.set('device_id', deviceId);
+
+  // ── 2. 설정 · 데이터 불러오기 ────────────────────────────────
+  const data = { config: null, games: null, answers: null };
+  async function loadData() {
+    const get = p => fetch(p, { cache: 'no-cache' }).then(r => r.json());
+    data.config = await get('data/config.json');
+    data.games = await get('data/games.json');
+    if (MOCK) data.answers = await get('data/answers_mock.json');
+    return data;
+  }
+
+  // ── 3. 목업 서버: localStorage 를 시트 대신 쓴다 ────────────────
+  const M = {
+    read: k => JSON.parse(localStorage.getItem('mock_' + k) || 'null'),
+    write: (k, v) => localStorage.setItem('mock_' + k, JSON.stringify(v))
+  };
+  function mockDefaultState() {
+    return { rev: 0, program: 'lobby', step: 0, phase: 'ready', phaseAt: Date.now(), payload: {}, live: {} };
+  }
+  function mockTotals() {
+    const results = M.read('results') || {};
+    const lists = Object.keys(results).map(k => results[k]);
+    return Scoring.totals(data.config.teamCount, lists, M.read('adjustments') || []);
+  }
+  const mockServer = {
+    state() {
+      return M.read('state') || mockDefaultState();
+    },
+    join(b) {
+      const devices = M.read('devices') || {};
+      const prev = devices[b.device_id];
+      devices[b.device_id] = { team: b.team, joined_at: prev ? prev.joined_at : Date.now(), last_join_at: Date.now() };
+      M.write('devices', devices);
+      return { ok: true };
+    },
+    submit(b) {
+      const s = mockServer.state();
+      const same = s.program === b.program && s.step === b.step;
+      const lateOk = s.phase === 'closed' && Date.now() - s.phaseAt <= data.config.lateAcceptMs;
+      if (!same || !(s.phase === 'open' || lateOk)) return { ok: false, reason: 'closed' };
+      // 같은 기기 · 같은 문제는 마지막 것만 남긴다
+      const resp = M.read('responses') || {};
+      resp[`${b.program}|${b.step}|${b.device_id}`] = { ts: Date.now(), device_id: b.device_id, team: b.team, program: b.program, step: b.step, value: b.value, extra: b.extra || {} };
+      M.write('responses', resp);
+      // 가격 맞히기는 조별 제출값을 live 로 알린다 (rev 그대로)
+      if (b.program === 'game_price') {
+        s.live = s.live || {};
+        s.live.price = Object.assign({}, s.live.price, { [b.team]: b.value });
+        M.write('state', s);
+      }
+      return { ok: true };
+    },
+    admin_set(b) {
+      const s = mockServer.state();
+      const moved = s.program !== b.program || s.step !== b.step;
+      const next = {
+        rev: s.rev + 1, program: b.program, step: b.step, phase: b.phase,
+        phaseAt: (moved || s.phase !== b.phase) ? Date.now() : s.phaseAt,
+        payload: b.payload || {},
+        live: moved ? {} : (s.live || {})
+      };
+      // 결과 공개: 문제별 점수를 덮어쓰고(두 번 눌러도 한 번만 반영) 누적 점수를 붙인다
+      if (b.phase === 'result' && next.payload.result) {
+        if (next.payload.result.ranks) {
+          const results = M.read('results') || {};
+          results[`${b.program}|${b.step}`] = next.payload.result.ranks.map(r => ({ team: r.team, points: r.points }));
+          M.write('results', results);
+        }
+        next.payload.result.totals = mockTotals();
+      }
+      M.write('state', next);
+      M.write('log', (M.read('log') || []).concat([{ ts: Date.now(), action: 'admin_set', detail: `${b.program} ${b.step} ${b.phase}` }]));
+      return next;
+    },
+    agg(b) {
+      const devices = M.read('devices') || {};
+      const devicesByTeam = {};
+      Object.keys(devices).forEach(d => { const t = devices[d].team; devicesByTeam[t] = (devicesByTeam[t] || 0) + 1; });
+      const resp = M.read('responses') || {};
+      const key = data.answers && { game_quiz: 'quiz', game_zoom: 'zoom', game_price: 'price' }[b.program];
+      const answer = key ? (data.answers[key] || [])[b.step] : undefined;
+      const responses = Object.keys(resp).map(k => resp[k])
+        .filter(r => r.program === b.program && r.step === b.step)
+        .map(r => {
+          const row = { device: r.device_id, team: r.team, ts: r.ts, value: r.value, extra: r.extra };
+          if (answer !== undefined && b.program === 'game_price') row.error = Math.abs(r.value - answer);
+          else if (answer !== undefined) row.correct = r.extra.choice === answer;
+          return row;
+        });
+      return { devicesByTeam, responses, totals: mockTotals() };
+    },
+    score(b) {
+      M.write('adjustments', (M.read('adjustments') || []).concat([{ ts: Date.now(), team: b.team, delta: b.delta }]));
+      return mockTotals();
+    },
+    redo(b) {
+      const resp = M.read('responses') || {};
+      Object.keys(resp).forEach(k => { if (resp[k].program === b.program && resp[k].step === b.step) delete resp[k]; });
+      M.write('responses', resp);
+      const results = M.read('results') || {};
+      delete results[`${b.program}|${b.step}`];
+      M.write('results', results);
+      return mockServer.admin_set({ program: b.program, step: b.step, phase: 'ready', payload: {} });
+    },
+    reset(b) {
+      if (b.scope === 'step') {
+        const s = mockServer.state();
+        return mockServer.redo({ program: s.program, step: s.step });
+      }
+      // 전체 초기화: 접속 기기 목록은 남긴다 (참석자 휴대폰은 조를 기억하고 있으므로)
+      ['responses', 'results', 'adjustments', 'draws', 'log'].forEach(k => localStorage.removeItem('mock_' + k));
+      const s = mockDefaultState();
+      s.rev = mockServer.state().rev + 1;
+      M.write('state', s);
+      return { ok: true };
+    }
+  };
+
+  // ── 4. 호출: 목업이면 목업 서버, 아니면 Apps Script ────────────────
+  // POST 는 text/plain 으로 보낸다 (application/json 은 사전 요청이 생겨 Apps Script 가 못 받음)
+  function call(action, body) {
+    if (MOCK) return Promise.resolve(mockServer[action](body || {}));
+    const url = data.config.webAppUrl;
+    if (action === 'state') return fetch(`${url}?a=state&t=${Date.now()}`).then(r => r.json());
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ a: action }, body))
+    }).then(r => r.json());
+  }
+
+  // ── 5. 재전송 대기열 (8-2) ───────────────────────────────────
+  // 같은 문제의 응답은 하나만 둔다. 서버가 ok 든 거절이든 답하면 지운다.
+  // 네트워크 실패는 1·2·4초 뒤 다시 보내고, 그 뒤에는 flush() 가 불릴 때마다 다시 보낸다.
+  const listeners = [];
+  const queue = () => store.get('queue') || {};
+  const notify = ev => listeners.forEach(fn => fn(ev, Object.keys(queue()).length));
+  const sending = {};
+
+  function sendOne(key, tries) {
+    const item = queue()[key];
+    if (!item || sending[key]) return;
+    sending[key] = true;
+    call('submit', item).then(res => {
+      sending[key] = false;
+      const q = queue();
+      // 보내는 사이 새 응답으로 바뀌었으면 그대로 두고 다시 보낸다
+      if (q[key] && q[key].qid !== item.qid) return sendOne(key, 0);
+      delete q[key];
+      store.set('queue', q);
+      notify(res.ok ? { type: 'saved', item } : { type: 'rejected', item, reason: res.reason });
+    }, () => {
+      sending[key] = false;
+      notify({ type: 'retrying', item });
+      const delays = [1000, 2000, 4000];
+      if (tries < delays.length) setTimeout(() => sendOne(key, tries + 1), delays[tries]);
+    });
+  }
+  // flush 로 다시 보낼 때는 1·2·4초 단계를 다시 밟지 않는다(tries = 3)
+  function flush() {
+    Object.keys(queue()).forEach(k => sendOne(k, 3));
+  }
+
+  function submit(body) {
+    const key = `${body.program}|${body.step}`;
+    const q = queue();
+    q[key] = Object.assign({}, body, { device_id: deviceId, qid: makeUUID() });
+    store.set('queue', q);
+    notify({ type: 'queued', item: q[key] });
+    sendOne(key, 0);
+  }
+  window.addEventListener('online', flush);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') flush(); });
+
+  // ── 6. 밖으로 내보내는 것 ─────────────────────────────────────
+  window.Api = {
+    MOCK, deviceId, store, data, loadData,
+    getState: () => call('state'),
+    join: team => call('join', { device_id: deviceId, team }),
+    submit, flush,
+    pendingCount: () => Object.keys(queue()).length,
+    onQueue: fn => listeners.push(fn),
+    draw: () => call('draw', { device_id: deviceId }),
+    admin: (action, body) => call(action, Object.assign({ key: sessionStorage.getItem('admin_key') }, body))
+  };
+})();
