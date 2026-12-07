@@ -90,7 +90,8 @@
         rev: s.rev + 1, program: b.program, step: b.step, phase: b.phase,
         phaseAt: (moved || s.phase !== b.phase) ? Date.now() : s.phaseAt,
         payload: b.payload || {},
-        live: moved ? {} : (s.live || {})
+        live: moved ? {} : (s.live || {}),
+        devEpoch: s.devEpoch || 0
       };
       // 결과 공개: 문제별 점수를 덮어쓰고(두 번 눌러도 한 번만 반영) 누적 점수를 붙인다
       if (b.phase === 'result' && next.payload.result) {
@@ -153,10 +154,20 @@
         const s = mockServer.state();
         return mockServer.redo({ program: s.program, step: s.step });
       }
+      // 접속 기기 목록 비우기: devEpoch 를 올려 열려 있는 휴대폰이 다시 등록하게 한다
+      if (b.scope === 'devices') {
+        localStorage.removeItem('mock_devices');
+        const st = mockServer.state();
+        st.devEpoch = (st.devEpoch || 0) + 1;
+        M.write('state', st);
+        return { ok: true };
+      }
       // 전체 초기화: 접속 기기 목록은 남긴다 (참석자 휴대폰은 조를 기억하고 있으므로)
       ['responses', 'results', 'adjustments', 'draws', 'log'].forEach(k => localStorage.removeItem('mock_' + k));
       const s = mockDefaultState();
-      s.rev = mockServer.state().rev + 1;
+      const old = mockServer.state();
+      s.rev = old.rev + 1;
+      s.devEpoch = old.devEpoch || 0;
       M.write('state', s);
       return { ok: true };
     }

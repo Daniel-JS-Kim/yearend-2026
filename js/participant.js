@@ -80,7 +80,10 @@ window.Games = window.Games || {};
   // unit: 기록 뒤에 붙일 단위 (예: 'ms', '초', '%')
   function drawResultTable(result, unit) {
     if (!result || !result.ranks) return '';
+    // 순위를 매길 조가 없을 때: 아무도 안 했거나, 응답이 2명 미만인 조뿐일 때
+    if (!result.ranks.length && !(result.excluded || []).length) return '<p class="p-big">참여한 조가 없어요</p>';
     let html = '';
+    if (!result.ranks.length) html += '<p class="p-sub">2명 이상 참여한 조가 없어 이번에는 순위가 없어요.</p>';
     // 개인 최고 기록이 이 기기면 크게 알린다 (best.device 는 기기 번호 앞 4자리)
     if (result.best && String(Api.deviceId).slice(0, 4) === result.best.device) {
       html += `<div class="best-banner">🏆 최고 기록! ${esc(result.best.record)}${unit || ''}</div>`;
@@ -187,14 +190,16 @@ window.Games = window.Games || {};
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') poll(); });
 
   // ── 9. 참가 등록: 성공할 때까지 조회마다 다시 시도 ──────────────────
-  // joined 에 등록된 조 번호를 기억한다. 조를 바꾸면 다시 등록된다
+  // joined 에 «조 번호|기기 목록 세대» 를 기억한다. 조를 바꾸거나 목록이 비워지면 다시 등록된다
   let joining = false;
+  // 서버가 접속 기기 목록을 비우면(devEpoch 증가) 다시 등록한다
   function ensureJoined() {
-    if (!team || joining || Api.store.get('joined') === team) return;
+    const want = `${team}|${(state && state.devEpoch) || 0}`;
+    if (!team || joining || Api.store.get('joined') === want) return;
     joining = true;
     Api.join(team).then(res => {
       joining = false;
-      if (res && res.ok) Api.store.set('joined', team);
+      if (res && res.ok) Api.store.set('joined', want);
     });
   }
 

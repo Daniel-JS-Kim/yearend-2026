@@ -228,6 +228,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   function drawResult(result) {
     if (!result) return '';
     if (result.ranks) {
+      if (!result.ranks.length && !(result.excluded || []).length) return '<div class="panel"><h2>결과</h2><p class="now-sub">참여한 조가 없어 순위 · 점수가 없습니다.</p></div>';
       let html = '<div class="panel"><h2>결과</h2><table class="agg-table"><tr><th>순위</th><th>조</th><th>기록</th><th>점수</th></tr>';
       result.ranks.forEach(r => { html += `<tr><td>${r.rank}</td><td>${r.team}조</td><td>${esc(r.record)}</td><td>+${r.points}</td></tr>`; });
       (result.excluded || []).forEach(t => { html += `<tr><td>-</td><td>${t}조</td><td colspan="2">응답 부족</td></tr>`; });
@@ -297,6 +298,25 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     b.classList.remove('armed');
     b.textContent = '전체 초기화';
     await Api.admin('reset', { scope: 'all' });
+    state = await Api.getState();
+    drawAll();
+    refreshAgg();
+  });
+
+  // 접속 기기 목록 비우기 (시험 기기 정리): 3초 안에 한 번 더 눌러야 실행
+  let devArm = null;
+  $('reset-devices').addEventListener('click', async () => {
+    const b = $('reset-devices');
+    if (!b.classList.contains('armed')) {
+      b.classList.add('armed');
+      b.textContent = '정말 비울까요? 한 번 더 누르기';
+      devArm = setTimeout(() => { b.classList.remove('armed'); b.textContent = '접속 기기 목록 비우기'; }, 3000);
+      return;
+    }
+    clearTimeout(devArm);
+    b.classList.remove('armed');
+    b.textContent = '접속 기기 목록 비우기';
+    await Api.admin('reset', { scope: 'devices' });
     state = await Api.getState();
     drawAll();
     refreshAgg();

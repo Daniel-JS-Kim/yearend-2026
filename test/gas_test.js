@@ -167,6 +167,15 @@ check('초기화 전 캐시 응답은 무시', admin('agg', { program: 'game_qui
 ['load-001', 'load-002'].forEach(d => post({ a: 'join', device_id: d, team: 2 }));
 admin('reset', { scope: 'load' });
 check('부하 시험 기기만 지움', admin('agg', { program: 'lobby', step: 0 }).devicesByTeam, { 1: 2, 3: 1 });
+admin('reset', { scope: 'devices' });
+check('접속 기기 목록 비우기', admin('agg', { program: 'lobby', step: 0 }).devicesByTeam, {});
+check('비우면 devEpoch 증가', get('state').devEpoch, 1);
+admin('admin_set', { program: 'vote', step: 0, phase: 'ready' });
+check('상태를 바꿔도 devEpoch 유지', get('state').devEpoch, 1);
+admin('reset', { scope: 'all' });
+check('전체 초기화해도 devEpoch 유지', get('state').devEpoch, 1);
+delete cache.state;
+check('캐시 비어도 시트에서 devEpoch 복구', get('state').devEpoch, 1);
 props.CLOSE_AT = '2000-01-01T00:00:00+09:00';
 delete cache.props;
 check('CLOSE_AT 지나면 참가 거절', post({ a: 'join', device_id: 'tabA', team: 1 }).reason, 'closed');

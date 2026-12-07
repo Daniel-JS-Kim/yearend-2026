@@ -11,7 +11,7 @@
 
 // ── 1. 설정 ─────────────────────────────────────────────────
 var SHEETS = {
-  state: ['rev', 'program', 'step', 'phase', 'phaseAt', 'payload', 'live', 'updated_at', 'epoch'],
+  state: ['rev', 'program', 'step', 'phase', 'phaseAt', 'payload', 'live', 'updated_at', 'epoch', 'devEpoch'],
   devices: ['device_id', 'team', 'joined_at', 'last_join_at'],
   responses: ['ts', 'device_id', 'team', 'program', 'step', 'value', 'extra'],
   results: ['key', 'program', 'step', 'team_points', 'updated_at'],
@@ -86,7 +86,8 @@ function cacheRemoveAll(keys) {
 function deviceIds() { return rows('devices').map(function (r) { return String(r[0]); }); }
 
 // ── 4. 진행 상태: 캐시에서 읽고, 없으면 시트에서 ─────────────────────
-function defaultState() { return { rev: 0, program: 'lobby', step: 0, phase: 'ready', phaseAt: Date.now(), payload: {}, live: {}, epoch: 0 }; }
+// devEpoch: 접속 기기 목록을 비울 때 1 증가. 휴대폰은 이 값이 바뀌면 참가 등록을 다시 한다
+function defaultState() { return { rev: 0, program: 'lobby', step: 0, phase: 'ready', phaseAt: Date.now(), payload: {}, live: {}, epoch: 0, devEpoch: 0 }; }
 function readState() {
   var cache = CacheService.getScriptCache();
   var c = cache.get('state');
@@ -96,14 +97,14 @@ function readState() {
   if (v.length >= 2 && v[1][0] !== '') {
     var r = v[1];
     s = { rev: Number(r[0]), program: String(r[1]), step: Number(r[2]), phase: String(r[3]), phaseAt: Number(r[4]),
-          payload: JSON.parse(r[5] || '{}'), live: JSON.parse(r[6] || '{}'), epoch: Number(r[8] || 0) };
+          payload: JSON.parse(r[5] || '{}'), live: JSON.parse(r[6] || '{}'), epoch: Number(r[8] || 0), devEpoch: Number(r[9] || 0) };
   }
   cache.put('state', JSON.stringify(s), CACHE_SEC);
   return s;
 }
 function writeState(s) {
-  sheet('state').getRange(2, 1, 1, 9).setValues([[s.rev, s.program, s.step, s.phase, s.phaseAt,
-    JSON.stringify(s.payload), JSON.stringify(s.live), new Date(), s.epoch || 0]]);
+  sheet('state').getRange(2, 1, 1, 10).setValues([[s.rev, s.program, s.step, s.phase, s.phaseAt,
+    JSON.stringify(s.payload), JSON.stringify(s.live), new Date(), s.epoch || 0, s.devEpoch || 0]]);
   CacheService.getScriptCache().put('state', JSON.stringify(s), CACHE_SEC);
 }
 
@@ -205,7 +206,8 @@ function adminSet(b) {
       phaseAt: (moved || s.phase !== b.phase) ? Date.now() : s.phaseAt,
       payload: b.payload || {},
       live: moved ? {} : (s.live || {}),
-      epoch: s.epoch || 0
+      epoch: s.epoch || 0,
+      devEpoch: s.devEpoch || 0
     };
     // 결과 공개: 문제별 점수를 덮어쓰고(두 번 눌러도 한 번만 반영) 누적 점수를 붙인다
     if (b.phase === 'result' && next.payload.result) {
@@ -302,6 +304,16 @@ function reset(b) {
     var s = readState();
     return redo({ program: s.program, step: s.step });
   }
+  // 접속 기기 목록 비우기 (시험 기기 정리용). devEpoch 를 올려 열려 있는 휴대폰이 다시 등록하게 한다
+  if (b.scope === 'devices') {
+    return withLock(function () {
+      removeRows('devices', function () { return false; });
+      var s = readState();
+      s.devEpoch = (s.devEpoch || 0) + 1;
+      writeState(s);
+      return { ok: true };
+    });
+  }
   // 부하 시험 기기(load-로 시작)만 접속 기기 목록에서 지운다
   if (b.scope === 'load') {
     return withLock(function () {
@@ -319,6 +331,7 @@ function reset(b) {
     var s = defaultState();
     s.rev = old.rev + 1;
     s.epoch = (old.epoch || 0) + 1;
+    s.devEpoch = old.devEpoch || 0;
     writeState(s);
     return { ok: true };
   });
