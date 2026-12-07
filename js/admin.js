@@ -91,36 +91,63 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     else if (state.step + 1 < stepsOf(state.program)) p = goStep(state.step + 1);
     if (!p) return;
     advancing = true;
-    drawNextBtn();
-    Promise.resolve(p).finally(() => { advancing = false; drawNextBtn(); });
+    drawGuide();
+    Promise.resolve(p).finally(() => { advancing = false; drawGuide(); });
   }
 
-  // 큰 «다음 단계» 버튼: 지금 눌러야 할 것을 글자로 보여 준다
-  function nextLabel() {
-    if (state.program === 'end') return null;
-    if (state.program === 'lobby') return { text: '왼쪽 목록에서 첫 프로그램을 고르세요', ok: false };
-    if (advancing) return { text: '처리 중…', ok: false };
+  // 다음 프로그램으로: 지금 프로그램을 끝난 것으로 표시하고 넘어간다
+  function goProgram(prog) {
+    if (advancing) return;
+    markDone(state.program);
+    advancing = true;
+    drawGuide();
+    Promise.resolve(setState(prog, 0, 'ready')).finally(() => { advancing = false; drawGuide(); });
+  }
+
+  // 끝난 프로그램 표시 (이 노트북 브라우저에만 저장)
+  const doneSet = () => new Set(JSON.parse(localStorage.getItem('admin_done') || '[]'));
+  function markDone(prog) {
+    if (prog === 'lobby' || prog === 'end') return;
+    const d = doneSet();
+    d.add(prog);
+    localStorage.setItem('admin_done', JSON.stringify([...d]));
+  }
+
+  // 진행 안내 카드: 지금 위치 · 휴대폰 화면 · 멘트 · 응답 현황 · 다음 버튼 · 팁 (js/guide.js)
+  let guideNext = null;
+  function drawGuide() {
     const mod = AdminGames[state.program];
-    const n = stepsOf(state.program);
-    if (state.phase === 'ready') return { text: n > 1 ? `▶ 시작 (문제 ${state.step + 1}/${n} 응답 받기)` : '▶ 시작 (응답 받기)', ok: true };
-    if (state.phase === 'open') {
-      const left = closeLockLeft();
-      return left > 0 ? { text: `■ 응답 마감 (${Math.ceil(left / 1000)}초 뒤 가능)`, ok: false } : { text: '■ 응답 마감', ok: true };
+    const g = buildGuide(state, agg, {
+      config, games, names, stepsOf, advancing,
+      // 지금 상태를 진행자 눈높이로
+      phaseNames: { ready: '안내 중 (아직 답 못 함)', open: '응답 받는 중', closed: '마감됨', result: '결과 발표 중' },
+      closeLeft: closeLockLeft,
+      canAdvance: () => !(mod && mod.canAdvance && !mod.canAdvance(state))
+    });
+    $('now').textContent = g.where;
+    $('g-phone').textContent = g.phone;
+    $('g-say').textContent = g.say ? `💬 ${g.say}` : '';
+    $('g-tip').textContent = g.tip ? `💡 ${g.tip}` : '';
+    $('g-progress').classList.toggle('hidden', !g.progress);
+    if (g.progress) {
+      $('g-progress-label').textContent = g.progress.label + (g.progress.done ? ' · 모두 응답했어요' : '');
+      $('g-bar').style.width = (g.progress.of ? Math.min(100, g.progress.n / g.progress.of * 100) : 0) + '%';
+      $('g-progress').classList.toggle('done', !!g.progress.done);
     }
-    if (state.phase === 'closed') return { text: '결과 공개', ok: true };
-    if (mod && mod.canAdvance && !mod.canAdvance(state)) return { text: '게임 끝 · 왼쪽에서 다음 프로그램을 고르세요', ok: false };
-    if (state.step + 1 < n) return { text: `다음 문제 (${state.step + 2}/${n}) ▶`, ok: true };
-    return { text: '끝 · 왼쪽에서 다음 프로그램을 고르세요', ok: false };
-  }
-  function drawNextBtn() {
+    guideNext = g.next;
     const b = $('next-btn');
-    const l = nextLabel();
-    b.classList.toggle('hidden', !l);
-    if (!l) return;
-    b.textContent = l.text;
-    b.disabled = !l.ok;
+    b.classList.toggle('hidden', !g.next);
+    if (g.next) {
+      b.textContent = g.next.label;
+      b.disabled = !g.next.enabled;
+      b.classList.toggle('to-program', g.next.kind === 'program');
+    }
   }
-  $('next-btn').addEventListener('click', () => nextStage());
+  $('next-btn').addEventListener('click', () => {
+    if (!guideNext || !guideNext.enabled) return;
+    if (guideNext.kind === 'program') goProgram(guideNext.program);
+    else nextStage();
+  });
 
   // 단계 버튼: 이벤트는 한 번만 (위임). 잠긴 마감 버튼은 1초 길게 누르면 바로 마감
   let holdTimer = null;
@@ -144,14 +171,18 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     // 잠금이 풀리는 순간 버튼 모양도 바꾼다
     const cb = document.querySelector('[data-ph="closed"]');
     if (cb) cb.classList.toggle('locked', left > 0);
-    drawNextBtn(); // 마감 남은 초 표시
+    drawGuide(); // 마감 남은 초 표시
   }
   setInterval(drawLockInfo, 500);
 
   // ── 4. 왼쪽: 프로그램 목록 · 문제 번호 ─────────────────────────
   function drawLeft() {
-    $('prog-list').innerHTML = config.programs.map(p =>
-      `<button data-p="${p}" class="${p === state.program ? 'on' : ''}">${esc(names[p] || p)}</button>`).join('');
+    if (state.phase === 'result') markDone(state.program);
+    const done = doneSet();
+    $('prog-list').innerHTML = config.programs.map((p, i) => {
+      const mark = p === state.program ? '▶' : (done.has(p) ? '✓' : `${i + 1}`);
+      return `<button data-p="${p}" class="${p === state.program ? 'on' : ''}${done.has(p) && p !== state.program ? ' done' : ''}"><span class="pmark">${mark}</span>${esc(names[p] || p)}</button>`;
+    }).join('');
     $('prog-list').querySelectorAll('[data-p]').forEach(b =>
       b.addEventListener('click', () => setState(b.dataset.p, 0, 'ready')));
     const n = stepsOf(state.program);
@@ -163,7 +194,6 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
 
   // ── 5. 가운데: 현재 상태 · 단계 버튼 · 집계 ────────────────────
   function drawCenter() {
-    $('now').textContent = names[state.program] || state.program;
     $('now-sub').textContent = `${PHASE_NAMES[state.phase]} · rev ${state.rev}` + (stepsOf(state.program) > 1 ? ` · 문제 ${state.step + 1}` : '');
     const showPhases = state.program !== 'lobby' && state.program !== 'end';
     // 버튼 줄은 바뀔 때만 다시 그린다 (길게 누르는 중에 버튼이 바뀌지 않도록)
@@ -276,7 +306,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   document.addEventListener('keydown', e => {
     const tag = (e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable) return;
-    if (e.code === 'Space') { e.preventDefault(); nextStage(); }
+    if (e.code === 'Space') { e.preventDefault(); if (guideNext && guideNext.kind === 'stage') nextStage(); }
     if (e.key === 'ArrowRight') { e.preventDefault(); goStep(state.step + 1); }
     if (e.key === 'ArrowLeft') { e.preventDefault(); goStep(state.step - 1); }
   });

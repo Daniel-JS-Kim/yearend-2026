@@ -1,0 +1,186 @@
+// 관리자 화면 진행 안내 (진행자가 화면만 보고 바로 진행할 수 있게)
+// 지금 참석자 휴대폰에 보이는 것 · 읽을 멘트 · 응답 현황 · 다음에 누를 버튼을 만든다.
+(function () {
+  const LABEL = ['A', 'B', 'C', 'D'];
+  const won = n => Number(n).toLocaleString('ko-KR') + '원';
+
+  // ── 1. 참석자 휴대폰에 보이는 것 (단계별 기본값 + 게임별 덮어쓰기) ─────────
+  const PHONE = {
+    ready: '설명을 보는 중 · 아직 누를 수 없어요',
+    open: '답을 고르는 중',
+    closed: '마감 · 더 이상 답할 수 없어요',
+    result: '결과(조별 순위 · 점수)를 보는 중'
+  };
+  const PHONE_BY_GAME = {
+    lobby: { ready: '«잠시 후 시작합니다» 와 조 번호' },
+    end: { ready: '«함께해 주셔서 감사합니다»' },
+    vote: { ready: '조 번호 버튼이 보이지만 아직 누를 수 없어요', open: '자기 조를 뺀 조 번호를 고르는 중 (마감 전까지 변경 가능)', result: '득표 1 · 2위 조가 크게 보여요' },
+    fortune: { ready: '«곧 운세 뽑기가 시작됩니다»', open: '«운세 뽑기» 버튼 → 카드가 돌고 운세가 나와요', closed: '뽑은 사람은 카드, 못 뽑은 사람은 «끝났습니다»', result: '자기 운세 카드' },
+    game_quiz: { ready: '문제와 보기가 보이지만 아직 누를 수 없어요', open: '남은 시간 막대와 함께 보기를 고르는 중 (한 번 고르면 변경 불가)', result: '정답(초록) · 내 답 O/X · 조별 정답률 순위' },
+    game_zoom: { ready: '«곧 사진이 나옵니다» (사진은 아직 숨김)', open: '크게 확대된 사진이 15초 동안 작아지는 중 · 보기 고르기', result: '원래 사진 · 정답 · 내 점수 · 조 순위' },
+    game_price: { ready: '상품 그림과 이름 (입력 칸은 아직 없음)', open: '가격 입력 칸 · «우리 조 제출값» 이 보여요', result: '정답 가격 · 조별 오차 순위' },
+    game_balance: { ready: 'A · B 두 보기 (아직 누를 수 없음)', open: 'A · B 중 하나를 고르는 중 (마감 전까지 변경 가능)', result: '생존 / 탈락 · 끝났으면 생존자에게 4자리 확인 번호' },
+    game_ten: { ready: '방법 설명', open: '«시작» → «측정 중… 멈춤» (시계는 안 보여요)', result: '내 기록 · 조별 평균 오차 순위' },
+    game_reaction: { ready: '방법 설명', open: '«준비» → 빨간 화면 → 초록 되면 누르기 (기회 2번)', result: '내 기록 · 조별 평균 순위' },
+    game_shake: { ready: '«센서 켜기» 를 미리 누를 수 있어요', open: '«센서 켜기» → «시작» → 3·2·1 → 10초 흔들기', result: '내 횟수 · 조별 평균 순위' }
+  };
+
+  // ── 2. 진행 멘트 (그대로 읽으면 되는 말) ──────────────────────────
+  // c: { q(문제), answerText, step, total, top, survivors, finished } 를 받아 문장을 만든다
+  const SAY = {
+    lobby: { ready: c => `휴대폰 카메라로 QR을 찍고, 앉은 조 번호를 눌러 주세요. 지금 ${c.connected}명 들어왔어요.` },
+    end: { ready: () => '오늘 함께해 주셔서 감사합니다! 즐거운 연말 보내세요.' },
+    vote: {
+      ready: () => '올해 가장 멋졌던 조에 투표해 볼게요. 자기 조는 고를 수 없어요.',
+      open: () => '지금 투표해 주세요! 마감 전까지는 바꿀 수 있어요.',
+      closed: () => '투표를 마감했습니다. 결과를 공개할게요!',
+      result: c => `우수 조는… ${c.top || '화면을 확인해 주세요'}! 축하합니다!`
+    },
+    fortune: {
+      ready: () => '2027년 운세를 한 장씩 뽑아 볼게요.',
+      open: () => '«운세 뽑기» 를 눌러 카드를 뽑아 주세요. 옆 사람과 비교해 보세요!',
+      closed: () => '모두 뽑으셨죠? 운세 카드는 다시 들어와도 그대로 있어요.',
+      result: () => '좋은 운세 많이 받으셨나요? 다음 순서로 넘어갈게요.'
+    },
+    game_quiz: {
+      ready: c => `${c.step}번 문제! «${c.q}»`,
+      open: () => '20초 안에 답을 골라 주세요. 한 번 고르면 바꿀 수 없어요!',
+      closed: () => '시간 끝! 정답을 공개합니다.',
+      result: c => `정답은 ${c.answerText}! ${c.top ? '이번 문제 1위는 ' + c.top + '!' : ''}`
+    },
+    game_zoom: {
+      ready: c => `확대 사진 ${c.step}번! 크게 확대된 사진이 점점 작아져요. 빨리 맞힐수록 점수가 높아요.`,
+      open: () => '무엇일까요? 빨리 고를수록 높은 점수!',
+      closed: () => '시간 끝! 정답을 볼까요?',
+      result: c => `정답은 ${c.answerText}! ${c.top ? '1위는 ' + c.top + '!' : ''}`
+    },
+    game_price: {
+      ready: c => `«${c.q}», 얼마일까요? 조에서 한 명이 대표로 입력해 주세요.`,
+      open: () => '조별로 상의해서 가격을 입력해 주세요. 마지막에 입력한 값이 조의 답이에요.',
+      closed: () => '입력 마감! 정답을 공개합니다.',
+      result: c => `정답은 ${c.answerText}! 가장 가까운 조는 ${c.top || '…'}!`
+    },
+    game_balance: {
+      ready: c => c.step === 1
+        ? '밸런스 게임! 적게 고른 쪽이 살아남아요. 고르지 않으면 탈락! 1번 문제 갑니다.'
+        : `${c.step}번 문제! 지금 ${c.alive}명 남았어요.`,
+      open: c => `«${c.a}» vs «${c.b}»! 골라 주세요.`,
+      closed: () => '마감! 살아남은 쪽은…',
+      result: c => c.finished
+        ? `최종 생존자 ${c.survivors}명! 생존자는 휴대폰의 확인 번호를 보여 주세요.`
+        : `생존 ${c.survivors}명! 다음 문제로 갑니다.`
+    },
+    game_ten: {
+      ready: () => '«시작» 을 누르고 마음속으로 10초를 센 다음 «멈춤»! 시계는 안 보여요. 기회는 한 번!',
+      open: () => '지금 해 보세요!',
+      closed: () => '마감! 10초에 가장 가까운 조는?',
+      result: c => `${c.top ? '1위는 ' + c.top + '!' : ''} 최고 기록자는 휴대폰에 트로피가 떠요.`
+    },
+    game_reaction: {
+      ready: () => '«준비» 를 누르면 빨간 화면이 나와요. 초록색으로 바뀌는 순간 누르세요! 너무 빨리 누르면 다시!',
+      open: () => '지금 해 보세요! 기회는 두 번, 좋은 기록이 남아요.',
+      closed: () => '마감! 가장 빠른 조는?',
+      result: c => `${c.top ? '1위는 ' + c.top + '!' : ''} 최고 기록자는 휴대폰에 트로피가 떠요.`
+    },
+    game_shake: {
+      ready: () => '휴대폰을 꼭 쥐어 주세요! 먼저 «센서 켜기» 를 눌러 주세요. 아이폰은 «허용» 을 눌러야 해요.',
+      open: () => '«시작» 을 누르면 3·2·1 뒤 10초 동안 셉니다. 힘껏 흔들어 주세요!',
+      closed: () => '마감! 가장 많이 흔든 조는?',
+      result: c => `${c.top ? '1위는 ' + c.top + '!' : ''}`
+    }
+  };
+
+  // ── 3. 게임별 주의점 ─────────────────────────────────────────
+  const TIP = {
+    lobby: '모두 들어오면 위 초록 버튼으로 첫 프로그램을 시작하세요. 늦게 온 사람도 QR로 언제든 들어올 수 있어요.',
+    vote: '투표가 열려 있는 동안은 참석자가 조를 바꿀 수 없어요. 점수표에는 더하지 않아요.',
+    fortune: '운세는 순위 · 점수가 없어요. 대부분 뽑았으면 마감 → 다음 프로그램으로 가면 됩니다.',
+    game_quiz: '마감 버튼은 제한 시간 + 5초 뒤에 켜져요 (휴대폰마다 문제가 늦게 뜰 수 있어서). 급하면 «세부 조작» 의 마감을 1초 길게 누르세요.',
+    game_zoom: '마감 버튼은 응답 연 뒤 20초 뒤에 켜져요.',
+    game_price: '조별로 마지막 입력만 남아요. 입력이 끝난 조가 다 모이면 마감하세요.',
+    game_balance: '개인 시상이라 조 점수에는 더하지 않아요. 생존 3명 이하가 되면 자동으로 끝나요.',
+    game_ten: '기회는 한 번이에요.',
+    game_reaction: '초록 전에 누르면 기회가 줄지 않고 다시 할 수 있어요.',
+    game_shake: '센서를 못 쓰는 휴대폰(카톡 안 브라우저 일부 등)은 자동으로 집계에서 빠져요. 흔들다 떨어뜨리지 않게 주의를 주세요.'
+  };
+
+  // 결과 순위를 «3조(10점), 1조(7점)» 처럼
+  function topText(result) {
+    if (!result) return '';
+    if (result.top) return result.top.map(x => `${x.team}조(${x.votes}표)`).join(', ');
+    if (result.ranks && result.ranks.length) {
+      return result.ranks.filter(r => r.rank <= 3).map(r => `${r.rank}위 ${r.team}조`).join(', ');
+    }
+    return '';
+  }
+
+  // ── 4. 안내 만들기 ──────────────────────────────────────────
+  // ctx: { config, games, names, stepsOf, phaseNames, closeLeft, canAdvance, advancing }
+  window.buildGuide = function (state, agg, ctx) {
+    const p = state.program, ph = state.phase;
+    const order = ctx.config.programs;
+    const idx = order.indexOf(p);
+    const total = ctx.stepsOf(p);
+    const nextProg = order[idx + 1];
+    const g = { phone: '', say: '', tip: TIP[p] || '', progress: null, next: null, where: '' };
+
+    // 지금 위치
+    const stepText = total > 1 ? ` · 문제 ${state.step + 1}/${total}` : '';
+    const phaseText = (p === 'lobby' || p === 'end') ? '' : ` · ${ctx.phaseNames[ph]}`;
+    g.where = `${idx + 1} / ${order.length} · ${ctx.names[p] || p}${stepText}${phaseText}`;
+
+    // 참석자 화면
+    g.phone = (PHONE_BY_GAME[p] && PHONE_BY_GAME[p][ph]) || PHONE[ph];
+
+    // 멘트에 넣을 값
+    const connected = agg ? Object.keys(agg.devicesByTeam).reduce((s, t) => s + agg.devicesByTeam[t], 0) : 0;
+    const key = { game_quiz: 'quiz', game_zoom: 'zoom', game_price: 'price', game_balance: 'balance' }[p];
+    const item = key ? (ctx.games[key] || [])[state.step] : null;
+    const r = state.payload && state.payload.result;
+    const ans = r && r.answer !== undefined ? r.answer : (agg ? agg.answer : undefined);
+    let answerText = '';
+    if (ans !== undefined && item) answerText = p === 'game_price' ? won(ans) : `${LABEL[ans]}. ${item.options[ans]}`;
+    const c = {
+      connected, step: state.step + 1, total, answerText,
+      q: item ? (item.q || item.name || '') : '', a: item && item.a, b: item && item.b,
+      top: topText(r), survivors: r && r.survivors ? r.survivors.length : 0, finished: r && r.finished,
+      alive: (state.payload && state.payload.survivors) ? state.payload.survivors.length : connected
+    };
+    const sayFn = SAY[p] && (SAY[p][ph] || SAY[p].ready);
+    g.say = sayFn ? sayFn(c) : '';
+
+    // 응답 현황 (응답 받는 중 · 마감 직후)
+    if (agg && (ph === 'open' || ph === 'closed') && p !== 'lobby' && p !== 'end') {
+      if (p === 'game_price') {
+        const teams = new Set(agg.responses.map(x => x.team)).size;
+        const active = Object.keys(agg.devicesByTeam).filter(t => agg.devicesByTeam[t] > 0).length;
+        g.progress = { label: `제출한 조 ${teams} / ${active}개 조`, n: teams, of: active };
+      } else if (p === 'fortune') {
+        g.progress = { label: `운세 뽑은 사람 ${agg.drawCount || 0} / 접속 ${connected}명`, n: agg.drawCount || 0, of: connected };
+      } else {
+        const of = (p === 'game_balance' && state.step > 0 && state.payload.survivors) ? state.payload.survivors.length : connected;
+        g.progress = { label: `응답 ${agg.responses.length} / ${p === 'game_balance' && state.step > 0 ? '생존' : '접속'} ${of}명`, n: agg.responses.length, of };
+      }
+      g.progress.done = g.progress.of > 0 && g.progress.n >= g.progress.of;
+    }
+
+    // 다음에 누를 것
+    const progNext = nextProg ? { label: `다음 프로그램: ${ctx.names[nextProg]} ▶`, kind: 'program', program: nextProg, enabled: true } : null;
+    if (ctx.advancing) g.next = { label: '처리 중…', enabled: false };
+    else if (p === 'lobby') g.next = progNext && Object.assign({}, progNext, { label: `첫 프로그램 시작: ${ctx.names[nextProg]} ▶` });
+    else if (p === 'end') g.next = null;
+    else if (ph === 'ready') g.next = { label: '▶ 시작 — 휴대폰에서 답을 받기 시작해요', kind: 'stage', enabled: true };
+    else if (ph === 'open') {
+      const left = ctx.closeLeft();
+      g.next = left > 0
+        ? { label: `■ 응답 마감 (${Math.ceil(left / 1000)}초 뒤에 누를 수 있어요)`, kind: 'stage', enabled: false }
+        : { label: g.progress && g.progress.done ? '■ 응답 마감 — 모두 응답했어요' : '■ 응답 마감', kind: 'stage', enabled: true };
+    }
+    else if (ph === 'closed') g.next = { label: '★ 결과 공개 — 휴대폰에 순위가 나와요', kind: 'stage', enabled: true };
+    else if (ph === 'result') {
+      const more = state.step + 1 < total && ctx.canAdvance();
+      g.next = more ? { label: `다음 문제 (${state.step + 2}/${total}) ▶`, kind: 'stage', enabled: true } : progNext;
+    }
+    return g;
+  };
+})();

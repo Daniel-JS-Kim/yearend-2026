@@ -150,3 +150,26 @@ button.danger.armed { background: var(--bad); color: #fff; }
 /* 관리자: 지금 눌러야 할 다음 단계 (크게) */
 .next-btn { display: block; width: 100%; min-height: 72px; font-size: 24px; margin: 4px 0 12px; }
 .next-btn:disabled { opacity: 1; background: #e6e8ee; border-color: #e6e8ee; color: var(--muted); }
+
+/* ── 관리자: 진행 안내 카드 ─────────────────── */
+.guide { background: var(--card); border: 2px solid var(--ink); border-radius: 16px; padding: 16px 18px; margin-bottom: 16px; }
+.guide-where { font-size: 22px; font-weight: 800; margin: 0 0 10px; }
+.guide-row { margin: 0 0 8px; font-size: 17px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.guide-tag { flex: 0 0 auto; font-size: 14px; font-weight: 800; background: #eef1f6; border-radius: 999px; padding: 2px 10px; }
+.guide-say { margin: 0 0 12px; padding: 12px 14px; background: #fff8e1; border-radius: 10px; font-size: 20px; font-weight: 700; line-height: 1.45; }
+.guide-say:empty { display: none; }
+.guide-progress { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; font-size: 17px; font-weight: 700; }
+.guide-progress .bar { flex: 1; height: 14px; background: #e6e8ee; border-radius: 7px; overflow: hidden; }
+.guide-progress .bar div { height: 100%; background: var(--accent); transition: width .4s; }
+.guide-progress.done .bar div { background: var(--good); }
+.guide-progress.done span { color: var(--good); }
+.guide .next-btn { margin: 0 0 10px; }
+.guide .next-btn.to-program { background: var(--good); border-color: var(--good); }
+.guide-tip { margin: 0; font-size: 15px; color: var(--muted); }
+.guide-tip:empty { display: none; }
+.manual { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+.manual summary { cursor: pointer; color: var(--muted); font-size: 15px; padding: 6px 0; }
+.prog-list .pmark { display: inline-block; width: 26px; color: var(--muted); font-weight: 800; }
+.prog-list button.on .pmark { color: #fff; }
+.prog-list button.done { color: var(--muted); border-color: var(--line); }
+.prog-list button.done .pmark { color: var(--good); }

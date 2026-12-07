@@ -25,16 +25,26 @@
     <p class="kbd">스페이스: 다음 단계 · ←→: 문제 이동</p>
   </section>
   <section class="a-col a-center">
-    <p class="now" id="now"></p>
-    <p class="now-sub" id="now-sub"></p>
-    <button class="primary next-btn hidden" id="next-btn"></button>
-    <div class="phase-bar" id="phase-bar"></div>
-    <p class="kbd" id="lock-info"></p>
-    <div class="tools">
-      <button id="redo">이 문제 다시 하기</button>
-      <button id="reset-all" class="danger">전체 초기화</button>
+    <!-- 진행 안내: 지금 위치 · 휴대폰 화면 · 멘트 · 응답 현황 · 다음 버튼 · 팁 -->
+    <div class="guide" id="guide">
+      <p class="guide-where" id="now"></p>
+      <p class="guide-row"><span class="guide-tag">📱 참석자 화면</span><span id="g-phone"></span></p>
+      <p class="guide-say" id="g-say"></p>
+      <div class="guide-progress hidden" id="g-progress"><div class="bar"><div id="g-bar"></div></div><span id="g-progress-label"></span></div>
+      <button class="primary next-btn hidden" id="next-btn"></button>
+      <p class="guide-tip" id="g-tip"></p>
     </div>
     <div id="center"></div>
+    <details class="manual" id="manual">
+      <summary>세부 조작 (단계 직접 고르기 · 다시 하기 · 전체 초기화)</summary>
+      <p class="now-sub" id="now-sub"></p>
+      <div class="phase-bar" id="phase-bar"></div>
+      <p class="kbd" id="lock-info"></p>
+      <div class="tools">
+        <button id="redo">이 문제 다시 하기</button>
+        <button id="reset-all" class="danger">전체 초기화</button>
+      </div>
+    </details>
   </section>
   <section class="a-col a-right">
     <h2>조별 점수</h2>
@@ -53,6 +63,7 @@
 <script src="js/games/price.js"></script>
 <script src="js/games/balance.js"></script>
 <script src="js/games/shake.js"></script>
+<script src="js/guide.js"></script>
 <script src="js/admin.js"></script>
 </body>
 </html>
