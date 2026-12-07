@@ -115,14 +115,57 @@ window.Games = window.Games || {};
 
   // ── 7. 화면 그리기 ──────────────────────────────────────────
   function render() {
-    if (!team) return drawTeamSelect();
+    if (!team) { drawPhase(null); return drawTeamSelect(); }
     if (!state) { main.innerHTML = '<p class="p-big">불러오는 중…</p>'; drawHead(); return; }
     drawnRev = state.rev;
     const mod = window.Games[state.program];
     if (mod) mod.render(main, state, ctx);
     else drawDefault(state);
+    drawPhase(state);
     drawHead();
   }
+
+  // ── 7-1. 단계 표시: 배경색 · 상단 띠 · 넘어가는 순간 전체 화면 알림 ──────────
+  const STRIP = {
+    ready: '⏳ 잠시만요, 곧 시작해요',
+    open: '🟢 지금 참여하세요!',
+    closed: '⏹ 마감되었습니다',
+    result: '🏆 결과 발표!'
+  };
+  const FLASH = {
+    open: { big: '시작!', vibrate: [150, 80, 150] },
+    closed: { big: '마감!', vibrate: [120] },
+    result: { big: '결과 발표!', vibrate: [80, 60, 80, 60, 200] }
+  };
+  let lastSeen = null; // 마지막으로 본 { program, step, phase } (처음 접속 · 새로고침 때는 알림 없음)
+  let flashTimer = null;
+  function drawPhase(s) {
+    const strip = $('phase-strip');
+    const plain = !s || s.program === 'end';
+    const phase = plain ? '' : (s.program === 'lobby' ? 'ready' : s.phase);
+    document.body.className = phase ? `ph-${phase}` : '';
+    strip.classList.toggle('hidden', !phase);
+    strip.textContent = phase ? STRIP[phase] : '';
+    strip.className = `phase-strip${phase ? ' strip-' + phase : ' hidden'}`;
+    if (!s) return;
+
+    // 단계가 바뀐 순간에만 알림 (같은 프로그램 · 문제에서 단계가 넘어갔거나, 새 프로그램이 바로 응답 단계로 시작)
+    const now = { program: s.program, step: s.step, phase: s.phase };
+    const changed = lastSeen && (lastSeen.program !== now.program || lastSeen.step !== now.step || lastSeen.phase !== now.phase);
+    lastSeen = now;
+    const f = FLASH[s.phase];
+    if (!changed || !f || s.program === 'lobby' || s.program === 'end') return;
+    $('flash-big').textContent = f.big;
+    $('flash-sub').textContent = names[s.program] || '';
+    const el = $('flash');
+    el.className = `flash flash-${s.phase}`;
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => { el.className = 'flash hidden'; }, 1300);
+    // 진동: 안드로이드만 (아이폰 사파리는 지원하지 않음)
+    if (navigator.vibrate) navigator.vibrate(f.vibrate);
+  }
+  // 알림은 눌러도 바로 닫힌다
+  $('flash').addEventListener('pointerdown', () => { $('flash').className = 'flash hidden'; });
 
   // ── 8. 상태 조회 반복 ───────────────────────────────────────
   let timer = null;

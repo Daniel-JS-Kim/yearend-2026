@@ -173,3 +173,24 @@ button.danger.armed { background: var(--bad); color: #fff; }
 .prog-list button.on .pmark { color: #fff; }
 .prog-list button.done { color: var(--muted); border-color: var(--line); }
 .prog-list button.done .pmark { color: var(--good); }
+
+/* ── 참석자: 단계별 배경 · 상단 띠 · 전체 화면 알림 ─────────── */
+body { transition: background-color .4s; }
+body.ph-ready  { background: #eef2f7; }
+body.ph-open   { background: #e6f6ec; }
+body.ph-closed { background: #efeff1; }
+body.ph-result { background: #fff6d6; }
+.phase-strip { margin: 10px 0 0; padding: 12px 14px; border-radius: 12px; font-size: 19px; font-weight: 800; text-align: center; }
+.strip-ready  { background: #dde4ee; color: #39465a; }
+.strip-open   { background: #0f8a4a; color: #fff; animation: strip-pulse 1.6s ease-in-out infinite; }
+.strip-closed { background: #d9d9de; color: #45474f; }
+.strip-result { background: #ffd34d; color: #3a2a00; }
+@keyframes strip-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(15, 138, 74, .45); } 50% { box-shadow: 0 0 0 10px rgba(15, 138, 74, 0); } }
+.flash { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; animation: flash-in 1.3s ease-out forwards; }
+.flash-open   { background: #0f8a4a; color: #fff; }
+.flash-closed { background: #5b616e; color: #fff; }
+.flash-result { background: #ffd34d; color: #3a2a00; }
+.flash-big { font-size: 64px; font-weight: 900; letter-spacing: 2px; }
+.flash-sub { font-size: 22px; font-weight: 700; opacity: .9; }
+@keyframes flash-in { 0% { opacity: 0; transform: scale(1.08); } 12% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .strip-open, .flash { animation: none; } }
