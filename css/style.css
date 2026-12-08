@@ -194,3 +194,10 @@ body.ph-result { background: #fff6d6; }
 .flash-sub { font-size: 22px; font-weight: 700; opacity: .9; }
 @keyframes flash-in { 0% { opacity: 0; transform: scale(1.08); } 12% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .strip-open, .flash { animation: none; } }
+
+/* ── 참석자: 고르기 → 제출 ─────────────────── */
+button.picked { border-color: var(--accent); background: #e8efff; color: var(--accent); font-weight: 800; box-shadow: 0 0 0 3px rgba(31, 94, 255, .18); }
+.opt-list button.picked:disabled, .team-grid button.picked:disabled, .bal-grid button.picked:disabled { opacity: 1; }
+.choice-hint { margin: 14px 0 8px; font-size: 16px; color: var(--muted); text-align: center; min-height: 1.4em; }
+.submit-btn { display: block; width: 100%; min-height: 60px; font-size: 21px; }
+.submit-btn:disabled { opacity: 1; background: #e6e8ee; border-color: #e6e8ee; color: var(--muted); }

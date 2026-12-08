@@ -70,10 +70,72 @@ window.Games = window.Games || {};
     get team() { return team; },
     device: Api.deviceId, config, games, esc, toast, Api,
     resultTable: (result, unit) => drawResultTable(result, unit),
+    choiceForm: (el, opts) => choiceForm(el, opts),
     submit(value, extra) {
       Api.submit({ team, program: state.program, step: state.step, value, extra: extra || {}, rev: state.rev });
     }
   };
+
+  // ── 5-1. 고르기 → 제출 (보기를 누르면 «선택» 만 되고, «제출하기» 를 눌러야 보낸다) ──
+  // opts: { buttons: 보기 버튼들(data-v), submitted: 이미 제출한 값, allowChange: 제출 뒤 바꿀 수 있는지,
+  //         label: 값 → 보여 줄 이름, onSubmit: 값 → 보내기 }
+  // 돌려주는 것: { lock(text) } — 시간 끝 등으로 더 못 고르게 할 때
+  function choiceForm(el, opts) {
+    const btns = Array.from(opts.buttons);
+    let submitted = opts.submitted;
+    let pending = submitted;
+    let locked = false;
+    const wrap = document.createElement('div');
+    wrap.innerHTML = '<p class="choice-hint" id="choice-hint"></p><button class="primary submit-btn" id="choice-send" disabled>제출하기</button>';
+    el.appendChild(wrap);
+    const hint = wrap.querySelector('#choice-hint');
+    const send = wrap.querySelector('#choice-send');
+    const same = (a, b) => a !== undefined && b !== undefined && String(a) === String(b);
+    const val = b => (b.dataset.v !== undefined ? b.dataset.v : b.dataset.i);
+    const toastEl = el.querySelector('#toast');
+    if (toastEl) el.appendChild(toastEl);
+    const label = v => (opts.label ? opts.label(v) : v);
+
+    function draw() {
+      btns.forEach(b => {
+        b.classList.toggle('primary', same(val(b), submitted));
+        b.classList.toggle('picked', same(val(b), pending) && !same(pending, submitted));
+        if (locked || (submitted !== undefined && !opts.allowChange)) b.disabled = true;
+      });
+      if (locked) { send.disabled = true; return; }
+      if (submitted !== undefined && same(pending, submitted)) {
+        send.disabled = true;
+        send.textContent = '제출 완료 ✓';
+        hint.textContent = opts.allowChange ? `제출함: ${label(submitted)} · 마감 전까지 다른 걸 골라 다시 제출할 수 있어요` : `제출함: ${label(submitted)}`;
+        return;
+      }
+      send.disabled = pending === undefined;
+      send.textContent = submitted === undefined ? '제출하기' : '다시 제출하기';
+      hint.textContent = pending === undefined ? '보기를 고른 뒤 «제출하기» 를 눌러 주세요' : `선택: ${label(pending)} · «${send.textContent}» 를 눌러야 반영돼요`;
+    }
+    btns.forEach(b => b.addEventListener('click', () => {
+      if (locked || (submitted !== undefined && !opts.allowChange)) return;
+      pending = val(b);
+      draw();
+    }));
+    send.addEventListener('click', () => {
+      if (locked || pending === undefined || same(pending, submitted)) return;
+      submitted = pending;
+      opts.onSubmit(submitted);
+      draw();
+    });
+    draw();
+    return {
+      lock(text) {
+        locked = true;
+        btns.forEach(b => { b.disabled = true; });
+        draw();
+        if (text) hint.textContent = text;
+      },
+      get pending() { return pending; },
+      get submitted() { return submitted; }
+    };
+  }
 
   // ── 6. 기본 화면 (게임 모듈이 없을 때) ─────────────────────────
   const PHASE_TEXT = { ready: '곧 시작합니다', open: '응답을 받고 있습니다', closed: '마감되었습니다', result: '결과 발표' };

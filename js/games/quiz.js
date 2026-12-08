@@ -39,32 +39,35 @@
       if (!saved.start) { saved.start = Date.now(); ctx.Api.store.set(key, saved); }
       const limit = (q.limitSec || 20) * 1000;
       el.innerHTML = head + '<div class="timebar"><div id="tb"></div></div><p class="p-sub" id="left"></p>' +
-        optHtml(saved.choice !== undefined, i => (i === saved.choice ? 'primary' : '')) + '<div id="toast" class="hidden"></div>';
+        optHtml(false, () => '') + '<div id="toast" class="hidden"></div>';
 
-      const lock = text => {
-        el.querySelectorAll('[data-i]').forEach(b => { b.disabled = true; });
-        el.querySelector('#left').textContent = text;
-      };
+      // 보기를 고른 뒤 «제출하기» 로 보낸다. 한 번 제출하면 바꿀 수 없다
+      const form = ctx.choiceForm(el, {
+        buttons: el.querySelectorAll('[data-i]'),
+        submitted: saved.choice,
+        allowChange: false,
+        label: v => `${LABEL[v]}. ${q.options[v]}`,
+        onSubmit: v => {
+          saved.choice = Number(v);
+          ctx.Api.store.set(key, saved);
+          ctx.submit(saved.choice, { choice: saved.choice, ms: Date.now() - saved.start });
+        }
+      });
       const tick = () => {
         // 다른 화면으로 넘어갔으면 멈춘다
         if (!el.querySelector('#tb')) { clearInterval(timer); return; }
         const left = Math.max(0, limit - (Date.now() - saved.start));
         el.querySelector('#tb').style.width = (left / limit * 100) + '%';
-        if (saved.choice !== undefined) { clearInterval(timer); return lock('제출한 답은 바꿀 수 없습니다'); }
-        if (left <= 0) { clearInterval(timer); return lock('시간이 끝났습니다'); }
+        if (form.submitted !== undefined) { el.querySelector('#left').textContent = '제출 완료'; return; }
+        if (left <= 0) {
+          clearInterval(timer);
+          el.querySelector('#left').textContent = '시간이 끝났습니다';
+          return form.lock(form.pending !== undefined ? '고르기만 하고 제출하지 않아 반영되지 않았어요' : '시간 안에 제출하지 않았어요');
+        }
         el.querySelector('#left').textContent = `남은 시간 ${Math.ceil(left / 1000)}초`;
       };
       tick();
       timer = setInterval(tick, 200);
-
-      el.querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => {
-        if (saved.choice !== undefined || Date.now() - saved.start > limit) return;
-        saved.choice = Number(b.dataset.i);
-        ctx.Api.store.set(key, saved);
-        b.classList.add('primary');
-        ctx.submit(saved.choice, { choice: saved.choice, ms: Date.now() - saved.start });
-        tick();
-      }));
     }
   };
 

@@ -26,18 +26,20 @@
       let html = `<p class="p-title">우수 조 투표</p><p class="p-sub">${msg}</p><div class="team-grid">`;
       for (let t = 1; t <= ctx.config.teamCount; t++) {
         if (t === ctx.team) continue;
-        html += `<button data-v="${t}" class="${mine === t ? 'primary' : ''}" ${open ? '' : 'disabled'}>${t}조</button>`;
+        html += `<button data-v="${t}" class="${!open && mine === t ? 'primary' : ''}" ${open ? '' : 'disabled'}>${t}조</button>`;
       }
       html += '</div>';
       if (mine && !open) html += `<p class="p-sub" style="margin-top:16px">내 선택: <b>${mine}조</b></p>`;
       el.innerHTML = html + '<div id="toast" class="hidden"></div>';
 
-      el.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => {
-        const v = Number(b.dataset.v);
-        ctx.Api.store.set(key, v);
-        el.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('primary', x === b));
-        ctx.submit(v);
-      }));
+      // 조를 고른 뒤 «제출하기» 로 보낸다. 마감 전까지 다시 골라 제출할 수 있다
+      if (open) ctx.choiceForm(el, {
+        buttons: el.querySelectorAll('[data-v]'),
+        submitted: mine === null ? undefined : mine,
+        allowChange: true,
+        label: v => `${v}조`,
+        onSubmit: v => { ctx.Api.store.set(key, Number(v)); ctx.submit(Number(v)); }
+      });
     }
   };
 

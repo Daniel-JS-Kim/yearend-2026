@@ -17,8 +17,8 @@
       const alive = s.step === 0 || (s.payload.survivors || []).indexOf(me) >= 0;
       const head = `<p class="p-sub">밸런스 게임 ${s.step + 1} / ${ctx.games.balance.length} · 적게 고른 쪽이 살아남아요</p>`;
       const choiceHtml = (dis) => `<div class="bal-grid">
-        <button data-v="a" class="${mine === 'a' ? 'primary' : ''}" ${dis ? 'disabled' : ''}><small>A</small>${ctx.esc(q.a)}</button>
-        <button data-v="b" class="${mine === 'b' ? 'primary' : ''}" ${dis ? 'disabled' : ''}><small>B</small>${ctx.esc(q.b)}</button></div>`;
+        <button data-v="a" class="${dis && mine === 'a' ? 'primary' : ''}" ${dis ? 'disabled' : ''}><small>A</small>${ctx.esc(q.a)}</button>
+        <button data-v="b" class="${dis && mine === 'b' ? 'primary' : ''}" ${dis ? 'disabled' : ''}><small>B</small>${ctx.esc(q.b)}</button></div>`;
 
       // 결과
       if (s.phase === 'result') {
@@ -45,12 +45,15 @@
           (s.phase === 'closed' && !mine ? '<p class="p-sub">고르지 않아 탈락할 수 있어요</p>' : '');
         return;
       }
-      el.innerHTML = head + '<p class="p-sub">마감 전까지 바꿀 수 있어요. 고르지 않으면 탈락!</p>' + choiceHtml(false) + '<div id="toast" class="hidden"></div>';
-      el.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => {
-        ctx.Api.store.set(key, b.dataset.v);
-        el.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('primary', x === b));
-        ctx.submit(b.dataset.v);
-      }));
+      el.innerHTML = head + '<p class="p-sub">마감 전까지 바꿀 수 있어요. 제출하지 않으면 탈락!</p>' + choiceHtml(false) + '<div id="toast" class="hidden"></div>';
+      // A · B 를 고른 뒤 «제출하기» 로 보낸다. 마감 전까지 다시 골라 제출할 수 있다
+      ctx.choiceForm(el, {
+        buttons: el.querySelectorAll('[data-v]'),
+        submitted: mine === null ? undefined : mine,
+        allowChange: true,
+        label: v => (v === 'a' ? `A. ${q.a}` : `B. ${q.b}`),
+        onSubmit: v => { ctx.Api.store.set(key, v); ctx.submit(v); }
+      });
     }
   };
 

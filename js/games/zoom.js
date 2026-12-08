@@ -44,7 +44,7 @@
       }
 
       // 응답 중: 사진이 뜬 순간부터 잰다. 새로고침해도 처음 뜬 시각을 이어 쓴다
-      el.innerHTML = head + photo(START_SCALE) + optHtml(saved.choice !== undefined, i => (i === saved.choice ? 'primary' : '')) + '<div id="toast" class="hidden"></div>';
+      el.innerHTML = head + photo(START_SCALE) + optHtml(false, () => '') + '<div id="toast" class="hidden"></div>';
       const img = el.querySelector('#zimg');
       const startZoom = () => {
         if (!saved.start) { saved.start = Date.now(); ctx.Api.store.set(key, saved); }
@@ -61,15 +61,19 @@
       if (img.complete && img.naturalWidth) startZoom();
       else img.addEventListener('load', startZoom, { once: true });
 
-      el.querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => {
-        if (saved.choice !== undefined || !saved.start) return;
-        saved.choice = Number(b.dataset.i);
-        saved.sec = Math.round((Date.now() - saved.start) / 10) / 100;
-        ctx.Api.store.set(key, saved);
-        el.querySelectorAll('[data-i]').forEach(x => { x.disabled = true; });
-        b.classList.add('primary');
-        ctx.submit(saved.sec, { choice: saved.choice });
-      }));
+      // 보기를 고른 뒤 «제출하기» 로 보낸다. 소요 시간은 제출을 누른 때까지. 한 번 제출하면 바꿀 수 없다
+      ctx.choiceForm(el, {
+        buttons: el.querySelectorAll('[data-i]'),
+        submitted: saved.choice,
+        allowChange: false,
+        label: v => `${LABEL[v]}. ${q.options[v]}`,
+        onSubmit: v => {
+          saved.choice = Number(v);
+          saved.sec = Math.round((Date.now() - (saved.start || Date.now())) / 10) / 100;
+          ctx.Api.store.set(key, saved);
+          ctx.submit(saved.sec, { choice: saved.choice });
+        }
+      });
     }
   };
 
