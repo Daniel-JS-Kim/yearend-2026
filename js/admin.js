@@ -228,11 +228,13 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   function drawResult(result) {
     if (!result) return '';
     if (result.ranks) {
-      if (!result.ranks.length && !(result.excluded || []).length) return '<div class="panel"><h2>결과</h2><p class="now-sub">참여한 조가 없어 순위 · 점수가 없습니다.</p></div>';
-      let html = '<div class="panel"><h2>결과</h2><table class="agg-table"><tr><th>순위</th><th>조</th><th>기록</th><th>점수</th></tr>';
-      result.ranks.forEach(r => { html += `<tr><td>${r.rank}</td><td>${r.team}조</td><td>${esc(r.record)}</td><td>+${r.points}</td></tr>`; });
-      (result.excluded || []).forEach(t => { html += `<tr><td>-</td><td>${t}조</td><td colspan="2">응답 부족</td></tr>`; });
-      if (result.best) html += `<tr><td colspan="4">개인 최고: ${esc(result.best.device)}… (${esc(result.best.record)})</td></tr>`;
+      if (!result.ranks.length && !(result.excluded || []).length) return '<div class="panel"><h2>결과</h2><p class="now-sub">참여한 조가 없어 순위가 없습니다.</p></div>';
+      // 점수 칸은 config.showScores 가 true 일 때만 (시상 방식이 정해지면 켬)
+      const sc = config.showScores;
+      let html = `<div class="panel"><h2>결과</h2><table class="agg-table"><tr><th>순위</th><th>조</th><th>기록</th>${sc ? '<th>점수</th>' : ''}</tr>`;
+      result.ranks.forEach(r => { html += `<tr><td>${r.rank}</td><td>${r.team}조</td><td>${esc(r.record)}</td>${sc ? `<td>+${r.points}</td>` : ''}</tr>`; });
+      (result.excluded || []).forEach(t => { html += `<tr><td>-</td><td>${t}조</td><td colspan="${sc ? 2 : 1}">응답 부족</td></tr>`; });
+      if (result.best) html += `<tr><td colspan="${sc ? 4 : 3}">개인 최고: ${esc(result.best.device)}… (${esc(result.best.record)})</td></tr>`;
       return html + '</table></div>';
     }
     if (result.votes) {
@@ -260,6 +262,9 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
 
   // ── 6. 오른쪽: 조별 점수표 ───────────────────────────────────
   function drawScores() {
+    // 점수 집계를 끄면 오른쪽 칸을 통째로 숨긴다
+    document.getElementById('app').classList.toggle('no-scores', !config.showScores);
+    if (!config.showScores) return;
     const totals = agg ? agg.totals : {};
     let html = '';
     for (let t = 1; t <= config.teamCount; t++) {

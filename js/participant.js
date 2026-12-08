@@ -150,15 +150,17 @@ window.Games = window.Games || {};
     if (result.best && String(Api.deviceId).slice(0, 4) === result.best.device) {
       html += `<div class="best-banner">🏆 최고 기록! ${esc(result.best.record)}${unit || ''}</div>`;
     }
-    html += '<table class="rank-table"><tr><th>순위</th><th>조</th><th>기록</th><th>점수</th></tr>';
+    // 점수 칸 · 누적 점수는 config.showScores 가 true 일 때만 (시상 방식이 정해지면 켬)
+    const sc = config.showScores;
+    html += `<table class="rank-table"><tr><th>순위</th><th>조</th><th>기록</th>${sc ? '<th>점수</th>' : ''}</tr>`;
     result.ranks.forEach(r => {
-      html += `<tr class="${r.team === team ? 'mine' : ''}"><td>${r.rank}위</td><td>${r.team}조</td><td>${esc(r.record)}${unit || ''}</td><td>+${r.points}</td></tr>`;
+      html += `<tr class="${r.team === team ? 'mine' : ''}"><td>${r.rank}위</td><td>${r.team}조</td><td>${esc(r.record)}${unit || ''}</td>${sc ? `<td>+${r.points}</td>` : ''}</tr>`;
     });
     (result.excluded || []).forEach(t => {
-      html += `<tr class="${t === team ? 'mine' : ''}"><td>-</td><td>${t}조</td><td colspan="2">참여 인원 부족</td></tr>`;
+      html += `<tr class="${t === team ? 'mine' : ''}"><td>-</td><td>${t}조</td><td colspan="${sc ? 2 : 1}">참여 인원 부족</td></tr>`;
     });
     html += '</table>';
-    if (result.totals) html += `<p class="p-sub" style="margin-top:16px">우리 조 누적 점수: <b>${result.totals[team] || 0}점</b></p>`;
+    if (sc && result.totals) html += `<p class="p-sub" style="margin-top:16px">우리 조 누적 점수: <b>${result.totals[team] || 0}점</b></p>`;
     return html;
   }
   function drawDefault(s) {

@@ -6,6 +6,7 @@
   "aggPollMs": 2000,
   "lateAcceptMs": 10000,
   "shakeThreshold": 15,
+  "showScores": false,
   "scoring": {
     "rankPoints": [10, 7, 5, 3],
     "otherPoints": 1,

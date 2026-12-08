@@ -201,3 +201,7 @@ button.picked { border-color: var(--accent); background: #e8efff; color: var(--a
 .choice-hint { margin: 14px 0 8px; font-size: 16px; color: var(--muted); text-align: center; min-height: 1.4em; }
 .submit-btn { display: block; width: 100%; min-height: 60px; font-size: 21px; }
 .submit-btn:disabled { opacity: 1; background: #e6e8ee; border-color: #e6e8ee; color: var(--muted); }
+
+/* 점수 집계를 끈 관리자 화면: 오른쪽 점수표 칸 없이 */
+.a-app.no-scores { grid-template-columns: 240px 1fr; }
+.a-app.no-scores .a-right { display: none; }
