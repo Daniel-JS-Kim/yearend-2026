@@ -56,7 +56,9 @@
     return Scoring.totals(data.config.teamCount, lists, M.read('adjustments') || []);
   }
   const mockServer = {
-    state() {
+    state(b) {
+      // 기기 번호가 오면 마지막 조회 시각을 남긴다 («지금 접속 중» 집계용)
+      if (b && b.d) M.write('hb', Object.assign(M.read('hb') || {}, { [b.d]: Date.now() }));
       return M.read('state') || mockDefaultState();
     },
     join(b) {
@@ -110,6 +112,9 @@
       const devices = M.read('devices') || {};
       const devicesByTeam = {};
       Object.keys(devices).forEach(d => { const t = devices[d].team; devicesByTeam[t] = (devicesByTeam[t] || 0) + 1; });
+      const hb = M.read('hb') || {};
+      const activeByTeam = {};
+      Object.keys(devices).forEach(d => { if (Date.now() - (hb[d] || 0) <= 15000) { const t = devices[d].team; activeByTeam[t] = (activeByTeam[t] || 0) + 1; } });
       const resp = M.read('responses') || {};
       const key = data.answers && { game_quiz: 'quiz', game_zoom: 'zoom', game_price: 'price' }[b.program];
       const answer = key ? (data.answers[key] || [])[b.step] : undefined;
@@ -121,7 +126,7 @@
           else if (answer !== undefined) row.correct = r.extra.choice === answer;
           return row;
         });
-      return { devicesByTeam, responses, answer, totals: mockTotals(), drawCount: Object.keys(M.read('draws') || {}).length };
+      return { devicesByTeam, activeByTeam, responses, answer, totals: mockTotals(), drawCount: Object.keys(M.read('draws') || {}).length };
     },
     // 운세 뽑기: 같은 기기는 처음 문구, 아니면 아직 안 뽑힌 문구 중 하나(모두 뽑혔으면 전체에서)
     draw(b) {
@@ -178,7 +183,7 @@
   function call(action, body) {
     if (MOCK) return Promise.resolve(mockServer[action](body || {}));
     const url = data.config.webAppUrl;
-    if (action === 'state') return fetch(`${url}?a=state&t=${Date.now()}`).then(r => r.json());
+    if (action === 'state') return fetch(`${url}?a=state&d=${encodeURIComponent(body.d)}&t=${Date.now()}`).then(r => r.json());
     return fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -246,7 +251,8 @@
   // ── 6. 밖으로 내보내는 것 ─────────────────────────────────────
   window.Api = {
     MOCK, deviceId, store, data, loadData,
-    getState: () => call('state'),
+    // 상태 조회 때 기기 번호를 함께 보내 «지금 접속 중» 으로 잡히게 한다
+    getState: () => call('state', { d: deviceId }),
     join: team => callRetry('join', { device_id: deviceId, team }).catch(() => null),
     submit, flush,
     pendingCount: () => Object.keys(queue()).length,

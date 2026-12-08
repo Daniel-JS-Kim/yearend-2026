@@ -25,6 +25,8 @@ var CACHE_SEC = 21600;   // CacheService 최대 보관 시간 (기본 600초라 
 var LOCK_MS = 2000;      // 잠금 대기 최대 (길면 동시 실행 수를 잡아먹음)
 var LATE_MS = 10000;     // 마감 뒤 늦은 응답 허용
 var PROPS_CACHE_SEC = 60; // 스크립트 속성을 캐시에 두는 시간 (속성 읽기 한도 절약)
+var ACTIVE_MS = 15000;    // 이 시간 안에 상태를 조회한 기기를 «지금 접속 중» 으로 센다
+var HB_CACHE_SEC = 120;   // 마지막 조회 시각을 캐시에 두는 시간
 
 // ── 2. 시트 만들기 (처음 한 번 직접 실행) ───────────────────────────
 function setup() {
@@ -227,7 +229,17 @@ function adminSet(b) {
 
 function agg(b) {
   var devicesByTeam = {};
-  rows('devices').forEach(function (r) { devicesByTeam[r[1]] = (devicesByTeam[r[1]] || 0) + 1; });
+  var devRows = rows('devices');
+  devRows.forEach(function (r) { devicesByTeam[r[1]] = (devicesByTeam[r[1]] || 0) + 1; });
+
+  // 등록된 기기 중 최근 ACTIVE_MS 안에 조회한 기기 = 지금 접속 중
+  var activeByTeam = {};
+  var hb = cacheGetAll(devRows.map(function (r) { return 'hb|' + r[0]; }));
+  var nowMs = Date.now();
+  devRows.forEach(function (r) {
+    var t = Number(hb['hb|' + r[0]] || 0);
+    if (nowMs - t <= ACTIVE_MS) activeByTeam[r[1]] = (activeByTeam[r[1]] || 0) + 1;
+  });
 
   var answers = JSON.parse(props().ANSWERS || '{}');
   var key = { game_quiz: 'quiz', game_zoom: 'zoom', game_price: 'price' }[b.program];
@@ -276,7 +288,7 @@ function agg(b) {
     else if (answer !== undefined) row.correct = row.extra.choice === answer;
     return row;
   });
-  return { devicesByTeam: devicesByTeam, responses: responses, answer: answer, totals: totals(), drawCount: rows('fortune_draws').length };
+  return { devicesByTeam: devicesByTeam, activeByTeam: activeByTeam, responses: responses, answer: answer, totals: totals(), drawCount: rows('fortune_draws').length };
 }
 
 function score(b) {
@@ -340,7 +352,12 @@ function reset(b) {
 // ── 7. 웹 앱 입구 ────────────────────────────────────────────
 function doGet(e) {
   var a = e && e.parameter ? e.parameter.a : '';
-  if (a === 'state') return out(readState());
+  if (a === 'state') {
+    // 기기 번호가 오면 마지막 조회 시각을 캐시에 남긴다 (잠금 · 시트 쓰기 없음). «지금 접속 중» 집계용
+    var d = e.parameter.d;
+    if (validDevice(d)) CacheService.getScriptCache().put('hb|' + d, String(Date.now()), HB_CACHE_SEC);
+    return out(readState());
+  }
   return out({ ok: false, reason: 'unknown' });
 }
 

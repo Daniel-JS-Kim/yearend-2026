@@ -30,7 +30,8 @@ async function timed(kind, fn) {
   const res = await fn().then(r => r.json()).then(j => ({ net: true, body: j }), e => ({ net: false, err: String(e.name || e) }));
   return { kind, ms: Date.now() - t, ...res };
 }
-const getState = () => timed('state', () => fetch(`${URL_}?a=state&t=${Date.now()}`, { signal: AbortSignal.timeout(TIMEOUT_MS) }));
+// 참석자 화면처럼 기기 번호(d)를 함께 보낸다 («지금 접속 중» 기록이 조회마다 생김)
+const getState = id => timed('state', () => fetch(`${URL_}?a=state${id ? '&d=' + id : ''}&t=${Date.now()}`, { signal: AbortSignal.timeout(TIMEOUT_MS) }));
 const post = body => timed(body.a, () => fetch(URL_, {
   method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
   body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT_MS)
@@ -67,7 +68,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     joins.push(j);
     let submitted = false;
     while (Date.now() < end) {
-      polls.push(await getState());
+      polls.push(await getState(id));
       // 참석자 화면과 같이: 참가 등록이 안 됐으면 조회할 때마다 다시 시도
       if (!j.ok) {
         j.attempts++;
@@ -127,7 +128,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // ── 5. 저장 확인: 서버 집계에 시험 기기 응답이 모두 있는지 ──────────────
   const agg = await post({ a: 'agg', key: KEY, program: PROGRAM, step: STEP });
   const saved = agg.net ? agg.body.responses.filter(r => String(r.device).startsWith('load-')).length : -1;
+  const activeNow = agg.net ? Object.values(agg.body.activeByTeam || {}).reduce((a, b) => a + b, 0) : -1;
   console.log(`[저장 확인] 서버 집계의 시험 응답 ${saved}건 / 기기 ${DEVICES}대 (${saved === DEVICES ? '전부 저장' : '⚠ 누락 있음'}) | ${ts()}`);
+  console.log(`[접속 중 집계] 시험 끝난 직후 «지금 접속 중» ${activeNow}명 (기대: 시험 기기 ${DEVICES}대가 15초 안에 조회했으면 ${DEVICES}) | ${ts()}`);
 
   // ── 6. 판정 · 정리 ──────────────────────────────────────────
   const passPoll = pollFail / Math.max(1, polls.length) < 0.01;

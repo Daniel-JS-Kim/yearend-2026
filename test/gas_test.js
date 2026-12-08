@@ -84,6 +84,14 @@ post({ a: 'join', device_id: 'tabC', team: 3 });
 post({ a: 'join', device_id: 'tabC', team: 3 }); // 다시 접속해도 한 줄
 let g = admin('agg', { program: 'lobby', step: 0 });
 check('조별 접속 기기 수', g.devicesByTeam, { 1: 2, 3: 1 });
+// 지금 접속 중: 상태 조회에 기기 번호(d)가 오면 마지막 조회 시각을 남김
+check('조회 전에는 접속 중 0', g.activeByTeam, {});
+ctx.doGet({ parameter: { a: 'state', d: 'tabA' } });
+ctx.doGet({ parameter: { a: 'state', d: 'tabC' } });
+ctx.doGet({ parameter: { a: 'state', d: 'ghost' } }); // 등록 안 한 기기는 세지 않음
+cache['hb|tabB'] = String(Date.now() - 20000);       // 20초 전에 마지막으로 본 기기는 세지 않음
+check('최근 15초 안 조회한 등록 기기만 접속 중', admin('agg', { program: 'lobby', step: 0 }).activeByTeam, { 1: 1, 3: 1 });
+check('잘못된 기기 번호는 기록 안 함', (ctx.doGet({ parameter: { a: 'state', d: '=x' } }), 'hb|=x' in cache), false);
 check('잘못된 기기 번호 거절', post({ a: 'join', device_id: '=HYPERLINK("x")', team: 1 }).reason, 'invalid');
 check('없는 조 거절', post({ a: 'join', device_id: 'tabZ', team: 9 }).reason, 'invalid');
 

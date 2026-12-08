@@ -133,7 +133,9 @@
     g.phone = (PHONE_BY_GAME[p] && PHONE_BY_GAME[p][ph]) || PHONE[ph];
 
     // 멘트에 넣을 값
-    const connected = agg ? Object.keys(agg.devicesByTeam).reduce((s, t) => s + agg.devicesByTeam[t], 0) : 0;
+    // «지금 접속 중» (최근 15초 안에 조회한 기기) 기준
+    const byTeam = agg ? (agg.activeByTeam || {}) : {};
+    const connected = Object.keys(byTeam).reduce((s, t) => s + byTeam[t], 0);
     const key = { game_quiz: 'quiz', game_zoom: 'zoom', game_price: 'price', game_balance: 'balance' }[p];
     const item = key ? (ctx.games[key] || [])[state.step] : null;
     const r = state.payload && state.payload.result;
@@ -153,7 +155,7 @@
     if (agg && (ph === 'open' || ph === 'closed') && p !== 'lobby' && p !== 'end') {
       if (p === 'game_price') {
         const teams = new Set(agg.responses.map(x => x.team)).size;
-        const active = Object.keys(agg.devicesByTeam).filter(t => agg.devicesByTeam[t] > 0).length;
+        const active = Object.keys(byTeam).filter(t => byTeam[t] > 0).length;
         g.progress = { label: `제출한 조 ${teams} / ${active}개 조`, n: teams, of: active };
       } else if (p === 'fortune') {
         g.progress = { label: `운세 뽑은 사람 ${agg.drawCount || 0} / 접속 ${connected}명`, n: agg.drawCount || 0, of: connected };
