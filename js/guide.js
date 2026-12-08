@@ -127,7 +127,9 @@
     // 지금 위치
     const stepText = total > 1 ? ` · 문제 ${state.step + 1}/${total}` : '';
     const phaseText = (p === 'lobby' || p === 'end') ? '' : ` · ${ctx.phaseNames[ph]}`;
-    g.where = `${idx + 1} / ${order.length} · ${ctx.names[p] || p}${stepText}${phaseText}`;
+    // 예: «진행 순서 4/11 · 객관식 퀴즈 · 문제 2/10 · 응답 받는 중», 대기 때는 «진행 순서 1/11 · 대기 (QR로 입장 받는 중)»
+    const lobbyText = p === 'lobby' ? ' (QR로 입장 받는 중)' : (p === 'end' ? ' (행사 마무리)' : '');
+    g.where = `진행 순서 ${idx + 1}/${order.length} · ${ctx.names[p] || p}${lobbyText}${stepText}${phaseText}`;
 
     // 참석자 화면
     g.phone = (PHONE_BY_GAME[p] && PHONE_BY_GAME[p][ph]) || PHONE[ph];

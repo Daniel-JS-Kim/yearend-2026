@@ -105,12 +105,16 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   }
 
   // 끝난 프로그램 표시 (이 노트북 브라우저에만 저장)
-  const doneSet = () => new Set(JSON.parse(localStorage.getItem('admin_done') || '[]'));
+  // 서버 초기화 번호(epoch)와 함께 저장해, 전체 초기화하면 ✓ 도 비워진다
+  const doneSet = () => {
+    const saved = JSON.parse(localStorage.getItem('admin_done') || 'null');
+    return new Set(saved && saved.epoch === (state.epoch || 0) && Array.isArray(saved.list) ? saved.list : []);
+  };
   function markDone(prog) {
     if (prog === 'lobby' || prog === 'end') return;
     const d = doneSet();
     d.add(prog);
-    localStorage.setItem('admin_done', JSON.stringify([...d]));
+    localStorage.setItem('admin_done', JSON.stringify({ epoch: state.epoch || 0, list: [...d] }));
   }
 
   // 진행 안내 카드: 지금 위치 · 휴대폰 화면 · 멘트 · 응답 현황 · 다음 버튼 · 팁 (js/guide.js)
@@ -181,7 +185,8 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     const done = doneSet();
     $('prog-list').innerHTML = config.programs.map((p, i) => {
       const mark = p === state.program ? '▶' : (done.has(p) ? '✓' : `${i + 1}`);
-      return `<button data-p="${p}" class="${p === state.program ? 'on' : ''}${done.has(p) && p !== state.program ? ' done' : ''}"><span class="pmark">${mark}</span>${esc(names[p] || p)}</button>`;
+      const isDone = done.has(p) && p !== state.program;
+      return `<button data-p="${p}" class="${p === state.program ? 'on' : ''}${isDone ? ' done' : ''}"><span class="pmark">${mark}</span>${esc(names[p] || p)}${isDone ? '<span class="done-tag">끝남</span>' : ''}</button>`;
     }).join('');
     $('prog-list').querySelectorAll('[data-p]').forEach(b =>
       b.addEventListener('click', () => setState(b.dataset.p, 0, 'ready')));
