@@ -242,22 +242,20 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     return '';
   }
 
-  // 로비: 참석자 접속 QR + 조별 «지금 접속 중» (작게 등록 수)
+  // 로비: 참석자 접속 QR + 조별 «지금 접속 중»
   function drawLobby(c) {
     const url = location.href.replace(/admin\.html.*$/, 'index.html') + (Api.MOCK ? '?mock=1' : '');
     const qr = qrcode(0, 'M');
     qr.addData(url);
     qr.make();
     let html = `<div class="panel lobby"><div><div class="qr">${qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true })}</div><p class="url">${esc(url)}</p></div><div class="dev-grid">`;
-    let total = 0, reg = 0;
+    let total = 0;
     for (let t = 1; t <= config.teamCount; t++) {
       const n = agg ? ((agg.activeByTeam || {})[t] || 0) : 0;
-      const r = agg ? (agg.devicesByTeam[t] || 0) : 0;
       total += n;
-      reg += r;
-      html += `<div>${t}조<b>${n}</b><span class="muted">등록 ${r}</span></div>`;
+      html += `<div>${t}조<b>${n}</b></div>`;
     }
-    c.innerHTML = html + `</div></div><p class="now-sub">지금 접속 중 <b>${total}명</b> · 등록된 기기 ${reg}대 (최근 15초 안에 화면을 연 휴대폰만 «접속 중» 으로 셉니다)</p>`;
+    c.innerHTML = html + `</div></div><p class="now-sub">지금 접속 중 <b>${total}명</b></p>`;
   }
 
   // ── 6. 오른쪽: 조별 점수표 ───────────────────────────────────
