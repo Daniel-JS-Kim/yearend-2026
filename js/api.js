@@ -12,7 +12,8 @@
   const store = {
     get: k => JSON.parse(deviceStore.getItem(k) || 'null'),
     set: (k, v) => deviceStore.setItem(k, JSON.stringify(v)),
-    del: k => deviceStore.removeItem(k)
+    del: k => deviceStore.removeItem(k),
+    keys: () => Object.keys(deviceStore)
   };
 
   // 기기 번호: 목업에서 &dev=이름 이 있으면 그 이름
@@ -48,7 +49,7 @@
     write: (k, v) => localStorage.setItem('mock_' + k, JSON.stringify(v))
   };
   function mockDefaultState() {
-    return { rev: 0, program: 'lobby', step: 0, phase: 'ready', phaseAt: Date.now(), payload: {}, live: {} };
+    return { rev: 0, program: 'lobby', step: 0, phase: 'ready', phaseAt: Date.now(), payload: {}, live: {}, epoch: 0, devEpoch: 0 };
   }
   function mockTotals() {
     const results = M.read('results') || {};
@@ -93,7 +94,8 @@
         phaseAt: (moved || s.phase !== b.phase) ? Date.now() : s.phaseAt,
         payload: b.payload || {},
         live: moved ? {} : (s.live || {}),
-        devEpoch: s.devEpoch || 0
+        devEpoch: s.devEpoch || 0,
+        epoch: s.epoch || 0
       };
       // 결과 공개: 문제별 점수를 덮어쓰고(두 번 눌러도 한 번만 반영) 누적 점수를 붙인다
       if (b.phase === 'result' && next.payload.result) {
@@ -173,6 +175,7 @@
       const old = mockServer.state();
       s.rev = old.rev + 1;
       s.devEpoch = old.devEpoch || 0;
+      s.epoch = (old.epoch || 0) + 1;
       M.write('state', s);
       return { ok: true };
     }

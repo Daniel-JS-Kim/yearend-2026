@@ -62,7 +62,9 @@
         if (left <= 0) {
           clearInterval(timer);
           el.querySelector('#left').textContent = '시간이 끝났습니다';
-          return form.lock(form.pending !== undefined ? '고르기만 하고 제출하지 않아 반영되지 않았어요' : '시간 안에 제출하지 않았어요');
+          // 고르기만 하고 제출 안 한 답은 시간이 끝나는 순간 자동으로 제출한다
+          const auto = form.flush();
+          return form.lock(auto ? `시간이 끝나 고른 답(${LABEL[form.submitted]})을 자동으로 제출했어요` : (form.submitted !== undefined ? '' : '시간 안에 답을 고르지 않았어요'));
         }
         el.querySelector('#left').textContent = `남은 시간 ${Math.ceil(left / 1000)}초`;
       };

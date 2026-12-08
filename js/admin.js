@@ -284,8 +284,9 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   $('redo').addEventListener('click', async () => {
     // 다시 하기: 서버가 payload 를 비우므로, 넘겨받은 값(생존자 등)이 있으면 다시 넣는다
     const keep = basePayload();
+    keep.attempt = (state.payload.attempt || 0) + 1; // 휴대폰이 이 문제의 예전 답을 지우는 신호
     state = await Api.admin('redo', { program: state.program, step: state.step });
-    if (Object.keys(keep).length) state = await Api.admin('admin_set', { program: state.program, step: state.step, phase: 'ready', payload: keep });
+    state = await Api.admin('admin_set', { program: state.program, step: state.step, phase: 'ready', payload: keep });
     drawAll();
     refreshAgg();
   });

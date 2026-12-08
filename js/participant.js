@@ -126,6 +126,14 @@ window.Games = window.Games || {};
     });
     draw();
     return {
+      // 고르기만 하고 아직 제출 안 한 답이 있으면 지금 제출 (시간 끝 등). 제출했으면 true
+      flush() {
+        if (pending === undefined || same(pending, submitted)) return false;
+        submitted = pending;
+        opts.onSubmit(submitted);
+        draw();
+        return true;
+      },
       lock(text) {
         locked = true;
         btns.forEach(b => { b.disabled = true; });
@@ -234,12 +242,47 @@ window.Games = window.Games || {};
   // 알림은 눌러도 바로 닫힌다
   $('flash').addEventListener('pointerdown', () => { $('flash').className = 'flash hidden'; });
 
+  // ── 7-2. 휴대폰에 저장한 답 지우기 ──────────────────────────────
+  // 전체 초기화(epoch 증가): 이 행사 관련 저장값을 모두 지운다 (운세 카드 · 답 · 보내지 못한 응답)
+  // 이 문제 다시 하기(payload.attempt 증가): 그 문제의 저장된 답만 지운다
+  // github.io 는 다른 페이지와 저장 공간을 같이 쓰므로 우리 키 이름만 골라 지운다
+  const ANSWER_KEY = {
+    vote: 'ans_vote_', game_quiz: 'quiz_', game_zoom: 'zoom_', game_ten: 'ten_',
+    game_reaction: 'reaction_', game_shake: 'shake_', game_balance: 'balance_'
+  };
+  const OUR_KEYS = /^(ans_vote_|quiz_|zoom_|ten_|reaction_|shake_|balance_|att\||fortune_id$|queue$)/;
+  function resetStoredAnswers(s) {
+    const st = Api.store;
+    const epoch = s.epoch || 0;
+    const seenEpoch = st.get('epoch');
+    if (seenEpoch !== null && seenEpoch !== epoch) {
+      st.keys().filter(k => OUR_KEYS.test(k)).forEach(k => st.del(k));
+      drawnRev = -1; // 화면도 새로 그린다
+    }
+    if (seenEpoch !== epoch) st.set('epoch', epoch);
+
+    const prefix = ANSWER_KEY[s.program];
+    if (!prefix) return;
+    const attKey = `att|${s.program}|${s.step}`;
+    const attempt = (s.payload && s.payload.attempt) || 0;
+    const seenAtt = st.get(attKey) || 0;
+    if (attempt > seenAtt) {
+      st.del(prefix + s.step);
+      const q = st.get('queue') || {};
+      delete q[`${s.program}|${s.step}`];
+      st.set('queue', q);
+      drawnRev = -1;
+    }
+    if (attempt !== seenAtt) st.set(attKey, attempt);
+  }
+
   // ── 8. 상태 조회 반복 ───────────────────────────────────────
   let timer = null;
   async function poll() {
     clearTimeout(timer);
     const s = await Api.getState().then(x => { netOk = true; return x; }, () => { netOk = false; return null; });
     if (s) {
+      resetStoredAnswers(s);
       const liveChanged = state && JSON.stringify(s.live) !== JSON.stringify(state.live);
       state = s;
       if (s.rev !== drawnRev) render();
