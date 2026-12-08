@@ -171,9 +171,8 @@ button.danger.armed { background: var(--bad); color: #fff; }
 .manual summary { cursor: pointer; color: var(--muted); font-size: 15px; padding: 6px 0; }
 .prog-list .pmark { display: inline-block; width: 26px; color: var(--muted); font-weight: 800; }
 .prog-list button.on .pmark { color: #fff; }
-/* 끝난 프로그램: 흐리게 하지 않고(다시 누를 수 있으니) 초록 ✓ 와 «끝남» 표시만 */
+/* 끝난 프로그램: 흐리게 하지 않고(다시 누를 수 있으니) 초록 ✓ 만 */
 .prog-list button.done .pmark { color: var(--good); }
-.prog-list .done-tag { float: right; font-size: 13px; font-weight: 700; color: var(--good); background: #eaf6ef; border-radius: 999px; padding: 1px 8px; margin-top: 2px; }
 
 /* ── 참석자: 단계별 배경 · 상단 띠 · 전체 화면 알림 ─────────── */
 body { transition: background-color .4s; }
