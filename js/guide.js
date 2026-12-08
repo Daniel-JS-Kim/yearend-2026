@@ -99,8 +99,8 @@
     game_zoom: '마감 버튼은 응답 연 뒤 20초 뒤에 켜져요.',
     game_price: '조별로 마지막 입력만 남아요. 입력이 끝난 조가 다 모이면 마감하세요.',
     game_balance: '생존 3명 이하가 되면 자동으로 끝나요. 생존자는 휴대폰의 4자리 확인 번호로 확인하세요.',
-    game_ten: '기회는 한 번이에요.',
-    game_reaction: '초록 전에 누르면 기회가 줄지 않고 다시 할 수 있어요.',
+    game_ten: '기회는 한 번이에요. 측정 중에 마감하면 그 사람은 기록이 없어요. 응답 막대가 거의 찼을 때 마감하세요.',
+    game_reaction: '초록 전에 누르면 기회가 줄지 않고 다시 할 수 있어요. 응답 막대가 거의 찼을 때 마감하세요.',
     game_shake: '센서를 못 쓰는 휴대폰(카톡 안 브라우저 일부 등)은 자동으로 집계에서 빠져요. 흔들다 떨어뜨리지 않게 주의를 주세요.'
   };
 
@@ -176,7 +176,9 @@
       const left = ctx.closeLeft();
       g.next = left > 0
         ? { label: `■ 응답 마감 (${Math.ceil(left / 1000)}초 뒤에 누를 수 있어요)`, kind: 'stage', enabled: false }
-        : { label: g.progress && g.progress.done ? '■ 응답 마감 — 모두 응답했어요' : '■ 응답 마감', kind: 'stage', enabled: true };
+        : { label: g.progress && g.progress.done ? '■ 응답 마감 — 모두 응답했어요'
+            : (g.progress && g.progress.of > g.progress.n ? `■ 응답 마감 (아직 ${g.progress.of - g.progress.n}명 응답 전)` : '■ 응답 마감'),
+            kind: 'stage', enabled: true };
     }
     else if (ph === 'closed') g.next = { label: '★ 결과 공개 — 휴대폰에 순위가 나와요', kind: 'stage', enabled: true };
     else if (ph === 'result') {

@@ -16,6 +16,15 @@ window.Games = window.Games || {};
   const jitter = params.get('fast') === '1' ? 0 : config.pollJitterMs;
 
   let team = Api.store.get('team');
+  // 테이블 안내지의 조별 QR(?team=N)로 들어오면 그 조를 자동 선택 (처음 한 번). 주소에서는 지워 둔다
+  const urlTeam = Number(params.get('team'));
+  if (urlTeam >= 1 && urlTeam <= config.teamCount) {
+    if (!team) { team = urlTeam; Api.store.set('team', team); }
+    params.delete('team');
+    history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : ''));
+  }
+  // 응답 받는 중 → 마감으로 바뀌는 순간 부를 함수 (지금 화면의 게임이 등록). 화면을 새로 그릴 때마다 비운다
+  let closeFlush = null;
   let state = null;       // 마지막으로 받은 상태
   let drawnRev = -1;      // 마지막으로 그린 rev
   let netOk = true;
@@ -70,6 +79,7 @@ window.Games = window.Games || {};
     get team() { return team; },
     device: Api.deviceId, config, games, esc, toast, Api,
     resultTable: (result, unit) => drawResultTable(result, unit),
+    onClose: fn => { closeFlush = fn; },
     choiceForm: (el, opts) => choiceForm(el, opts),
     submit(value, extra) {
       Api.submit({ team, program: state.program, step: state.step, value, extra: extra || {}, rev: state.rev });
@@ -125,8 +135,8 @@ window.Games = window.Games || {};
       draw();
     });
     draw();
-    return {
-      // 고르기만 하고 아직 제출 안 한 답이 있으면 지금 제출 (시간 끝 등). 제출했으면 true
+    const api = {
+      // 고르기만 하고 아직 제출 안 한 답이 있으면 지금 제출 (시간 끝 · 마감 등). 제출했으면 true
       flush() {
         if (pending === undefined || same(pending, submitted)) return false;
         submitted = pending;
@@ -143,6 +153,9 @@ window.Games = window.Games || {};
       get pending() { return pending; },
       get submitted() { return submitted; }
     };
+    // 진행자가 마감하는 순간 고르기만 한 답을 자동 제출 (서버는 마감 뒤 10초까지 받는다)
+    closeFlush = () => api.flush();
+    return api;
   }
 
   // ── 6. 기본 화면 (게임 모듈이 없을 때) ─────────────────────────
@@ -193,6 +206,7 @@ window.Games = window.Games || {};
     if (!team) { drawPhase(null); return drawTeamSelect(); }
     if (!state) { main.innerHTML = '<p class="p-big">불러오는 중…</p>'; drawHead(); return; }
     drawnRev = state.rev;
+    closeFlush = null;
     const mod = window.Games[state.program];
     if (mod) mod.render(main, state, ctx);
     else drawDefault(state);
@@ -283,6 +297,11 @@ window.Games = window.Games || {};
     const s = await Api.getState().then(x => { netOk = true; return x; }, () => { netOk = false; return null; });
     if (s) {
       resetStoredAnswers(s);
+      // 응답 받는 중 → 마감: 화면을 바꾸기 전에 고르기만 한 답 · 입력값 · 진행 중 기록을 자동 제출
+      if (closeFlush && state && state.phase === 'open' && s.phase !== 'open' && state.program === s.program && state.step === s.step) {
+        closeFlush();
+        closeFlush = null;
+      }
       const liveChanged = state && JSON.stringify(s.live) !== JSON.stringify(state.live);
       state = s;
       if (s.rev !== drawnRev) render();

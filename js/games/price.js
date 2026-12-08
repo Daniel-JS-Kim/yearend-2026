@@ -47,11 +47,18 @@
         const digits = input.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 9);
         input.value = digits ? Number(digits).toLocaleString('ko-KR') : '';
       });
+      let lastSent = null;
       el.querySelector('#psend').addEventListener('click', () => {
         const v = Number(input.value.replace(/\D/g, ''));
         if (!v) return;
+        lastSent = v;
         ctx.submit(v);
         document.getElementById('team-val').innerHTML = `우리 조 제출값: <b>${won(v)}</b> (반영 중)`;
+      });
+      // 입력만 하고 «제출» 을 안 누른 값은 마감 순간 자동 제출
+      ctx.onClose(() => {
+        const v = Number(input.value.replace(/\D/g, ''));
+        if (v && v !== lastSent) ctx.submit(v);
       });
     }
   };

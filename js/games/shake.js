@@ -11,6 +11,7 @@
   let lastMotion = 0;
   let onMotion = null;
   let sensor = 'unknown'; // unknown | granted | none
+  let renderId = 0;       // 화면을 새로 그릴 때마다 1 증가. 끝난 뒤 이 값이 바뀌었으면 지난 화면이라 아무것도 안 함
   window.addEventListener('devicemotion', e => {
     lastMotion = performance.now();
     if (onMotion) onMotion(e);
@@ -33,6 +34,7 @@
   window.Games.game_shake = {
     render(el, s, ctx) {
       onMotion = null;
+      const myRender = ++renderId;
       const key = `shake_${s.step}`;
       const saved = ctx.Api.store.get(key); // { count } | { unsupported: true }
       const threshold = ctx.config.shakeThreshold || 15;
@@ -87,10 +89,18 @@
         mode = 'counting';
         pad.className = 'pad running';
         for (const n of [3, 2, 1]) { pad.textContent = n; await new Promise(r => setTimeout(r, 1000)); }
+        if (myRender !== renderId) return;
 
         // 10초 동안 세기
-        let count = 0, last = 0;
+        let count = 0, last = 0, cut = false;
         const t0 = performance.now();
+        // 세는 도중 진행자가 마감하면 그때까지 센 횟수를 제출
+        ctx.onClose(() => {
+          cut = true;
+          onMotion = null;
+          ctx.Api.store.set(key, { count, partial: true });
+          ctx.submit(count, { partial: true });
+        });
         pad.className = 'pad green';
         pad.innerHTML = '흔드세요!<br><span id="cnt">0</span>회';
         onMotion = e => {
@@ -106,7 +116,9 @@
           }
         };
         await new Promise(r => setTimeout(r, DURATION));
+        if (cut || myRender !== renderId) return; // 마감으로 이미 제출했거나 다른 화면으로 넘어감
         onMotion = null;
+        ctx.onClose(null); // 다 셌으면 마감 때 따로 보낼 것 없음
         const motionSeen = lastMotion > t0;
         // 10초 동안 이벤트가 한 번도 없었으면 센서가 멈춘 것: 참여 불가로 처리
         if (!motionSeen) return markUnsupported();
