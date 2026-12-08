@@ -58,11 +58,8 @@
           img.style.transform = 'scale(1)';
         }));
       };
-      if (img.complete && img.naturalWidth) startZoom();
-      else img.addEventListener('load', startZoom, { once: true });
-
       // 보기를 고른 뒤 «제출하기» 로 보낸다. 소요 시간은 제출을 누른 때까지. 한 번 제출하면 바꿀 수 없다
-      ctx.choiceForm(el, {
+      const form = ctx.choiceForm(el, {
         buttons: el.querySelectorAll('[data-i]'),
         submitted: saved.choice,
         allowChange: false,
@@ -74,6 +71,18 @@
           ctx.submit(saved.sec, { choice: saved.choice });
         }
       });
+      // 사진이 화면에 뜨기 전에는 보기를 막는다 (안 뜬 채 고르면 0초 = 100점이 되므로)
+      if (img.complete && img.naturalWidth) startZoom();
+      else {
+        if (saved.choice === undefined) form.hold('사진을 불러오는 중이에요…');
+        img.addEventListener('load', () => { startZoom(); form.hold(false); }, { once: true });
+        img.addEventListener('error', () => {
+          // 못 불러오면 지금부터 시간을 재고 보기만으로 고르게 한다
+          if (!saved.start) { saved.start = Date.now(); ctx.Api.store.set(key, saved); }
+          form.hold(false);
+          ctx.toast('사진을 불러오지 못했어요. 보기를 보고 골라 주세요', 'warn');
+        }, { once: true });
+      }
     }
   };
 

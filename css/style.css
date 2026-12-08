@@ -205,3 +205,5 @@ button.picked { border-color: var(--accent); background: #e8efff; color: var(--a
 /* 점수 집계를 끈 관리자 화면: 오른쪽 점수표 칸 없이 */
 .a-app.no-scores { grid-template-columns: 240px 1fr; }
 .a-app.no-scores .a-right { display: none; }
+
+.guide-notice { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: #fff4e5; color: var(--warn); font-weight: 700; font-size: 16px; }

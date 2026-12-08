@@ -87,7 +87,7 @@
     draw(s, agg) {
       const v = agg.responses.map(r => r.value).sort((a, b) => a - b);
       return `<div class="panel"><h2>반응 속도</h2><p class="now">${v.length}명 기록</p>` +
-        (v.length ? `<p class="now-sub">지금 최고 ${v[0]}ms</p>` : '') + '</div>';
+        (v.length ? `<p class="now-sub">지금 최고 ${Number(v[0]) || 0}ms</p>` : '') + '</div>';
     }
   };
 })();

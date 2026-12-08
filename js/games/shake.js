@@ -11,7 +11,6 @@
   let lastMotion = 0;
   let onMotion = null;
   let sensor = 'unknown'; // unknown | granted | none
-  let renderId = 0;       // 화면을 새로 그릴 때마다 1 증가. 끝난 뒤 이 값이 바뀌었으면 지난 화면이라 아무것도 안 함
   window.addEventListener('devicemotion', e => {
     lastMotion = performance.now();
     if (onMotion) onMotion(e);
@@ -34,7 +33,8 @@
   window.Games.game_shake = {
     render(el, s, ctx) {
       onMotion = null;
-      const myRender = ++renderId;
+      // 기다리는 사이 다른 화면으로 넘어갔으면 아무것도 안 한다 (ctx.renderSeq 는 모든 프로그램 공통 화면 번호)
+      const myRender = ctx.renderSeq;
       const key = `shake_${s.step}`;
       const saved = ctx.Api.store.get(key); // { count } | { unsupported: true }
       const threshold = ctx.config.shakeThreshold || 15;
@@ -89,7 +89,7 @@
         mode = 'counting';
         pad.className = 'pad running';
         for (const n of [3, 2, 1]) { pad.textContent = n; await new Promise(r => setTimeout(r, 1000)); }
-        if (myRender !== renderId) return;
+        if (myRender !== ctx.renderSeq) return;
 
         // 10초 동안 세기
         let count = 0, last = 0, cut = false;
@@ -116,7 +116,7 @@
           }
         };
         await new Promise(r => setTimeout(r, DURATION));
-        if (cut || myRender !== renderId) return; // 마감으로 이미 제출했거나 다른 화면으로 넘어감
+        if (cut || myRender !== ctx.renderSeq) return; // 마감으로 이미 제출했거나 다른 화면으로 넘어감
         onMotion = null;
         ctx.onClose(null); // 다 셌으면 마감 때 따로 보낼 것 없음
         const motionSeen = lastMotion > t0;

@@ -31,9 +31,46 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   let state = await Api.getState();
   let agg = null;
 
+  // 단계가 바뀐 것을 이 노트북이 본 시각 (결과 공개 잠금 계산용, 서버 시계와 어긋나지 않게)
+  let seenKey = '';
+  let phaseSeenAt = Date.now();
+  function notePhase() {
+    const k = `${state.program}|${state.step}|${state.phase}`;
+    if (k !== seenKey) { seenKey = k; phaseSeenAt = Date.now(); }
+  }
+  notePhase();
+
+  // 잠깐 띄우는 알림 (다른 관리자 화면에서 바뀐 상태를 불러왔을 때 등)
+  let noticeTimer = null;
+  function notice(text) {
+    const el = $('g-notice');
+    el.textContent = text;
+    el.classList.remove('hidden');
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => el.classList.add('hidden'), 6000);
+  }
+
+  // 서버가 «관리자가 본 rev 와 다르다(stale)» 고 하면 서버 상태로 맞추고 알린다
+  function adoptIfStale(res) {
+    if (res && res.ok === false && res.reason === 'stale') {
+      state = res.state;
+      notePhase();
+      notice('다른 관리자 화면(또는 이전 조작)에서 상태가 바뀌어 최신 상태로 맞췄어요. 확인 후 다시 눌러 주세요.');
+      agg = null;
+      drawAll();
+      refreshAgg();
+      return true;
+    }
+    return false;
+  }
+
   // ── 3. 상태 바꾸기 ──────────────────────────────────────────
+  // rev 를 함께 보내, 그사이 다른 곳에서 바뀌었으면 서버가 거절하게 한다
   async function setState(program, step, phase, payload) {
-    state = await Api.admin('admin_set', { program, step, phase, payload: payload || {} });
+    const res = await Api.admin('admin_set', { program, step, phase, payload: payload || {}, rev: state.rev });
+    if (adoptIfStale(res)) return;
+    state = res;
+    notePhase();
     agg = null;
     drawAll();
     refreshAgg();
@@ -75,12 +112,26 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     if (state.phase !== 'open' || !mod || !mod.closeLockUntil) return 0;
     return Math.max(0, mod.closeLockUntil(state, { config, games }) - Date.now());
   }
+  // 결과 공개 잠금: 마감 뒤 6초. 휴대폰은 최대 3.5초 늦게 마감을 알아채고 고른 답을 자동 제출하므로 기다린다
+  const RESULT_WAIT_MS = 6000;
+  function resultLockLeft() {
+    if (state.phase !== 'closed') return 0;
+    return Math.max(0, phaseSeenAt + RESULT_WAIT_MS - Date.now());
+  }
+  // 이 단계로 가는 버튼이 지금 잠겼는지 (남은 ms)
+  function lockLeftFor(phase) {
+    if (phase === 'closed') return closeLockLeft();
+    if (phase === 'result') return resultLockLeft();
+    return 0;
+  }
 
   // 스페이스: 단계 순서대로, result 다음에는 다음 문제 (마감 잠금 중이면 넘어가지 않음)
   // 서버 응답을 기다리는 동안(1~2초) 다시 눌러 두 단계가 넘어가지 않게 막는다
   let advancing = false;
   function nextStage() {
-    if (advancing || closeLockLeft() > 0) return;
+    if (advancing) return;
+    const ni = PHASES.indexOf(state.phase);
+    if (ni < PHASES.length - 1 && lockLeftFor(PHASES[ni + 1]) > 0) return;
     if (state.program === 'lobby' || state.program === 'end') return;
     // 게임이 끝났으면(밸런스 게임 종료) 다음 문제로 넘어가지 않는다
     const mod = AdminGames[state.program];
@@ -126,6 +177,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       // 지금 상태를 진행자 눈높이로
       phaseNames: { ready: '안내 중 (아직 답 못 함)', open: '응답 받는 중', closed: '마감됨', result: '결과 발표 중' },
       closeLeft: closeLockLeft,
+      resultLeft: resultLockLeft,
       canAdvance: () => !(mod && mod.canAdvance && !mod.canAdvance(state))
     });
     $('now').textContent = g.where;
@@ -158,23 +210,28 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   $('phase-bar').addEventListener('click', e => {
     const b = e.target.closest('[data-ph]');
     if (!b) return;
-    if (b.dataset.ph === 'closed' && closeLockLeft() > 0) return;
+    if (lockLeftFor(b.dataset.ph) > 0) return;
     goPhase(b.dataset.ph);
   });
   $('phase-bar').addEventListener('pointerdown', e => {
-    const b = e.target.closest('[data-ph="closed"]');
-    if (!b || closeLockLeft() <= 0) return;
-    holdTimer = setTimeout(() => goPhase('closed'), 1000);
+    const b = e.target.closest('[data-ph]');
+    if (!b || lockLeftFor(b.dataset.ph) <= 0) return;
+    const ph = b.dataset.ph;
+    holdTimer = setTimeout(() => goPhase(ph), 1000);
   });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev =>
     $('phase-bar').addEventListener(ev, () => clearTimeout(holdTimer)));
 
   function drawLockInfo() {
     const left = closeLockLeft();
-    $('lock-info').textContent = left > 0 ? `마감 버튼은 ${Math.ceil(left / 1000)}초 뒤에 켜집니다 (급하면 1초 길게 누르기)` : '';
+    const rleft = resultLockLeft();
+    $('lock-info').textContent = left > 0 ? `마감 버튼은 ${Math.ceil(left / 1000)}초 뒤에 켜집니다 (급하면 1초 길게 누르기)`
+      : (rleft > 0 ? `결과 공개는 ${Math.ceil(rleft / 1000)}초 뒤에 켜집니다 — 늦게 온 답을 받는 중 (급하면 1초 길게 누르기)` : '');
     // 잠금이 풀리는 순간 버튼 모양도 바꾼다
     const cb = document.querySelector('[data-ph="closed"]');
     if (cb) cb.classList.toggle('locked', left > 0);
+    const rb = document.querySelector('[data-ph="result"]');
+    if (rb) rb.classList.toggle('locked', rleft > 0);
     drawGuide(); // 마감 남은 초 표시
   }
   setInterval(drawLockInfo, 500);
@@ -203,7 +260,8 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     const showPhases = state.program !== 'lobby' && state.program !== 'end';
     // 버튼 줄은 바뀔 때만 다시 그린다 (길게 누르는 중에 버튼이 바뀌지 않도록)
     const locked = closeLockLeft() > 0;
-    const cls = p => [p === state.phase ? 'on' : '', p === 'closed' && locked ? 'locked' : ''].filter(Boolean).join(' ');
+    const rlocked = resultLockLeft() > 0;
+    const cls = p => [p === state.phase ? 'on' : '', (p === 'closed' && locked) || (p === 'result' && rlocked) ? 'locked' : ''].filter(Boolean).join(' ');
     const bar = showPhases ? PHASES.map(p =>
       `<button data-ph="${p}" class="${cls(p)}">${PHASE_NAMES[p]}</button>`).join('') : '';
     if ($('phase-bar').innerHTML !== bar) $('phase-bar').innerHTML = bar;
@@ -287,11 +345,14 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
 
   // ── 7. 도구 버튼 ────────────────────────────────────────────
   $('redo').addEventListener('click', async () => {
-    // 다시 하기: 서버가 payload 를 비우므로, 넘겨받은 값(생존자 등)이 있으면 다시 넣는다
+    // 다시 하기: 넘겨받은 값(생존자 등)과 시도 번호를 함께 보내 서버가 한 번에 처리한다
     const keep = basePayload();
     keep.attempt = (state.payload.attempt || 0) + 1; // 휴대폰이 이 문제의 예전 답을 지우는 신호
-    state = await Api.admin('redo', { program: state.program, step: state.step });
-    state = await Api.admin('admin_set', { program: state.program, step: state.step, phase: 'ready', payload: keep });
+    const res = await Api.admin('redo', { program: state.program, step: state.step, payload: keep, rev: state.rev });
+    if (adoptIfStale(res)) return;
+    state = res;
+    notePhase();
+    agg = null;
     drawAll();
     refreshAgg();
   });
@@ -343,8 +404,31 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   });
 
   // ── 9. 집계 2초 간격 조회 ────────────────────────────────────
+  // 한 번에 하나만 (응답이 느리면 2초 주기 호출이 겹치지 않게). 도는 중에 또 불리면 끝난 뒤 한 번 더
+  let refreshing = false, refreshAgain = false;
   async function refreshAgg() {
-    agg = await Api.admin('agg', { program: state.program, step: state.step });
+    if (refreshing) { refreshAgain = true; return; }
+    refreshing = true;
+    await refreshAggOnce().finally(() => { refreshing = false; });
+    if (refreshAgain) { refreshAgain = false; refreshAgg(); }
+  }
+  async function refreshAggOnce() {
+    const key = `${state.program}|${state.step}`;
+    const [a, s] = await Promise.all([
+      Api.admin('agg', { program: state.program, step: state.step }),
+      Api.getState().catch(() => null)
+    ]);
+    // 다른 관리자 화면에서 바뀌었으면 서버 상태를 따른다
+    if (s && s.rev > state.rev) {
+      const moved = s.program !== state.program || s.step !== state.step;
+      state = s;
+      notePhase();
+      if (moved) { agg = null; drawAll(); refreshAgain = true; return; }
+      drawLeft();
+    }
+    // 집계를 부른 뒤 문제가 바뀌었으면 그 집계는 버린다
+    if (key !== `${state.program}|${state.step}`) return;
+    agg = a;
     drawCenter();
     drawScores();
   }

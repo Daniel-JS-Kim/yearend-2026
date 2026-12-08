@@ -25,6 +25,7 @@ window.Games = window.Games || {};
   }
   // 응답 받는 중 → 마감으로 바뀌는 순간 부를 함수 (지금 화면의 게임이 등록). 화면을 새로 그릴 때마다 비운다
   let closeFlush = null;
+  let renderSeq = 0; // 화면을 새로 그릴 때마다 1 증가 (모든 프로그램 공통)
   let state = null;       // 마지막으로 받은 상태
   let drawnRev = -1;      // 마지막으로 그린 rev
   let netOk = true;
@@ -80,6 +81,8 @@ window.Games = window.Games || {};
     device: Api.deviceId, config, games, esc, toast, Api,
     resultTable: (result, unit) => drawResultTable(result, unit),
     onClose: fn => { closeFlush = fn; },
+    // 지금 화면 번호. 기다리는(await) 동안 이 값이 바뀌었으면 다른 화면으로 넘어간 것이라 그리면 안 됨
+    get renderSeq() { return renderSeq; },
     choiceForm: (el, opts) => choiceForm(el, opts),
     submit(value, extra) {
       Api.submit({ team, program: state.program, step: state.step, value, extra: extra || {}, rev: state.rev });
@@ -95,6 +98,7 @@ window.Games = window.Games || {};
     let submitted = opts.submitted;
     let pending = submitted;
     let locked = false;
+    let held = false; // 잠시 막기 (사진이 아직 안 떴을 때 등)
     const wrap = document.createElement('div');
     wrap.innerHTML = '<p class="choice-hint" id="choice-hint"></p><button class="primary submit-btn" id="choice-send" disabled>제출하기</button>';
     el.appendChild(wrap);
@@ -110,9 +114,10 @@ window.Games = window.Games || {};
       btns.forEach(b => {
         b.classList.toggle('primary', same(val(b), submitted));
         b.classList.toggle('picked', same(val(b), pending) && !same(pending, submitted));
-        if (locked || (submitted !== undefined && !opts.allowChange)) b.disabled = true;
+        b.disabled = locked || held || (submitted !== undefined && !opts.allowChange);
       });
       if (locked) { send.disabled = true; return; }
+      if (held) { send.disabled = true; hint.textContent = held; return; }
       if (submitted !== undefined && same(pending, submitted)) {
         send.disabled = true;
         send.textContent = '제출 완료 ✓';
@@ -124,12 +129,12 @@ window.Games = window.Games || {};
       hint.textContent = pending === undefined ? '보기를 고른 뒤 «제출하기» 를 눌러 주세요' : `선택: ${label(pending)} · «${send.textContent}» 를 눌러야 반영돼요`;
     }
     btns.forEach(b => b.addEventListener('click', () => {
-      if (locked || (submitted !== undefined && !opts.allowChange)) return;
+      if (locked || held || (submitted !== undefined && !opts.allowChange)) return;
       pending = val(b);
       draw();
     }));
     send.addEventListener('click', () => {
-      if (locked || pending === undefined || same(pending, submitted)) return;
+      if (locked || held || pending === undefined || same(pending, submitted)) return;
       submitted = pending;
       opts.onSubmit(submitted);
       draw();
@@ -143,6 +148,11 @@ window.Games = window.Games || {};
         opts.onSubmit(submitted);
         draw();
         return true;
+      },
+      // 잠시 막기: hold('안내 문구') 로 막고, hold(false) 로 풀기
+      hold(text) {
+        held = text || false;
+        draw();
       },
       lock(text) {
         locked = true;
@@ -207,6 +217,7 @@ window.Games = window.Games || {};
     if (!state) { main.innerHTML = '<p class="p-big">불러오는 중…</p>'; drawHead(); return; }
     drawnRev = state.rev;
     closeFlush = null;
+    renderSeq++;
     const mod = window.Games[state.program];
     if (mod) mod.render(main, state, ctx);
     else drawDefault(state);
@@ -292,9 +303,16 @@ window.Games = window.Games || {};
 
   // ── 8. 상태 조회 반복 ───────────────────────────────────────
   let timer = null;
+  // 한 번에 하나만 조회한다. 조회 중에 화면이 다시 켜지는 등으로 또 불리면 끝난 뒤 바로 한 번 더
+  let polling = false, pollAgain = false;
   async function poll() {
     clearTimeout(timer);
-    const s = await Api.getState().then(x => { netOk = true; return x; }, () => { netOk = false; return null; });
+    if (polling) { pollAgain = true; return; }
+    polling = true;
+    let s = await Api.getState().then(x => { netOk = true; return x; }, () => { netOk = false; return null; });
+    polling = false;
+    // 늦게 도착한 옛 상태(rev 가 더 작음)는 무시한다
+    if (s && state && typeof s.rev === 'number' && s.rev < state.rev) s = null;
     if (s) {
       resetStoredAnswers(s);
       // 응답 받는 중 → 마감: 화면을 바꾸기 전에 고르기만 한 답 · 입력값 · 진행 중 기록을 자동 제출
@@ -310,6 +328,7 @@ window.Games = window.Games || {};
       ensureJoined(); // 참가 등록이 아직 안 됐으면 다시 (서버는 등록된 기기의 응답만 집계)
     }
     drawHead();
+    if (pollAgain) { pollAgain = false; timer = setTimeout(poll, 0); return; }
     timer = setTimeout(poll, pollMs + (Math.random() * 2 - 1) * jitter);
   }
   // 화면이 다시 켜지면 기다리지 않고 바로 조회

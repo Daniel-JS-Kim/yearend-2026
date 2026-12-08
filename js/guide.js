@@ -182,7 +182,12 @@
             : (g.progress && g.progress.of > g.progress.n ? `■ 응답 마감 (아직 ${g.progress.of - g.progress.n}명 응답 전)` : '■ 응답 마감'),
             kind: 'stage', enabled: true };
     }
-    else if (ph === 'closed') g.next = { label: '★ 결과 공개 — 휴대폰에 순위가 나와요', kind: 'stage', enabled: true };
+    else if (ph === 'closed') {
+      const rl = ctx.resultLeft ? ctx.resultLeft() : 0;
+      g.next = rl > 0
+        ? { label: `★ 결과 공개 (${Math.ceil(rl / 1000)}초 뒤 — 늦게 온 답을 받는 중)`, kind: 'stage', enabled: false }
+        : { label: '★ 결과 공개 — 휴대폰에 순위가 나와요', kind: 'stage', enabled: true };
+    }
     else if (ph === 'result') {
       const more = state.step + 1 < total && ctx.canAdvance();
       g.next = more ? { label: `다음 문제 (${state.step + 2}/${total}) ▶`, kind: 'stage', enabled: true } : progNext;

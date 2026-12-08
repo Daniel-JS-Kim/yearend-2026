@@ -160,6 +160,38 @@ check('같은 기기는 처음 문구', post({ a: 'draw', device_id: 'd2' }).for
 check('모두 뽑힌 뒤에도 뽑힘', [1, 2, 3].includes(post({ a: 'draw', device_id: 'd4' }).fortune_id), true);
 check('뽑은 기기 수', admin('agg', { program: 'fortune', step: 0 }).drawCount, 4);
 
+// ── 7-1. 점검 때 고친 것 (2026-12-08) ─────────────────────────────
+console.log(`\n[6-1] 다시 하기 · 값 확인 · rev 확인 | ${now()}`);
+// 가격: 다시 하기 하면 «우리 조 제출값» 도 비운다, payload(생존자 · attempt) 는 한 번에 넘긴다
+admin('admin_set', { program: 'game_price', step: 2, phase: 'open' });
+sub('tabA', 1, 'game_price', 2, 5000, {});
+check('다시 하기 전 live 있음', get('state').live.price[1], 5000);
+st = admin('redo', { program: 'game_price', step: 2, payload: { attempt: 1, survivors: ['x'] } });
+check('다시 하기: live 비움 · payload 유지 · ready', [JSON.stringify(st.live), st.payload.attempt, st.payload.survivors[0], st.phase], ['{}', 1, 'x', 'ready']);
+// 다시 하기 전에 쓰였지만 캐시에 남은 응답(지우기에서 빠진 기기)은 집계에서 버림
+const clearedAt = JSON.parse(cache.state).cleared['game_price|2'];
+check('지운 시각 기록', typeof clearedAt, 'number');
+admin('admin_set', { program: 'game_price', step: 2, phase: 'open' });
+cache['r|0|game_price|2|tabB'] = JSON.stringify({ ts: clearedAt - 1000, device_id: 'tabB', team: 1, program: 'game_price', step: 2, value: 7000, extra: {} });
+sub('tabC', 3, 'game_price', 2, 8000, {});
+g = admin('agg', { program: 'game_price', step: 2 });
+check('지운 시각 이전 응답은 버리고 이후 것만', g.responses.map(r => r.device).sort(), ['tabC']);
+check('시트에도 되살아나지 않음', sheets.responses.data.slice(1).filter(r => r[3] === 'game_price' && Number(r[4]) === 2).map(r => r[1]), ['tabC']);
+// 관리자가 본 rev 가 서버와 다르면 거절하고 서버 상태를 돌려줌 (관리자 탭 두 개 · 옛 화면)
+const curRev = get('state').rev;
+const stale = admin('admin_set', { program: 'vote', step: 0, phase: 'open', rev: curRev - 1 });
+check('옛 rev 로 바꾸기 거절', [stale.ok, stale.reason, stale.state.rev], [false, 'stale', curRev]);
+check('맞는 rev 면 바뀜', admin('admin_set', { program: 'vote', step: 0, phase: 'open', rev: curRev }).rev, curRev + 1);
+check('옛 rev 로 다시 하기 거절', admin('redo', { program: 'vote', step: 0, rev: curRev - 5 }).reason, 'stale');
+// 게임별 값 확인: 조작된 값은 거절
+check('투표: 조 번호만', [sub('tabA', 1, 'vote', 0, 3, {}).ok, sub('tabA', 1, 'vote', 0, '<img>', {}).reason], [true, 'invalid']);
+admin('admin_set', { program: 'game_reaction', step: 0, phase: 'open' });
+check('반응 속도: 숫자만', [sub('tabA', 1, 'game_reaction', 0, 231, {}).ok, sub('tabA', 1, 'game_reaction', 0, '<img src=x onerror=alert(1)>', {}).reason], [true, 'invalid']);
+admin('admin_set', { program: 'game_balance', step: 0, phase: 'open' });
+check('밸런스: a · b 만', [sub('tabA', 1, 'game_balance', 0, 'a', {}).ok, sub('tabA', 1, 'game_balance', 0, 'c', {}).reason], [true, 'invalid']);
+admin('admin_set', { program: 'game_quiz', step: 3, phase: 'open' });
+check('퀴즈: 보기 번호 필요', [sub('tabA', 1, 'game_quiz', 3, 1, { choice: 1 }).ok, sub('tabA', 1, 'game_quiz', 3, 1, {}).reason], [true, 'invalid']);
+
 // ── 8. 권한 · 마감 시각 · 전체 초기화 ───────────────────────────────
 console.log(`\n[7] 권한 · 마감 · 초기화 | ${now()}`);
 check('비밀번호 틀리면 거절', post({ a: 'agg', key: 'wrong', program: 'x', step: 0 }).reason, 'auth');

@@ -24,7 +24,10 @@
   // ── 참석자 화면 ───────────────────────────────────────────
   window.Games.fortune = {
     async render(el, s, ctx) {
+      // 기다리는 사이 다른 화면으로 넘어갔으면 그리지 않는다 (ctx.renderSeq 는 모든 프로그램 공통 화면 번호)
+      const myRender = ctx.renderSeq;
       const list = await loadFortunes();
+      if (myRender !== ctx.renderSeq) return;
       const saved = ctx.Api.store.get('fortune_id');
       const f = list.find(x => x.id === saved);
 
@@ -49,12 +52,13 @@
         el.querySelector('.f-flip').classList.add('spin');
         // 서버 뽑기와 연출(1.5초)을 함께 기다린다
         const wait = new Promise(r => setTimeout(r, 1500));
-        const id = await ctx.Api.draw().then(
-          res => res.fortune_id,
-          () => list[Math.floor(Math.random() * list.length)].id // 서버 실패: 기기에서 뽑기
-        );
+        const localPick = () => list[Math.floor(Math.random() * list.length)].id;
+        let id = await ctx.Api.draw().then(res => res && res.fortune_id, () => null);
+        // 서버 실패 · 거절(마감 등) · 모르는 번호면 기기에서 뽑기 (중복 허용)
+        if (!list.find(x => x.id === id)) id = localPick();
         await wait;
         ctx.Api.store.set('fortune_id', id);
+        if (myRender !== ctx.renderSeq) return; // 그사이 다른 화면으로 넘어갔으면 카드만 기억하고 그리지 않음
         const card = list.find(x => x.id === id);
         el.innerHTML = `<p class="p-title">2027년 나의 운세</p>${cardHtml(card, ctx.esc)}`;
       });

@@ -49,7 +49,7 @@
     write: (k, v) => localStorage.setItem('mock_' + k, JSON.stringify(v))
   };
   function mockDefaultState() {
-    return { rev: 0, program: 'lobby', step: 0, phase: 'ready', phaseAt: Date.now(), payload: {}, live: {}, epoch: 0, devEpoch: 0 };
+    return { rev: 0, program: 'lobby', step: 0, phase: 'ready', phaseAt: Date.now(), payload: {}, live: {}, epoch: 0, devEpoch: 0, cleared: {} };
   }
   function mockTotals() {
     const results = M.read('results') || {};
@@ -88,15 +88,19 @@
     },
     admin_set(b) {
       const s = mockServer.state();
+      // 관리자가 본 rev 와 다르면 거절 (실제 서버와 같게)
+      if (b.rev !== undefined && Number(b.rev) !== s.rev) return { ok: false, reason: 'stale', state: s };
       const moved = s.program !== b.program || s.step !== b.step;
       const next = {
         rev: s.rev + 1, program: b.program, step: b.step, phase: b.phase,
         phaseAt: (moved || s.phase !== b.phase) ? Date.now() : s.phaseAt,
         payload: b.payload || {},
-        live: moved ? {} : (s.live || {}),
+        live: (moved || b.clearLive) ? {} : (s.live || {}),
         devEpoch: s.devEpoch || 0,
-        epoch: s.epoch || 0
+        epoch: s.epoch || 0,
+        cleared: Object.assign({}, s.cleared)
       };
+      if (b.clearedKey) next.cleared[b.clearedKey] = Date.now();
       // 결과 공개: 문제별 점수를 덮어쓰고(두 번 눌러도 한 번만 반영) 누적 점수를 붙인다
       if (b.phase === 'result' && next.payload.result) {
         if (next.payload.result.ranks) {
@@ -120,8 +124,10 @@
       const resp = M.read('responses') || {};
       const key = data.answers && { game_quiz: 'quiz', game_zoom: 'zoom', game_price: 'price' }[b.program];
       const answer = key ? (data.answers[key] || [])[b.step] : undefined;
+      // 실제 서버와 같게: 등록된 기기만, 다시 하기로 지운 시각 이후 응답만
+      const clearedAt = (mockServer.state().cleared || {})[`${b.program}|${b.step}`] || 0;
       const responses = Object.keys(resp).map(k => resp[k])
-        .filter(r => r.program === b.program && r.step === b.step)
+        .filter(r => r.program === b.program && r.step === b.step && devices[r.device_id] && r.ts >= clearedAt)
         .map(r => {
           const row = { device: r.device_id, team: r.team, ts: r.ts, value: r.value, extra: r.extra };
           if (answer !== undefined && b.program === 'game_price') row.error = Math.abs(r.value - answer);
@@ -148,13 +154,16 @@
       return mockTotals();
     },
     redo(b) {
+      const cur = mockServer.state();
+      if (b.rev !== undefined && Number(b.rev) !== cur.rev) return { ok: false, reason: 'stale', state: cur };
       const resp = M.read('responses') || {};
       Object.keys(resp).forEach(k => { if (resp[k].program === b.program && resp[k].step === b.step) delete resp[k]; });
       M.write('responses', resp);
       const results = M.read('results') || {};
       delete results[`${b.program}|${b.step}`];
       M.write('results', results);
-      return mockServer.admin_set({ program: b.program, step: b.step, phase: 'ready', payload: {} });
+      return mockServer.admin_set({ program: b.program, step: b.step, phase: 'ready', payload: b.payload || {},
+        clearLive: true, clearedKey: `${b.program}|${b.step}` });
     },
     reset(b) {
       if (b.scope === 'step') {
@@ -183,15 +192,21 @@
 
   // ── 4. 호출: 목업이면 목업 서버, 아니면 Apps Script ────────────────
   // POST 는 text/plain 으로 보낸다 (application/json 은 사전 요청이 생겨 Apps Script 가 못 받음)
+  function fetchWithTimeout(url, opts, ms) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ms);
+    return fetch(url, Object.assign({ signal: ctl.signal }, opts)).then(r => { clearTimeout(t); return r.json(); },
+      err => { clearTimeout(t); return Promise.reject(err); });
+  }
   function call(action, body) {
     if (MOCK) return Promise.resolve(mockServer[action](body || {}));
     const url = data.config.webAppUrl;
-    if (action === 'state') return fetch(`${url}?a=state&d=${encodeURIComponent(body.d)}&t=${Date.now()}`).then(r => r.json());
-    return fetch(url, {
+    if (action === 'state') return fetchWithTimeout(`${url}?a=state${body && body.d ? '&d=' + encodeURIComponent(body.d) : ''}&t=${Date.now()}`, {}, 8000);
+    return fetchWithTimeout(url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(Object.assign({ a: action }, body))
-    }).then(r => r.json()).then(res => {
+    }, 12000).then(res => {
       // 서버가 잠금을 못 얻으면(busy) 네트워크 실패와 똑같이 다시 보내게 한다
       if (res && res.ok === false && res.reason === 'busy') return Promise.reject(new Error('busy'));
       return res;
