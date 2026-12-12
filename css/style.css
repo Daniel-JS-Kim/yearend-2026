@@ -215,3 +215,12 @@ button.picked { border-color: var(--accent); background: #e8efff; color: var(--a
 .howto-card li + li { margin-top: 4px; }
 .howto-card b { color: var(--accent); }
 .howto-tip { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: #fff; font-size: 16px; font-weight: 700; text-align: center; }
+
+/* ── 참석자: 맨 앞 대기 화면 안내 ─────────────── */
+.lobby-card { margin: 16px 0 0; padding: 14px 16px; border-radius: 14px; background: #fff; border: 2px solid #dde4ee; }
+.lobby-card ol { margin: 0; padding-left: 1.3em; font-size: 17px; line-height: 1.6; }
+.lobby-card li + li { margin-top: 4px; }
+.lobby-card b { color: var(--accent); }
+.lobby-order { columns: 2; column-gap: 18px; }
+.mini-strip { display: inline-block; padding: 0 8px; border-radius: 8px; background: #0f8a4a; color: #fff; font-weight: 800; font-size: 15px; white-space: nowrap; }
+.lobby-note { margin: 16px 0 8px; font-size: 14px; color: var(--muted); text-align: center; line-height: 1.6; }

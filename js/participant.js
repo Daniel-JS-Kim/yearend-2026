@@ -196,7 +196,27 @@ window.Games = window.Games || {};
   }
   function drawDefault(s) {
     if (s.program === 'lobby') {
-      main.innerHTML = `<p class="p-big">잠시 후 시작합니다</p><p class="p-sub" style="text-align:center">${team}조로 참여 중</p>`;
+      // 맨 앞 대기 화면: 오늘 참여하는 방법 + 순서 (처음 들어온 사람이 이것만 읽으면 되게)
+      const order = config.programs.filter(p => p !== 'lobby' && p !== 'end')
+        .map(p => `<li>${esc(names[p] || p)}</li>`).join('');
+      main.innerHTML = `<p class="p-big" style="margin-top:28px">잠시 후 시작합니다</p>
+        <p class="p-sub" style="text-align:center"><b>${team}조</b>로 참여 중이에요</p>
+        <div class="lobby-card">
+          <p class="howto-title">📱 이렇게 참여해요</p>
+          <ol>
+            <li><b>이 화면을 켜 둔 채로</b> 기다려 주세요. 진행자가 넘기면 화면이 저절로 바뀌어요 (새로고침 안 해도 돼요)</li>
+            <li>위쪽 띠가 <span class="mini-strip">🟢 지금 참여하세요!</span> 로 바뀌면 참여할 차례예요</li>
+            <li>보기를 고른 뒤 꼭 <b>«제출하기»</b> 를 눌러 주세요</li>
+            <li>휴대폰 화면이 꺼져도 괜찮아요. 다시 켜면 이어서 참여할 수 있어요</li>
+            <li>조를 잘못 골랐다면 맨 아래 <b>«조 바꾸기»</b></li>
+          </ol>
+        </div>
+        <div class="lobby-card">
+          <p class="howto-title">🗓 오늘의 순서</p>
+          <ol class="lobby-order">${order}</ol>
+          <p class="p-sub" style="margin:8px 0 0">게임마다 시작 전에 방법을 화면에 안내해 드려요.</p>
+        </div>
+        <p class="lobby-note">이름 · 연락처는 받지 않아요. 행사가 끝나면 기록은 모두 지워요.<br>화면이 멈춘 것 같으면 새로고침해 주세요.</p>`;
       // 대기 중에 게임 사진을 미리 받아 둔다 (6-1)
       ['zoom', 'price'].forEach(k => (games[k] || []).forEach(q => { new Image().src = q.img; }));
       return;
