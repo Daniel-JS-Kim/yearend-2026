@@ -12,11 +12,12 @@
     {"q": "올해 어워즈 선케어 부문, 5년 연속 1등 선크림의 브랜드는?", "options": ["달바", "구달", "스킨1004", "라운드랩"]}
   ],
   "zoom": [
-    {"img": "img/zoom/01.jpg", "focus": [0.5, 0.55], "options": ["롬앤 쥬시 래스팅 틴트", "라네즈 립 슬리핑 마스크", "페리페라 무드 글로이 틴트", "바세린 립 테라피"]},
-    {"img": "img/zoom/02.jpg", "focus": [0.3, 0.42], "options": ["수제 캔들", "헤어 왁스", "헤트라스 고체 탈취제", "바디 버터"]},
-    {"img": "img/zoom/03.jpg", "focus": [0.42, 0.42], "options": ["헤라 블랙 쿠션", "클리오 킬 커버 쿠션", "어바웃톤 블러 파우더 팩트", "정샘물 스킨 누더 쿠션"]},
-    {"img": "img/zoom/04.jpg", "focus": [0.2, 0.62], "options": ["메이지 버섯·죽순 초코 비스킷", "초코송이", "칸쵸", "빼빼로"]},
-    {"img": "img/zoom/05.jpg", "focus": [0.45, 0.52], "options": ["비타500", "포카삿포로 키레토 레몬", "레모나", "토닉워터"]}
+    {"img": "img/zoom/01.jpg", "focus": [0.4, 0.47], "options": ["태양", "G-DRAGON", "지코", "송민호"], "credit": "사진: 티비텐 TV10 · CC BY 4.0 · 위키미디어 공용 · 잘라서 씀"},
+    {"img": "img/zoom/02.jpg", "focus": [0.5, 0.47], "options": ["첨성대", "다보탑", "석가탑", "분황사 모전석탑"], "credit": "사진: Bernard Gagnon · CC0 · 위키미디어 공용"},
+    {"img": "img/zoom/03.jpg", "focus": [0.5, 0.6], "options": ["젤리", "사과 사탕", "탕후루", "방울토마토 꼬치"], "credit": "사진: Popo le Chien · CC0 · 위키미디어 공용"},
+    {"img": "img/zoom/04.jpg", "focus": [0.47, 0.38], "options": ["안유진", "장원영", "카리나", "설윤"], "credit": "사진: 티비텐 (TV10) · CC BY 3.0 · 위키미디어 공용 · 잘라서 씀"},
+    {"img": "img/zoom/05.jpg", "focus": [0.21, 0.45], "options": ["롯데월드타워", "도쿄타워", "N서울타워", "CN타워"], "credit": "사진: Rtflakfizer · CC BY-SA 4.0 · 위키미디어 공용 · 잘라서 씀"},
+    {"img": "img/zoom/06.jpg", "focus": [0.5, 0.5], "options": ["타코야키", "호두과자", "계란빵", "붕어빵"], "credit": "사진: Siqbal (en.wikipedia) · Public domain · 위키미디어 공용"}
   ],
   "price": [
     {"name": "장바구니 1 · 가볍게", "items": [{"brand": "라운드랩", "name": "자작나무 수분 클렌저 150ml 기획 (+20ml)", "img": "img/price/b1_1.jpg"}, {"brand": "넘버즈인", "name": "1번 판토텐산 스킨케어100 블러파우더 기획 (+퍼프)", "img": "img/price/b1_2.jpg"}, {"brand": "아비브", "name": "껌딱지 시트 마스크 어성초 스티커 1매", "img": "img/price/b1_3.jpg"}]},

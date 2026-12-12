@@ -17,7 +17,9 @@
       const head = `<p class="p-sub">문제 ${s.step + 1} / ${ctx.games.zoom.length} · 무엇일까요?</p>`;
       const optHtml = (dis, mark) => '<div class="opt-list">' + q.options.map((o, i) =>
         `<button data-i="${i}" class="${mark(i)}" ${dis ? 'disabled' : ''}>${LABEL[i]}. ${ctx.esc(o)}</button>`).join('') + '</div>';
-      const photo = scale => `<div class="zoom-box"><img id="zimg" src="${ctx.esc(q.img)}" alt="" style="transform-origin:${origin};transform:scale(${scale})"></div>`;
+      // 사진 밑에 작성자 · 라이선스 (위키미디어 공용 사진, 답은 드러나지 않게 이름은 안 씀)
+      const credit = q.credit ? `<p class="zoom-credit">${ctx.esc(q.credit)}</p>` : '';
+      const photo = scale => `<div class="zoom-box"><img id="zimg" src="${ctx.esc(q.img)}" alt="" style="transform-origin:${origin};transform:scale(${scale})"></div>${credit}`;
 
       // 결과: 원래 크기 사진 · 정답 · 내 점수 · 조 순위
       if (s.phase === 'result') {

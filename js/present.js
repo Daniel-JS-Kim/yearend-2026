@@ -66,7 +66,8 @@
       if (p === 'game_zoom' && item && showAnswer) {
         const ans = r ? r.answer : undefined;
         return `<div class="pr-price"><img src="${esc(item.img)}" alt="">` +
-          (ans !== undefined ? `<p class="pr-answer">정답 ${LABEL[ans]}. ${esc(item.options[ans])}</p>` : '') + '</div>';
+          (ans !== undefined ? `<p class="pr-answer">정답 ${LABEL[ans]}. ${esc(item.options[ans])}</p>` : '') + '</div>' +
+          (item.credit ? `<p class="zoom-credit">${esc(item.credit)}</p>` : '');
       }
       return '';
     };
