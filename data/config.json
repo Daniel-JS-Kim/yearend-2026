@@ -7,6 +7,7 @@
   "lateAcceptMs": 10000,
   "shakeThreshold": 15,
   "showScores": false,
+  "countdownSec": 5,
   "scoring": {
     "rankPoints": [10, 7, 5, 3],
     "otherPoints": 1,

@@ -238,6 +238,14 @@ window.Games = window.Games || {};
     drawnRev = state.rev;
     closeFlush = null;
     renderSeq++;
+    // 응답 시작 시각(startAt) 전이면 게임 대신 카운트다운을 보이고, 시각이 되면 다시 그린다
+    if (countdownLeft(state) > 0) {
+      startCountdown(state);
+      drawPhase(state);
+      drawHowTo(state);
+      drawHead();
+      return;
+    }
     const mod = window.Games[state.program];
     if (mod) mod.render(main, state, ctx);
     else drawDefault(state);
@@ -292,16 +300,61 @@ window.Games = window.Games || {};
     const now = { program: s.program, step: s.step, phase: s.phase };
     const changed = lastSeen && (lastSeen.program !== now.program || lastSeen.step !== now.step || lastSeen.phase !== now.phase);
     lastSeen = now;
-    const f = FLASH[s.phase];
-    if (!changed || !f || s.program === 'lobby' || s.program === 'end') return;
+    if (!changed || !FLASH[s.phase] || s.program === 'lobby' || s.program === 'end') return;
+    // 카운트다운이 있으면 «시작!» 은 카운트다운이 끝날 때 띄운다
+    if (s.phase === 'open' && countdownLeft(s) > 0) return;
+    showFlash(s.phase, s.program);
+  }
+  function showFlash(phase, program) {
+    const f = FLASH[phase];
     $('flash-big').textContent = f.big;
-    $('flash-sub').textContent = names[s.program] || '';
+    $('flash-sub').textContent = names[program] || '';
     const el = $('flash');
-    el.className = `flash flash-${s.phase}`;
+    el.className = `flash flash-${phase}`;
     clearTimeout(flashTimer);
     flashTimer = setTimeout(() => { el.className = 'flash hidden'; }, 1300);
     // 진동: 안드로이드만 (아이폰 사파리는 지원하지 않음)
     if (navigator.vibrate) navigator.vibrate(f.vibrate);
+  }
+
+  // ── 7-1-1. 다 같이 카운트다운 (서버가 정한 시작 시각까지) ─────────────────
+  let clockOffset = null; // 서버 시계 - 이 휴대폰 시계 (ms)
+  const serverNow = () => Date.now() + (clockOffset || 0);
+  function countdownLeft(s) {
+    const at = s && s.phase === 'open' && s.payload && s.payload.startAt;
+    return at ? at - serverNow() : 0;
+  }
+  let cdTimer = null, cdKey = '';
+  function startCountdown(s) {
+    const key = `${s.program}|${s.step}|${s.payload.startAt}`;
+    if (cdKey === key && cdTimer) return; // 이미 세는 중
+    cdKey = key;
+    clearInterval(cdTimer);
+    main.innerHTML = `<div class="countdown"><p class="cd-title">${esc(names[s.program] || '')}</p>
+      <p class="cd-num" id="cd-num"></p><p class="cd-sub">다 같이 시작해요! 화면을 보고 기다려 주세요</p></div>`;
+    const tick = () => {
+      const left = countdownLeft(state);
+      const numEl = document.getElementById('cd-num');
+      // 다른 화면으로 넘어갔거나(마감 등) 시작 시각이 지나면 멈추고 게임 화면을 그린다
+      if (!numEl || !state || `${state.program}|${state.step}|${state.payload && state.payload.startAt}` !== cdKey || state.phase !== 'open') {
+        clearInterval(cdTimer); cdTimer = null; return;
+      }
+      if (left <= 0) {
+        clearInterval(cdTimer); cdTimer = null;
+        showFlash('open', state.program);
+        drawnRev = -1;
+        render();
+        return;
+      }
+      const n = Math.ceil(left / 1000);
+      if (numEl.textContent !== String(n)) {
+        numEl.textContent = n;
+        numEl.classList.remove('pop'); void numEl.offsetWidth; numEl.classList.add('pop');
+        if (navigator.vibrate) navigator.vibrate(40);
+      }
+    };
+    tick();
+    cdTimer = setInterval(tick, 100);
   }
   // 알림은 눌러도 바로 닫힌다
   $('flash').addEventListener('pointerdown', () => { $('flash').className = 'flash hidden'; });
@@ -348,7 +401,13 @@ window.Games = window.Games || {};
     clearTimeout(timer);
     if (polling) { pollAgain = true; return; }
     polling = true;
+    const t0 = Date.now();
     let s = await Api.getState().then(x => { netOk = true; return x; }, () => { netOk = false; return null; });
+    // 서버 시각(now)으로 이 휴대폰 시계와의 차이를 보정한다 (요청 왕복의 가운데를 서버 시각으로 봄)
+    if (s && typeof s.now === 'number') {
+      const off = s.now - (t0 + Date.now()) / 2;
+      clockOffset = clockOffset === null ? off : clockOffset * 0.7 + off * 0.3;
+    }
     polling = false;
     // 늦게 도착한 옛 상태(rev 가 더 작음)는 무시한다
     if (s && state && typeof s.rev === 'number' && s.rev < state.rev) s = null;

@@ -237,6 +237,9 @@ function adminSetLocked(b) {
       cleared: s.cleared || {}
     };
     if (b.clearedKey) next.cleared[b.clearedKey] = Date.now();
+    // 응답을 여는 순간 카운트다운: 서버 시계로 «몇 초 뒤 시작» 을 정해 휴대폰이 다 같이 시작하게 한다
+    var cd = Number(b.countdownMs || 0);
+    if (b.phase === 'open' && s.phase !== 'open' && cd > 0 && cd <= 10000) next.payload.startAt = Date.now() + cd;
     // 결과 공개: 문제별 점수를 덮어쓰고(두 번 눌러도 한 번만 반영) 누적 점수를 붙인다
     if (b.phase === 'result' && next.payload.result) {
       if (next.payload.result.ranks) {
@@ -389,7 +392,10 @@ function doGet(e) {
     // 기기 번호가 오면 마지막 조회 시각을 캐시에 남긴다 (잠금 · 시트 쓰기 없음). «지금 접속 중» 집계용
     var d = e.parameter.d;
     if (validDevice(d)) CacheService.getScriptCache().put('hb|' + d, String(Date.now()), HB_CACHE_SEC);
-    return out(readState());
+    // 서버 시각(now)을 함께 보내 휴대폰이 자기 시계와의 차이를 보정한다 (카운트다운을 맞추기 위해)
+    var st = readState();
+    st.now = Date.now();
+    return out(st);
   }
   return out({ ok: false, reason: 'unknown' });
 }

@@ -60,7 +60,7 @@
     state(b) {
       // 기기 번호가 오면 마지막 조회 시각을 남긴다 («지금 접속 중» 집계용)
       if (b && b.d) M.write('hb', Object.assign(M.read('hb') || {}, { [b.d]: Date.now() }));
-      return M.read('state') || mockDefaultState();
+      return Object.assign({}, M.read('state') || mockDefaultState(), { now: Date.now() });
     },
     join(b) {
       const devices = M.read('devices') || {};
@@ -101,6 +101,8 @@
         cleared: Object.assign({}, s.cleared)
       };
       if (b.clearedKey) next.cleared[b.clearedKey] = Date.now();
+      const cd = Number(b.countdownMs || 0);
+      if (b.phase === 'open' && s.phase !== 'open' && cd > 0 && cd <= 10000) next.payload.startAt = Date.now() + cd;
       // 결과 공개: 문제별 점수를 덮어쓰고(두 번 눌러도 한 번만 반영) 누적 점수를 붙인다
       if (b.phase === 'result' && next.payload.result) {
         if (next.payload.result.ranks) {

@@ -78,7 +78,8 @@
     // 마감 버튼 잠금: 응답 연 뒤 제한 시간 + 5초
     closeLockUntil(s, { games }) {
       const q = games.quiz[s.step];
-      return s.phaseAt + ((q && q.limitSec) || 20) * 1000 + 5000;
+      // 카운트다운이 있으면 시작 시각(startAt)부터 센다
+      return ((s.payload && s.payload.startAt) || s.phaseAt) + ((q && q.limitSec) || 20) * 1000 + 5000;
     },
     computeResult(s, agg, { config }) {
       return Object.assign(Scoring.scoreGame('game_quiz', agg.responses, config.scoring), { answer: agg.answer });

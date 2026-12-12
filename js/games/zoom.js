@@ -89,7 +89,8 @@
   // ── 관리자 화면 ──────────────────────────────────────────
   window.AdminGames.game_zoom = {
     // 마감 버튼 잠금: 응답 연 뒤 확대 15초 + 5초
-    closeLockUntil(s) { return s.phaseAt + ZOOM_MS + 5000; },
+    // 카운트다운이 있으면 시작 시각(startAt)부터 센다
+    closeLockUntil(s) { return ((s.payload && s.payload.startAt) || s.phaseAt) + ZOOM_MS + 5000; },
     computeResult(s, agg, { config }) {
       return Object.assign(Scoring.scoreGame('game_zoom', agg.responses, config.scoring), { answer: agg.answer });
     },

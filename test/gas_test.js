@@ -192,6 +192,17 @@ check('밸런스: a · b 만', [sub('tabA', 1, 'game_balance', 0, 'a', {}).ok, s
 admin('admin_set', { program: 'game_quiz', step: 3, phase: 'open' });
 check('퀴즈: 보기 번호 필요', [sub('tabA', 1, 'game_quiz', 3, 1, { choice: 1 }).ok, sub('tabA', 1, 'game_quiz', 3, 1, {}).reason], [true, 'invalid']);
 
+// ── 7-2. 다 같이 카운트다운 (2026-12-12) ───────────────────────────
+console.log(`\n[6-2] 카운트다운 | ${now()}`);
+admin('admin_set', { program: 'game_ten', step: 0, phase: 'ready' });
+const tOpen = Date.now();
+st = admin('admin_set', { program: 'game_ten', step: 0, phase: 'open', countdownMs: 5000 });
+check('응답 열 때 시작 시각 = 서버 시각 + 5초', Math.abs(st.payload.startAt - (tOpen + 5000)) < 200, true);
+check('상태 조회에 서버 시각(now)', typeof get('state').now, 'number');
+st = admin('admin_set', { program: 'game_ten', step: 0, phase: 'closed', payload: st.payload });
+check('마감 때는 시작 시각을 새로 정하지 않음', Math.abs(st.payload.startAt - (tOpen + 5000)) < 200, true);
+check('카운트다운 15초 같은 큰 값은 무시', admin('admin_set', { program: 'game_reaction', step: 0, phase: 'open', countdownMs: 15000 }).payload.startAt, undefined);
+
 // ── 8. 권한 · 마감 시각 · 전체 초기화 ───────────────────────────────
 console.log(`\n[7] 권한 · 마감 · 초기화 | ${now()}`);
 check('비밀번호 틀리면 거절', post({ a: 'agg', key: 'wrong', program: 'x', step: 0 }).reason, 'auth');

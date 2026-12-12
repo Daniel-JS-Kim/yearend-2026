@@ -174,7 +174,12 @@
     if (ctx.advancing) g.next = { label: '처리 중…', enabled: false };
     else if (p === 'lobby') g.next = progNext && Object.assign({}, progNext, { label: `첫 프로그램 시작: ${ctx.names[nextProg]} ▶` });
     else if (p === 'end') g.next = null;
-    else if (ph === 'ready') g.next = { label: '▶ 시작 — 휴대폰에서 답을 받기 시작해요', kind: 'stage', enabled: true };
+    else if (ph === 'ready') g.next = { label: ctx.config.countdownSec ? `▶ 시작 — ${ctx.config.countdownSec}초 카운트다운 뒤 다 같이 시작해요` : '▶ 시작 — 휴대폰에서 답을 받기 시작해요', kind: 'stage', enabled: true };
+    else if (ph === 'open' && state.payload && state.payload.startAt && state.payload.startAt > Date.now()) {
+      // 카운트다운 중 (서버 시각 기준이라 노트북 시계와 조금 다를 수 있음)
+      g.next = { label: `⏳ 카운트다운 중 — ${Math.ceil((state.payload.startAt - Date.now()) / 1000)}초 뒤 휴대폰에서 시작`, kind: 'stage', enabled: false };
+      g.phone = '화면 가득 카운트다운 5 · 4 · 3 · 2 · 1 → 시작!';
+    }
     else if (ph === 'open') {
       const left = ctx.closeLeft();
       g.next = left > 0

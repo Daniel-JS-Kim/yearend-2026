@@ -67,7 +67,9 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   // ── 3. 상태 바꾸기 ──────────────────────────────────────────
   // rev 를 함께 보내, 그사이 다른 곳에서 바뀌었으면 서버가 거절하게 한다
   async function setState(program, step, phase, payload) {
-    const res = await Api.admin('admin_set', { program, step, phase, payload: payload || {}, rev: state.rev });
+    // 응답을 열 때는 카운트다운(config.countdownSec)을 함께 요청한다. 시작 시각은 서버가 정한다
+    const countdownMs = phase === 'open' ? (config.countdownSec || 0) * 1000 : 0;
+    const res = await Api.admin('admin_set', { program, step, phase, payload: payload || {}, rev: state.rev, countdownMs });
     if (adoptIfStale(res)) return;
     state = res;
     notePhase();
