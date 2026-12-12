@@ -1,16 +1,14 @@
 // 객관식 퀴즈 (설계 문서 7-8)
-// 제한 시간은 그 휴대폰에 응답 화면이 처음 뜬 때부터 기기에서 잰다. 시간이 지나면 버튼을 잠근다.
-// 한 번 고르면 바꿀 수 없다.
+// 제한 시간 없음. 진행자가 마감할 때까지 받고, 정답자를 빨리 제출한 순으로 보여 준다.
+// 걸린 시간은 다 같이 시작한 시각(startAt, 서버 시계)부터 «제출하기» 까지. 한 번 제출하면 바꿀 수 없다.
 (function () {
   window.Games = window.Games || {};
   window.AdminGames = window.AdminGames || {};
   const LABEL = ['A', 'B', 'C', 'D'];
-  let timer = null;
 
   // ── 참석자 화면 ───────────────────────────────────────────
   window.Games.game_quiz = {
     render(el, s, ctx) {
-      clearInterval(timer);
       const q = ctx.games.quiz[s.step];
       const key = `quiz_${s.step}`;
       const saved = ctx.Api.store.get(key) || {};  // { start, choice }
@@ -24,8 +22,14 @@
         const ans = r.answer;
         const mark = i => (i === ans ? 'opt-correct' : (i === saved.choice ? 'opt-wrong' : ''));
         let ox = '<p class="p-sub">응답하지 않았습니다</p>';
-        if (saved.choice !== undefined) ox = saved.choice === ans ? '<div class="best-banner">⭕ 정답!</div>' : '<div class="toast bad">❌ 오답</div>';
-        el.innerHTML = head + optHtml(true, mark) + ox + ctx.resultTable(r, '%');
+        if (saved.choice !== undefined) {
+          const me = r.people && r.people.rankOf && r.people.rankOf[ctx.device];
+          ox = saved.choice === ans
+            ? `<div class="best-banner">⭕ 정답!${me ? ` ${ctx.esc(me.record)}초 · 정답자 중 ${me.rank}위 / ${r.people.total}명` : ''}</div>`
+            : '<div class="toast bad">❌ 오답</div>';
+        }
+        // 정답자 빠른 순을 먼저, 조별 정답률은 그 아래
+        el.innerHTML = head + optHtml(true, mark) + ox + ctx.resultTable(r, '%', { peopleFirst: true });
         return;
       }
       // 문제만 보기 · 마감
@@ -35,10 +39,11 @@
         return;
       }
 
-      // 응답 중: 처음 본 시각을 기기에 저장 (새로고침해도 시간이 다시 시작되지 않게)
+      // 응답 중: 처음 본 시각을 기기에 저장 (카운트다운 시각이 없을 때만 씀. 새로고침해도 다시 시작되지 않게)
       if (!saved.start) { saved.start = Date.now(); ctx.Api.store.set(key, saved); }
-      const limit = (q.limitSec || 20) * 1000;
-      el.innerHTML = head + '<div class="timebar"><div id="tb"></div></div><p class="p-sub" id="left"></p>' +
+      const startAt = s.payload && s.payload.startAt;
+      const elapsed = () => Math.max(0, startAt ? ctx.serverNow() - startAt : Date.now() - saved.start);
+      el.innerHTML = head + '<p class="p-sub" id="left">⚡ 정답을 빨리 낼수록 순위가 높아요</p>' +
         optHtml(false, () => '') + '<div id="toast" class="hidden"></div>';
 
       // 보기를 고른 뒤 «제출하기» 로 보낸다. 한 번 제출하면 바꿀 수 없다
@@ -50,36 +55,22 @@
         onSubmit: v => {
           saved.choice = Number(v);
           ctx.Api.store.set(key, saved);
-          ctx.submit(saved.choice, { choice: saved.choice, ms: Date.now() - saved.start });
+          ctx.submit(saved.choice, { choice: saved.choice, ms: Math.round(elapsed()) });
+          const left = el.querySelector('#left');
+          if (left) left.textContent = '제출 완료! 결과 발표 때 순위를 알려 드려요';
         }
       });
-      const tick = () => {
-        // 다른 화면으로 넘어갔으면 멈춘다
-        if (!el.querySelector('#tb')) { clearInterval(timer); return; }
-        const left = Math.max(0, limit - (Date.now() - saved.start));
-        el.querySelector('#tb').style.width = (left / limit * 100) + '%';
-        if (form.submitted !== undefined) { el.querySelector('#left').textContent = '제출 완료'; return; }
-        if (left <= 0) {
-          clearInterval(timer);
-          el.querySelector('#left').textContent = '시간이 끝났습니다';
-          // 고르기만 하고 제출 안 한 답은 시간이 끝나는 순간 자동으로 제출한다
-          const auto = form.flush();
-          return form.lock(auto ? `시간이 끝나 고른 답(${LABEL[form.submitted]})을 자동으로 제출했어요` : (form.submitted !== undefined ? '' : '시간 안에 답을 고르지 않았어요'));
-        }
-        el.querySelector('#left').textContent = `남은 시간 ${Math.ceil(left / 1000)}초`;
-      };
-      tick();
-      timer = setInterval(tick, 200);
+      if (form.submitted !== undefined) el.querySelector('#left').textContent = '제출 완료! 결과 발표 때 순위를 알려 드려요';
+      // 마감 순간 고르기만 한 답은 공통 처리(choiceForm)가 자동 제출한다
     }
   };
 
   // ── 관리자 화면 ──────────────────────────────────────────
   window.AdminGames.game_quiz = {
-    // 마감 버튼 잠금: 응답 연 뒤 제한 시간 + 5초
-    closeLockUntil(s, { games }) {
-      const q = games.quiz[s.step];
+    // 마감 버튼 잠금: 시작 뒤 3초 (제한 시간이 없어서 진행자가 응답 막대를 보고 마감)
+    closeLockUntil(s) {
       // 카운트다운이 있으면 시작 시각(startAt)부터 센다
-      return ((s.payload && s.payload.startAt) || s.phaseAt) + ((q && q.limitSec) || 20) * 1000 + 5000;
+      return ((s.payload && s.payload.startAt) || s.phaseAt) + 3000;
     },
     computeResult(s, agg, { config }) {
       return Object.assign(Scoring.scoreGame('game_quiz', agg.responses, config.scoring), { answer: agg.answer });

@@ -16,7 +16,7 @@
     end: { ready: '«함께해 주셔서 감사합니다»' },
     vote: { ready: '조 번호 버튼이 보이지만 아직 누를 수 없어요', open: '조를 고르고 «제출하기» (마감 전까지 다시 제출 가능)', result: '득표 1 · 2위 조가 크게 보여요' },
     fortune: { ready: '«곧 운세 뽑기가 시작됩니다»', open: '«운세 뽑기» 버튼 → 카드가 돌고 운세가 나와요', closed: '뽑은 사람은 카드, 못 뽑은 사람은 «끝났습니다»', result: '자기 운세 카드' },
-    game_quiz: { ready: '문제와 보기가 보이지만 아직 누를 수 없어요', open: '남은 시간 안에 보기를 고르고 «제출하기» (제출하면 변경 불가)', result: '정답(초록) · 내 답 O/X · 조별 정답률 순위' },
+    game_quiz: { ready: '문제와 보기가 보이지만 아직 누를 수 없어요', open: '보기를 고르고 «제출하기» (시간 제한 없음 · 빨리 낼수록 높은 순위 · 제출하면 변경 불가)', result: '정답(초록) · 내 답 O/X · 정답자 중 내 순위 · 정답자 빠른 순 TOP 5 · 조별 정답률' },
     game_zoom: { ready: '«곧 사진이 나옵니다» (사진은 아직 숨김)', open: '확대된 사진이 15초 동안 작아지는 중 · 보기를 고르고 «제출하기»', result: '원래 사진 · 정답 · 내 점수 · 조 순위' },
     game_price: { ready: '상품 그림과 이름 (입력 칸은 아직 없음)', open: '가격 입력 칸 · «우리 조 제출값» 이 보여요', result: '정답 가격 · 조별 오차 순위' },
     game_balance: { ready: 'A · B 두 보기 (아직 누를 수 없음)', open: 'A · B 중 하나를 고르고 «제출하기» (마감 전까지 다시 제출 가능)', result: '생존 / 탈락 · 끝났으면 생존자에게 4자리 확인 번호' },
@@ -44,8 +44,8 @@
     },
     game_quiz: {
       ready: c => `${c.step}번 문제! «${c.q}»`,
-      open: c => `${c.limit}초 안에 답을 고르고 «제출하기»! 시간이 끝나면 고른 답이 자동으로 제출돼요.`,
-      closed: () => '시간 끝! 정답을 공개합니다.',
+      open: () => '답을 고르고 «제출하기»! 정답을 빨리 낸 사람이 1등이에요.',
+      closed: () => '마감! 정답과 가장 빨리 맞힌 분을 공개합니다.',
       result: c => `정답은 ${c.answerText}! ${c.top ? '이번 문제 순위는 ' + c.top + '!' : ''}`
     },
     game_zoom: {
@@ -95,7 +95,7 @@
     lobby: '모두 들어오면 위 초록 버튼으로 첫 프로그램을 시작하세요. 늦게 온 사람도 QR로 언제든 들어올 수 있어요.',
     vote: '투표가 열려 있는 동안은 참석자가 조를 바꿀 수 없어요.',
     fortune: '운세는 순위 · 점수가 없어요. 대부분 뽑았으면 마감 → 다음 프로그램으로 가면 됩니다.',
-    game_quiz: '마감 버튼은 제한 시간 + 5초 뒤에 켜져요 (휴대폰마다 문제가 늦게 뜰 수 있어서). 급하면 «세부 조작» 의 마감을 1초 길게 누르세요.',
+    game_quiz: '제한 시간이 없어요. 응답 막대가 거의 차면 마감하세요 (마감 버튼은 시작 3초 뒤에 켜져요). 마감 순간 고르기만 한 답은 자동 제출돼요.',
     game_zoom: '마감 버튼은 응답 연 뒤 20초 뒤에 켜져요.',
     game_price: '조별로 마지막 입력만 남아요. 입력이 끝난 조가 다 모이면 마감하세요.',
     game_balance: '생존 3명 이하가 되면 자동으로 끝나요. 생존자는 휴대폰의 4자리 확인 번호로 확인하세요.',
@@ -147,7 +147,6 @@
     const c = {
       connected, step: state.step + 1, total, answerText,
       q: item ? (item.q || item.name || '') : '', a: item && item.a, b: item && item.b,
-      limit: (item && item.limitSec) || 5,
       top: topText(r), survivors: r && r.survivors ? r.survivors.length : 0, finished: r && r.finished,
       alive: (state.payload && state.payload.survivors) ? state.payload.survivors.length : connected
     };

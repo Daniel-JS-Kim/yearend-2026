@@ -118,7 +118,8 @@ window.Games = window.Games || {};
   const ctx = {
     get team() { return team; },
     device: Api.deviceId, config, games, esc, toast, Api,
-    resultTable: (result, unit) => drawResultTable(result, unit),
+    resultTable: (result, unit, opts) => drawResultTable(result, unit, opts),
+    serverNow: () => serverNow(),
     onClose: fn => { closeFlush = fn; },
     // 지금 화면 번호. 기다리는(await) 동안 이 값이 바뀌었으면 다른 화면으로 넘어간 것이라 그리면 안 됨
     get renderSeq() { return renderSeq; },
@@ -210,11 +211,12 @@ window.Games = window.Games || {};
   // ── 6. 기본 화면 (게임 모듈이 없을 때) ─────────────────────────
   const PHASE_TEXT = { ready: '곧 시작합니다', open: '응답을 받고 있습니다', closed: '마감되었습니다', result: '결과 발표' };
   // unit: 기록 뒤에 붙일 단위 (예: 'ms', '초', '%')
-  function drawResultTable(result, unit) {
+  // opts.peopleFirst: 개인 순위를 조별 순위보다 먼저 (퀴즈)
+  function drawResultTable(result, unit, opts) {
     if (!result || !result.ranks) return '';
     // 순위를 매길 조가 없을 때: 아무도 안 했거나, 응답이 2명 미만인 조뿐일 때
-    if (!result.ranks.length && !(result.excluded || []).length) return '<p class="p-big">참여한 조가 없어요</p>';
-    let html = '';
+    if (!result.ranks.length && !(result.excluded || []).length) return ((opts && opts.peopleFirst) ? drawPeople(result.people) : '') + '<p class="p-big">참여한 조가 없어요</p>';
+    let html = (opts && opts.peopleFirst) ? drawPeople(result.people) : '';
     if (!result.ranks.length) html += '<p class="p-sub">2명 이상 참여한 조가 없어 이번에는 순위가 없어요.</p>';
     // 개인 최고 기록이 이 기기면 크게 알린다 (best.device 는 기기 번호 앞 4자리)
     if (result.best && String(Api.deviceId).slice(0, 4) === result.best.device) {
@@ -231,7 +233,7 @@ window.Games = window.Games || {};
     });
     html += '</table>';
     if (sc && result.totals) html += `<p class="p-sub" style="margin-top:16px">우리 조 누적 점수: <b>${result.totals[team] || 0}점</b></p>`;
-    html += drawPeople(result.people);
+    if (!(opts && opts.peopleFirst)) html += drawPeople(result.people);
     return html;
   }
   // 개인 TOP 5 · 내 순위 (scoring.personalRanks 결과)

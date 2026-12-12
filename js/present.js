@@ -120,6 +120,7 @@
       cols.push(`<div class="pr-card"><p class="pr-card-title">🏅 개인 TOP 5 · ${esc(r.people.label)}</p><table class="pr-table">` +
         r.people.top.map(x => `<tr><td>${x.rank}위</td><td>${esc(x.nick || '(별명 없음)')}</td><td>${x.team}조</td><td>${esc(x.record)}${esc(r.people.unit)}</td></tr>`).join('') + '</table></div>');
     }
+    if (p === 'game_quiz') cols.reverse();  // 퀴즈는 정답자 빠른 순이 먼저
     if (cols.length) html += `<div class="pr-cols">${cols.join('')}</div>`;
     return html;
   }

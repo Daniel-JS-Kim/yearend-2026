@@ -159,7 +159,7 @@
     game_zoom:     { label: '개인 점수', unit: '점', higherBetter: true, decimals: 1,
                      rec: r => (r.correct ? Math.max(0, 100 - r.value * 5) : 0) },
     // 퀴즈: 정답자만, 문제가 뜬 뒤 제출까지 빨리 한 순
-    game_quiz:     { label: '정답자 중 빨리 낸 순', unit: '초', higherBetter: false, decimals: 2,
+    game_quiz:     { label: '정답자 빠른 순', unit: '초', higherBetter: false, decimals: 2,
                      rec: r => (r.correct && r.extra && typeof r.extra.ms === 'number') ? r.extra.ms / 1000 : null }
   };
   function personalRanks(program, responses, topN) {
