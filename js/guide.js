@@ -18,7 +18,7 @@
     fortune: { ready: '«곧 운세 뽑기가 시작됩니다»', open: '«운세 뽑기» 버튼 → 카드가 돌고 운세가 나와요', closed: '뽑은 사람은 카드, 못 뽑은 사람은 «끝났습니다»', result: '자기 운세 카드' },
     game_quiz: { ready: '문제와 보기가 보이지만 아직 누를 수 없어요', open: '보기를 고르고 «제출하기» (시간 제한 없음 · 빨리 낼수록 높은 순위 · 제출하면 변경 불가)', result: '정답(초록) · 내 답 O/X · 정답자 중 내 순위 · 정답자 빠른 순 TOP 5 · 조별 정답률' },
     game_zoom: { ready: '«곧 사진이 나옵니다» (사진은 아직 숨김)', open: '확대된 사진이 15초 동안 작아지는 중 · 보기를 고르고 «제출하기»', result: '원래 사진 · 정답 · 내 점수 · 조 순위' },
-    game_price: { ready: '상품 그림과 이름 (입력 칸은 아직 없음)', open: '가격 입력 칸 · «우리 조 제출값» 이 보여요', result: '정답 가격 · 조별 오차 순위' },
+    game_price: { ready: '장바구니 제품들 (입력 칸은 아직 없음)', open: '합계 입력 칸 · 내 답 (마감 전까지 다시 낼 수 있음)', result: '제품별 정가 · 합계 · 내 차이와 순위 · 가까운 순 TOP 5 · 조별 평균 차이' },
     game_balance: { ready: 'A · B 두 보기 (아직 누를 수 없음)', open: 'A · B 중 하나를 고르고 «제출하기» (마감 전까지 다시 제출 가능)', result: '생존 / 탈락 · 끝났으면 생존자에게 4자리 확인 번호' },
     game_ten: { ready: '방법 설명', open: '«시작» → «측정 중… 멈춤» (시계는 안 보여요)', result: '내 기록 · 조별 평균 오차 순위' },
     game_reaction: { ready: '방법 설명', open: '«준비» → 빨간 화면 → 초록 되면 누르기 (기회 2번)', result: '내 기록 · 조별 평균 순위' },
@@ -55,10 +55,10 @@
       result: c => `정답은 ${c.answerText}! ${c.top ? '순위는 ' + c.top + '!' : ''}`
     },
     game_price: {
-      ready: c => `«${c.q}», 얼마일까요? 조에서 한 명이 대표로 입력해 주세요.`,
-      open: () => '조별로 상의해서 가격을 입력해 주세요. 마지막에 입력한 값이 조의 답이에요.',
-      closed: () => '입력 마감! 정답을 공개합니다.',
-      result: c => `정답은 ${c.answerText}! ${c.top ? '가장 가까운 순서는 ' + c.top + '!' : ''}`
+      ready: c => `${c.q}! 화면의 제품들, 정가로 다 합치면 얼마일까요? 이번엔 한 사람씩 모두 답해요.`,
+      open: () => '정가 합계를 입력하고 «제출하기»! 마감 전까지 다시 낼 수 있어요.',
+      closed: () => '입력 마감! 제품별 정가를 하나씩 공개합니다.',
+      result: c => `정가 합계는 ${c.answerText}! ${c.top ? '조별로는 ' + c.top + '!' : ''}`
     },
     game_balance: {
       ready: c => c.step === 1
@@ -97,7 +97,7 @@
     fortune: '운세는 순위 · 점수가 없어요. 대부분 뽑았으면 마감 → 다음 프로그램으로 가면 됩니다.',
     game_quiz: '제한 시간이 없어요. 응답 막대가 거의 차면 마감하세요 (마감 버튼은 시작 3초 뒤에 켜져요). 마감 순간 고르기만 한 답은 자동 제출돼요.',
     game_zoom: '마감 버튼은 응답 연 뒤 20초 뒤에 켜져요.',
-    game_price: '조별로 마지막 입력만 남아요. 입력이 끝난 조가 다 모이면 마감하세요.',
+    game_price: '사람마다 답하고 마지막 제출이 그 사람 답이에요. 응답 막대가 거의 차면 마감하세요. 결과 공개 때 제품별 정가가 나오니 하나씩 읽어 주세요.',
     game_balance: '생존 3명 이하가 되면 자동으로 끝나요. 생존자는 휴대폰의 4자리 확인 번호로 확인하세요.',
     game_ten: '기회는 한 번이에요. 측정 중에 마감하면 그 사람은 기록이 없어요. 응답 막대가 거의 찼을 때 마감하세요.',
     game_reaction: '초록 전에 누르면 기회가 줄지 않고 다시 할 수 있어요. 응답 막대가 거의 찼을 때 마감하세요.',
@@ -158,11 +158,7 @@
 
     // 응답 현황 (응답 받는 중 · 마감 직후)
     if (agg && (ph === 'open' || ph === 'closed') && p !== 'lobby' && p !== 'end') {
-      if (p === 'game_price') {
-        const teams = new Set(agg.responses.map(x => x.team)).size;
-        const active = Object.keys(byTeam).filter(t => byTeam[t] > 0).length;
-        g.progress = { label: `제출한 조 ${teams} / ${active}개 조`, n: teams, of: active };
-      } else if (p === 'fortune') {
+      if (p === 'fortune') {
         g.progress = { label: `운세 뽑은 사람 ${agg.drawCount || 0} / 접속 ${connected}명`, n: agg.drawCount || 0, of: connected };
       } else {
         const of = (p === 'game_balance' && state.step > 0 && state.payload.survivors) ? state.payload.survivors.length : connected;

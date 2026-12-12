@@ -44,10 +44,9 @@
       if (!agg) return '';
       let n = agg.responses.length, of = ctx.connected, label = '응답';
       if (p === 'fortune') { n = agg.drawCount || 0; label = '운세 뽑음'; }
-      if (p === 'game_price') { n = new Set(agg.responses.map(x => x.team)).size; of = Object.keys(ctx.byTeam).filter(t => ctx.byTeam[t] > 0).length; label = '제출한 조'; }
       if (p === 'game_balance' && state.step > 0 && state.payload.survivors) of = state.payload.survivors.length;
       const pct = of ? Math.min(100, n / of * 100) : 0;
-      return `<div class="pr-progress"><div class="pr-bar"><div style="width:${pct}%"></div></div><p>${label} <b>${n}</b> / ${of}${p === 'game_price' ? '개 조' : '명'}</p></div>`;
+      return `<div class="pr-progress"><div class="pr-bar"><div style="width:${pct}%"></div></div><p>${label} <b>${n}</b> / ${of}명</p></div>`;
     };
     // 문제 내용 (정답 표시는 결과 공개 때만)
     const question = (showAnswer) => {
@@ -57,8 +56,9 @@
           `<div class="${i === ans ? 'correct' : ''}"><b>${LABEL[i]}</b> ${esc(o)}${i === ans ? ' ✅' : ''}</div>`).join('') + '</div>';
       }
       if (p === 'game_price' && item) {
-        return `<div class="pr-price"><img src="${esc(item.img)}" alt=""><p class="pr-q">${esc(item.name)}</p>` +
-          (showAnswer && r && r.answer !== undefined ? `<p class="pr-answer">정답 ${won(r.answer)}</p>` : '') + '</div>';
+        // 장바구니 제품들, 결과 때 제품별 정가와 합계
+        return `<p class="pr-q">이 장바구니의 정가 합계는?</p><div class="pr-basket">${PriceBasket.basket(item, esc, showAnswer && r ? r.answerItems : null)}</div>` +
+          (showAnswer && r && r.answer !== undefined ? `<p class="pr-answer">정가 합계 ${won(r.answer)}</p>` : '');
       }
       if (p === 'game_balance' && item) {
         return `<div class="pr-vs"><div><b>A</b>${esc(item.a)}</div><span>VS</span><div><b>B</b>${esc(item.b)}</div></div>`;
@@ -92,7 +92,7 @@
     } else if (ph === 'closed') {
       main = `<p class="pr-hero">⏹ 마감!</p>${progress()}<p class="pr-sub" style="text-align:center">곧 결과를 발표합니다</p>`;
     } else if (ph === 'result') {
-      main = `<p class="pr-title">🏆 ${esc(names[p] || p)} 결과</p>${question(true)}` + resultHtml(r, p, esc);
+      main = `<div class="pr-result"><p class="pr-title">🏆 ${esc(names[p] || p)} 결과</p>${question(true)}` + resultHtml(r, p, esc) + '</div>';
     }
 
     return `<div class="pr-wrap">${top}<div class="pr-body"><div class="pr-main">${main}</div>${side}</div></div>`;
@@ -113,14 +113,14 @@
     const cols = [];
     if (r.ranks && (r.ranks.length || (r.excluded || []).length)) {
       cols.push('<div class="pr-card"><p class="pr-card-title">조별 순위</p><table class="pr-table">' +
-        r.ranks.map(x => `<tr><td>${x.rank}위</td><td>${x.team}조</td><td>${esc(x.record)}</td></tr>`).join('') +
+        r.ranks.map(x => `<tr><td>${x.rank}위</td><td>${x.team}조</td><td>${esc(Scoring.fmt(x.record))}</td></tr>`).join('') +
         (r.excluded || []).map(t => `<tr class="muted"><td>-</td><td>${t}조</td><td>참여 인원 부족</td></tr>`).join('') + '</table></div>');
     }
     if (r.people && r.people.top && r.people.top.length) {
       cols.push(`<div class="pr-card"><p class="pr-card-title">🏅 개인 TOP 5 · ${esc(r.people.label)}</p><table class="pr-table">` +
-        r.people.top.map(x => `<tr><td>${x.rank}위</td><td>${esc(x.nick || '(별명 없음)')}</td><td>${x.team}조</td><td>${esc(x.record)}${esc(r.people.unit)}</td></tr>`).join('') + '</table></div>');
+        r.people.top.map(x => `<tr><td>${x.rank}위</td><td>${esc(x.nick || '(별명 없음)')}</td><td>${x.team}조</td><td>${esc(Scoring.fmt(x.record))}${esc(r.people.unit)}</td></tr>`).join('') + '</table></div>');
     }
-    if (p === 'game_quiz') cols.reverse();  // 퀴즈는 정답자 빠른 순이 먼저
+    if (p === 'game_quiz' || p === 'game_price') cols.reverse();  // 퀴즈 · 가격은 개인 순위가 먼저
     if (cols.length) html += `<div class="pr-cols">${cols.join('')}</div>`;
     return html;
   }

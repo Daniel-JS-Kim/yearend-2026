@@ -5,7 +5,8 @@
 // 스크립트 속성
 //   ADMIN_KEY      관리자 비밀번호
 //   CLOSE_AT       응답 수신 마감 시각 (예: 2026-12-19T23:59:00+09:00). 비우면 마감 없음
-//   ANSWERS        정답 JSON (예: {"quiz":[2,0,1],"zoom":[],"price":[]})
+//   ANSWERS        정답 JSON (예: {"quiz":[2,0,1],"zoom":[],"price":[[15000,22000,4000]]})
+//                  price 는 문제마다 숫자(정답 하나) 또는 제품별 가격 배열(합계가 정답, 결과 때 제품별 가격 공개)
 //   TEAM_COUNT     조 수 (기본 8)
 //   FORTUNE_COUNT  운세 문구 수 (fortunes.json 의 id 가 1..N 이어야 함)
 
@@ -188,21 +189,7 @@ function submit(b) {
   // 잠금 없이 캐시에 기기별 한 칸 (같은 기기가 다시 보내면 덮어써 마지막 것만 남는다)
   // 시트로 옮겨 적는 일은 관리자 집계(agg)가 한다
   CacheService.getScriptCache().put(respKey(s.epoch || 0, b.program, b.step, b.device_id), json, CACHE_SEC);
-
-  // 가격 맞히기는 조별 제출값을 live 로 알린다 (rev 그대로). 상태를 고쳐 써야 해서 잠금이 필요하다
-  // 잠금을 못 얻으면 busy 를 돌려줘 휴대폰이 다시 보낸다 (캐시 응답은 다시 써도 같은 칸이라 문제없음)
-  if (b.program === 'game_price') {
-    return withLock(function () {
-      var st = readState();
-      if (st.program === b.program && st.step === b.step) {
-        st.live = st.live || {};
-        st.live.price = st.live.price || {};
-        st.live.price[b.team] = b.value;
-        writeState(st);
-      }
-      return { ok: true };
-    });
-  }
+  // 가격 맞히기도 이제 사람마다 답한다 (2026-12-12). 조별 제출값(live) 을 쓰지 않아 잠금이 필요 없다
   return { ok: true };
 }
 
@@ -281,6 +268,12 @@ function agg(b) {
   var answers = JSON.parse(props().ANSWERS || '{}');
   var key = { game_quiz: 'quiz', game_zoom: 'zoom', game_price: 'price' }[b.program];
   var answer = key && answers[key] ? answers[key][b.step] : undefined;
+  // 가격: 제품별 가격 배열이면 합계가 정답, 배열은 결과 공개 때 제품별 가격으로 보인다
+  var answerItems;
+  if (Object.prototype.toString.call(answer) === '[object Array]') {
+    answerItems = answer.map(Number);
+    answer = answerItems.reduce(function (s, x) { return s + x; }, 0);
+  }
 
   // 잠금을 먼저 잡는다. 다시 하기 · 전체 초기화가 응답을 지우는 사이에 옛 캐시를 읽어 시트에 되살리지 않도록
   // 읽기(1)도 잠금 안에서 한다. 잠금을 못 얻으면 읽기만 하고 옮겨 적기는 건너뛴다 (2초 뒤 다음 집계에서 다시)
@@ -332,7 +325,7 @@ function agg(b) {
     else if (answer !== undefined) row.correct = row.extra.choice === answer;
     return row;
   });
-  return { devicesByTeam: devicesByTeam, activeByTeam: activeByTeam, responses: responses, answer: answer, totals: totals(), drawCount: rows('fortune_draws').length };
+  return { devicesByTeam: devicesByTeam, activeByTeam: activeByTeam, responses: responses, answer: answer, answerItems: answerItems, totals: totals(), drawCount: rows('fortune_draws').length };
 }
 
 function score(b) {

@@ -89,17 +89,18 @@ console.table(r5.ranks);
 check('순위 · 점수', brief(r5.ranks), ['1:35:1:10', '3:35:1:10']);
 check('제외 조', r5.excluded, [2]);
 
-// ── 6. 가격 맞히기: 조의 마지막 제출, 응답 1개도 인정 ──────────────────
-// 손 계산: 1조 마지막(ts 20) 오차 100 / 2조 100 → 공동 1위 / 3조 2000 → 3위 5점
+// ── 6. 가격 맞히기: 사람마다 답하고 조는 평균 오차 (2026-12-12) ──────────
+// 손 계산: 1조 (500+100)/2 = 300 / 2조 (100+300)/2 = 200 → 1위 / 3조 1명 → 제외
 const price = [
   { device: 'p101', team: 1, ts: 10, error: 500 }, { device: 'p102', team: 1, ts: 20, error: 100 },
-  { device: 'p201', team: 2, ts: 15, error: 100 },
+  { device: 'p201', team: 2, ts: 15, error: 100 }, { device: 'p202', team: 2, ts: 16, error: 300 },
   { device: 'p301', team: 3, ts: 12, error: 2000 }
 ];
 const r6 = S.scoreGame('game_price', price);
 console.log(`\n[6] 가격 맞히기 | 응답 ${price.length}개 | ${now()}`);
 console.table(r6.ranks);
-check('순위 · 점수', brief(r6.ranks), ['1:100:1:10', '2:100:1:10', '3:2000:3:5']);
+check('순위 · 점수', brief(r6.ranks), ['2:200:1:10', '1:300:2:7']);
+check('1명뿐인 조 제외', r6.excluded, [3]);
 
 // ── 7. 우수 조 투표: 상위 2개조, 공동이면 함께 ──────────────────────
 // 손 계산 A: 5조 3표, 3조 2표, 1조 1표 → 상위 5조, 3조
@@ -180,7 +181,11 @@ check('퀴즈: 오답 제외 · 빠른 순', [pq.top.map(r => r.nick), pq.rankOf
 // 10초: 오차 작은 순 / 흔들기: 센서 없는 기기 제외, 많은 순 / 가격: 개인 순위 없음
 check('10초 오차 순', S.personalRanks('game_ten', [{ device: 'a', value: 9.5 }, { device: 'b', value: 10.04 }]).top.map(r => r.record), [0.04, 0.5]);
 check('흔들기: 센서 없음 제외', S.personalRanks('game_shake', [{ device: 'a', value: 30 }, { device: 'b', value: 0, extra: { unsupported: true } }]).total, 1);
-check('가격 맞히기는 개인 순위 없음', S.personalRanks('game_price', [{ device: 'a', value: 1000 }]), null);
+const pp = S.personalRanks('game_price', [
+  { device: 'a', team: 1, nick: '가', error: 3000 }, { device: 'b', team: 2, nick: '나', error: 500 },
+  { device: 'c', team: 2, nick: '다', error: 500 }, { device: 'd', team: 3, nick: '라' }
+], 5);
+check('가격 개인 순위: 오차 작은 순 · 공동 순위 · 정답 없는 응답 제외', pp.top.map(r => `${r.rank}:${r.nick}:${r.record}`), ['1:나:500', '1:다:500', '3:가:3000']);
 
 // ── 결과 요약 ──────────────────────────────────────────────────
 console.log(`\n결과 | 일치 ${pass}건, 불일치 ${fail}건 | ${now()}`);

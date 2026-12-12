@@ -220,13 +220,13 @@ window.Games = window.Games || {};
     if (!result.ranks.length) html += '<p class="p-sub">2명 이상 참여한 조가 없어 이번에는 순위가 없어요.</p>';
     // 개인 최고 기록이 이 기기면 크게 알린다 (best.device 는 기기 번호 앞 4자리)
     if (result.best && String(Api.deviceId).slice(0, 4) === result.best.device) {
-      html += `<div class="best-banner">🏆 최고 기록! ${esc(result.best.record)}${unit || ''}</div>`;
+      html += `<div class="best-banner">🏆 최고 기록! ${esc(Scoring.fmt(result.best.record))}${unit || ''}</div>`;
     }
     // 점수 칸 · 누적 점수는 config.showScores 가 true 일 때만 (시상 방식이 정해지면 켬)
     const sc = config.showScores;
     html += `<table class="rank-table"><tr><th>순위</th><th>조</th><th>기록</th>${sc ? '<th>점수</th>' : ''}</tr>`;
     result.ranks.forEach(r => {
-      html += `<tr class="${r.team === team ? 'mine' : ''}"><td>${r.rank}위</td><td>${r.team}조</td><td>${esc(r.record)}${unit || ''}</td>${sc ? `<td>+${r.points}</td>` : ''}</tr>`;
+      html += `<tr class="${r.team === team ? 'mine' : ''}"><td>${r.rank}위</td><td>${r.team}조</td><td>${esc(Scoring.fmt(r.record))}${unit || ''}</td>${sc ? `<td>+${r.points}</td>` : ''}</tr>`;
     });
     (result.excluded || []).forEach(t => {
       html += `<tr class="${t === team ? 'mine' : ''}"><td>-</td><td>${t}조</td><td colspan="${sc ? 2 : 1}">참여 인원 부족</td></tr>`;
@@ -244,10 +244,10 @@ window.Games = window.Games || {};
     p.top.forEach(r => {
       html += `<li class="${r.device === Api.deviceId ? 'mine' : ''}"><span class="pr">${r.rank}위</span>
         <span class="pn">${esc(r.nick || '(별명 없음)')}</span><span class="pt">${r.team}조</span>
-        <span class="pv">${esc(r.record)}${esc(p.unit)}</span></li>`;
+        <span class="pv">${esc(Scoring.fmt(r.record))}${esc(p.unit)}</span></li>`;
     });
     html += '</ol>';
-    html += me ? `<p class="my-rank">내 순위 <b>${me.rank}위</b> / ${p.total}명 · ${esc(me.record)}${esc(p.unit)}</p>`
+    html += me ? `<p class="my-rank">내 순위 <b>${me.rank}위</b> / ${p.total}명 · ${esc(Scoring.fmt(me.record))}${esc(p.unit)}</p>`
       : '<p class="my-rank muted">이번 게임 개인 순위에 기록이 없어요</p>';
     return html + '</div>';
   }
@@ -276,7 +276,8 @@ window.Games = window.Games || {};
         </div>
         <p class="lobby-note">이름 · 연락처는 받지 않아요. 행사가 끝나면 기록은 모두 지워요.<br>화면이 멈춘 것 같으면 새로고침해 주세요.</p>`;
       // 대기 중에 게임 사진을 미리 받아 둔다 (6-1)
-      ['zoom', 'price'].forEach(k => (games[k] || []).forEach(q => { new Image().src = q.img; }));
+      (games.zoom || []).forEach(q => { if (q.img) new Image().src = q.img; });
+      (games.price || []).forEach(q => (q.items || []).forEach(it => { if (it.img) new Image().src = it.img; }));
       return;
     }
     if (s.program === 'end') {
@@ -424,9 +425,9 @@ window.Games = window.Games || {};
   // github.io 는 다른 페이지와 저장 공간을 같이 쓰므로 우리 키 이름만 골라 지운다
   const ANSWER_KEY = {
     vote: 'ans_vote_', game_quiz: 'quiz_', game_zoom: 'zoom_', game_ten: 'ten_',
-    game_reaction: 'reaction_', game_shake: 'shake_', game_balance: 'balance_'
+    game_reaction: 'reaction_', game_shake: 'shake_', game_balance: 'balance_', game_price: 'price_'
   };
-  const OUR_KEYS = /^(ans_vote_|quiz_|zoom_|ten_|reaction_|shake_|balance_|att\||fortune_id$|queue$)/;
+  const OUR_KEYS = /^(ans_vote_|quiz_|zoom_|ten_|reaction_|shake_|balance_|price_|att\||fortune_id$|queue$)/;
   function resetStoredAnswers(s) {
     const st = Api.store;
     const epoch = s.epoch || 0;

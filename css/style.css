@@ -324,3 +324,23 @@ body.presenting .a-app { display: none; }
 .pr-podium b { font-size: clamp(48px, 7vw, 120px); }
 .pr-codes { display: flex; justify-content: center; gap: 2vw; flex-wrap: wrap; }
 .pr-codes b { font-size: clamp(32px, 4vw, 70px); letter-spacing: .15em; background: #fff; border-radius: 14px; padding: .2em .6em; }
+
+/* 가격 맞히기 장바구니 (제품 여러 개의 정가 합계) */
+.basket { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 12px; }
+.basket-item { min-width: 0; padding: 8px; border: 2px solid var(--line); border-radius: 12px; background: #fff; text-align: center; }
+.basket-item img, .basket-ph { width: 100%; aspect-ratio: 1 / 1; object-fit: contain; display: block; border-radius: 8px; }
+.basket-ph { display: flex; align-items: center; justify-content: center; font-size: 34px; background: var(--bg, #f6f6f6); }
+.basket-brand { margin: 6px 0 0; font-size: 12px; color: var(--muted, #777); }
+.basket-name { margin: 2px 0 0; font-size: 13px; font-weight: 700; line-height: 1.3; word-break: keep-all; color: #1a1a1a; }
+.basket-price { margin: 4px 0 0; font-size: 15px; font-weight: 900; color: var(--good); }
+.price-total { margin: 4px 0 8px; padding: 12px; border-radius: 12px; border: 2px solid var(--good); text-align: center; font-size: 20px; }
+.price-total b { font-size: 26px; color: var(--good); }
+.pr-basket .basket { gap: 1.4vw; margin: 0; }
+.pr-basket .basket-item { padding: 1vh 1vw; }
+.pr-basket .basket-item img, .pr-basket .basket-ph { max-height: 22vh; }
+.pr-result .pr-basket .basket-item img, .pr-result .pr-basket .basket-ph { max-height: 9vh; }
+.pr-basket .basket-ph { font-size: 6vh; }
+.pr-basket .basket-brand { font-size: clamp(13px, 1.3vw, 22px); }
+.pr-basket .basket-name { font-size: clamp(15px, 1.6vw, 28px); }
+.pr-basket .basket-price { font-size: clamp(20px, 2.4vw, 42px); }
+.panel .basket { max-width: 520px; }

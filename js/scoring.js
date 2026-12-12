@@ -17,7 +17,7 @@
     game_shake:    { higherBetter: true,  decimals: 1 },  // 평균 횟수
     game_quiz:     { higherBetter: true,  decimals: 1 },  // 정답률(%)
     game_zoom:     { higherBetter: true,  decimals: 1 },  // 평균 개인 점수
-    game_price:    { higherBetter: false, decimals: 0 }   // 조 제출값 오차(원)
+    game_price:    { higherBetter: false, decimals: 0 }   // 평균 오차(원), 사람마다 답함
   };
 
   // 반올림: 화면에 보이는 자리수로 맞춘 뒤 비교한다 (7-0)
@@ -34,6 +34,7 @@
     if (program === 'game_shake') return (r.extra && r.extra.unsupported) ? null : r.value;
     if (program === 'game_quiz') return r.correct ? 100 : 0;            // 평균 내면 정답률(%)
     if (program === 'game_zoom') return r.correct ? Math.max(0, 100 - r.value * 5) : 0; // value = 소요 초
+    if (program === 'game_price') return typeof r.error === 'number' ? r.error : null;  // 정답과의 차이(원)
     return null;
   }
 
@@ -54,18 +55,7 @@
     const rules = Object.assign({}, DEFAULT_RULES, rulesIn || {});
     const g = GAME_RULES[program];
 
-    // 가격 맞히기: 조마다 마지막 제출 하나가 조 기록 (평균 아님, 최소 응답 수 규칙 없음)
-    if (program === 'game_price') {
-      const lastByTeam = {};
-      responses.forEach(r => {
-        if (!lastByTeam[r.team] || r.ts >= lastByTeam[r.team].ts) lastByTeam[r.team] = r;
-      });
-      const records = {};
-      Object.keys(lastByTeam).forEach(t => { records[t] = round(lastByTeam[t].error, g.decimals); });
-      return { ranks: rankTeams(records, g.higherBetter, rules), excluded: [], best: null };
-    }
-
-    // 나머지: 개인 기록 → 조 평균
+    // 개인 기록 → 조 평균 (가격 맞히기도 2026-12-12 부터 사람마다 답하고 조는 평균 오차)
     const byTeam = {};
     let best = null;
     responses.forEach(r => {
@@ -158,6 +148,9 @@
                      rec: r => (r.extra && r.extra.unsupported) ? null : r.value },
     game_zoom:     { label: '개인 점수', unit: '점', higherBetter: true, decimals: 1,
                      rec: r => (r.correct ? Math.max(0, 100 - r.value * 5) : 0) },
+    // 가격: 정답(정가 합계)과의 차이가 작은 순
+    game_price:    { label: '정답에 가까운 순', unit: '원 차이', higherBetter: false, decimals: 0,
+                     rec: r => typeof r.error === 'number' ? r.error : null },
     // 퀴즈: 정답자만, 문제가 뜬 뒤 제출까지 빨리 한 순
     game_quiz:     { label: '정답자 빠른 순', unit: '초', higherBetter: false, decimals: 2,
                      rec: r => (r.correct && r.extra && typeof r.extra.ms === 'number') ? r.extra.ms / 1000 : null }
@@ -182,7 +175,12 @@
     };
   }
 
-  const api = { DEFAULT_RULES, GAME_RULES, round, rankTeams, scoreGame, scoreVote, scoreBalance, confirmCode, totals, personalRanks };
+  // 기록 표시: 1,000 이상은 세 자리마다 쉼표 (가격 차이 · 반응 ms)
+  function fmt(v) {
+    return (typeof v === 'number' && Math.abs(v) >= 1000) ? v.toLocaleString('ko-KR', { maximumFractionDigits: 2 }) : v;
+  }
+
+  const api = { fmt, DEFAULT_RULES, GAME_RULES, round, rankTeams, scoreGame, scoreVote, scoreBalance, confirmCode, totals, personalRanks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Scoring = api;
 })(this);

@@ -142,13 +142,20 @@ const revBefore = get('state').rev;
 delete cache.state; // 캐시가 사라져도 시트에서 복구
 check('캐시 비면 시트에서 복구', [get('state').rev, get('state').program], [revBefore, 'game_quiz']);
 
-// ── 6. 가격 맞히기 live ─────────────────────────────────────────
-console.log(`\n[5] 가격 맞히기 live | ${now()}`);
+// ── 6. 가격 맞히기: 사람마다 답함, 정답은 제품별 가격 배열의 합계 ───────────────
+console.log(`\n[5] 가격 맞히기 | ${now()}`);
+props.ANSWERS = '{"quiz":[2,2,1],"price":[[15000,22000,4000],9900]}';
+delete cache.props;
 admin('admin_set', { program: 'game_price', step: 0, phase: 'open' });
 const revPrice = get('state').rev;
-sub('tabA', 1, 'game_price', 0, 12000, {});
-sub('tabB', 1, 'game_price', 0, 9900, {});
-check('조별 마지막 제출값 · rev 그대로', [get('state').live.price[1], get('state').rev], [9900, revPrice]);
+sub('tabA', 1, 'game_price', 0, 40000, {});
+sub('tabB', 1, 'game_price', 0, 45000, {});
+check('제출해도 live · rev 안 바뀜 (잠금 없음)', [JSON.stringify(get('state').live), get('state').rev], ['{}', revPrice]);
+let gp = admin('agg', { program: 'game_price', step: 0 });
+check('배열 정답 → 합계 · 제품별 가격', [gp.answer, gp.answerItems], [41000, [15000, 22000, 4000]]);
+check('사람마다 오차', gp.responses.map(r => `${r.device}:${r.error}`).sort(), ['tabA:1000', 'tabB:4000']);
+gp = admin('agg', { program: 'game_price', step: 1 });
+check('숫자 정답은 그대로 · 제품별 없음', [gp.answer, gp.answerItems], [9900, undefined]);
 admin('admin_set', { program: 'game_price', step: 1, phase: 'ready' });
 check('문제 바뀌면 live 비움', get('state').live, {});
 
@@ -162,10 +169,9 @@ check('뽑은 기기 수', admin('agg', { program: 'fortune', step: 0 }).drawCou
 
 // ── 7-1. 점검 때 고친 것 (2026-12-08) ─────────────────────────────
 console.log(`\n[6-1] 다시 하기 · 값 확인 · rev 확인 | ${now()}`);
-// 가격: 다시 하기 하면 «우리 조 제출값» 도 비운다, payload(생존자 · attempt) 는 한 번에 넘긴다
+// 가격: 다시 하기 하면 응답을 지우고, payload(생존자 · attempt) 는 한 번에 넘긴다
 admin('admin_set', { program: 'game_price', step: 2, phase: 'open' });
 sub('tabA', 1, 'game_price', 2, 5000, {});
-check('다시 하기 전 live 있음', get('state').live.price[1], 5000);
 st = admin('redo', { program: 'game_price', step: 2, payload: { attempt: 1, survivors: ['x'] } });
 check('다시 하기: live 비움 · payload 유지 · ready', [JSON.stringify(st.live), st.payload.attempt, st.payload.survivors[0], st.phase], ['{}', 1, 'x', 'ready']);
 // 다시 하기 전에 쓰였지만 캐시에 남은 응답(지우기에서 빠진 기기)은 집계에서 버림

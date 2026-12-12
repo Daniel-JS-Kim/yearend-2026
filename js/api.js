@@ -79,12 +79,6 @@
       const resp = M.read('responses') || {};
       resp[`${b.program}|${b.step}|${b.device_id}`] = { ts: Date.now(), device_id: b.device_id, team: b.team, program: b.program, step: b.step, value: b.value, extra: b.extra || {} };
       M.write('responses', resp);
-      // 가격 맞히기는 조별 제출값을 live 로 알린다 (rev 그대로)
-      if (b.program === 'game_price') {
-        s.live = s.live || {};
-        s.live.price = Object.assign({}, s.live.price, { [b.team]: b.value });
-        M.write('state', s);
-      }
       return { ok: true };
     },
     admin_set(b) {
@@ -126,7 +120,10 @@
       Object.keys(devices).forEach(d => { if (Date.now() - (hb[d] || 0) <= 15000) { const t = devices[d].team; activeByTeam[t] = (activeByTeam[t] || 0) + 1; } });
       const resp = M.read('responses') || {};
       const key = data.answers && { game_quiz: 'quiz', game_zoom: 'zoom', game_price: 'price' }[b.program];
-      const answer = key ? (data.answers[key] || [])[b.step] : undefined;
+      let answer = key ? (data.answers[key] || [])[b.step] : undefined;
+      // 가격: 제품별 가격 배열이면 합계가 정답 (실제 서버와 같게)
+      let answerItems;
+      if (Array.isArray(answer)) { answerItems = answer.map(Number); answer = answerItems.reduce((s, x) => s + x, 0); }
       // 실제 서버와 같게: 등록된 기기만, 다시 하기로 지운 시각 이후 응답만
       const clearedAt = (mockServer.state().cleared || {})[`${b.program}|${b.step}`] || 0;
       const responses = Object.keys(resp).map(k => resp[k])
@@ -137,7 +134,7 @@
           else if (answer !== undefined) row.correct = r.extra.choice === answer;
           return row;
         });
-      return { devicesByTeam, activeByTeam, responses, answer, totals: mockTotals(), drawCount: Object.keys(M.read('draws') || {}).length };
+      return { devicesByTeam, activeByTeam, responses, answer, answerItems, totals: mockTotals(), drawCount: Object.keys(M.read('draws') || {}).length };
     },
     // 운세 뽑기: 같은 기기는 처음 문구, 아니면 아직 안 뽑힌 문구 중 하나(모두 뽑혔으면 전체에서)
     draw(b) {

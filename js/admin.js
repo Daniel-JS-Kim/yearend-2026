@@ -305,7 +305,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   function drawPeoplePanel(p) {
     if (!p || !p.top || !p.top.length) return '';
     return `<div class="panel"><h2>개인 TOP 5 · ${esc(p.label)} (기록 ${p.total}명)</h2><table class="agg-table"><tr><th>순위</th><th>별명</th><th>조</th><th>기록</th></tr>` +
-      p.top.map(r => `<tr><td>${r.rank}</td><td>${esc(r.nick || '(별명 없음)')}</td><td>${r.team}조</td><td>${esc(r.record)}${esc(p.unit)}</td></tr>`).join('') + '</table></div>';
+      p.top.map(r => `<tr><td>${r.rank}</td><td>${esc(r.nick || '(별명 없음)')}</td><td>${r.team}조</td><td>${esc(Scoring.fmt(r.record))}${esc(p.unit)}</td></tr>`).join('') + '</table></div>';
   }
   function drawTeamResult(result) {
     if (result.ranks) {
@@ -313,9 +313,9 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       // 점수 칸은 config.showScores 가 true 일 때만 (시상 방식이 정해지면 켬)
       const sc = config.showScores;
       let html = `<div class="panel"><h2>결과</h2><table class="agg-table"><tr><th>순위</th><th>조</th><th>기록</th>${sc ? '<th>점수</th>' : ''}</tr>`;
-      result.ranks.forEach(r => { html += `<tr><td>${r.rank}</td><td>${r.team}조</td><td>${esc(r.record)}</td>${sc ? `<td>+${r.points}</td>` : ''}</tr>`; });
+      result.ranks.forEach(r => { html += `<tr><td>${r.rank}</td><td>${r.team}조</td><td>${esc(Scoring.fmt(r.record))}</td>${sc ? `<td>+${r.points}</td>` : ''}</tr>`; });
       (result.excluded || []).forEach(t => { html += `<tr><td>-</td><td>${t}조</td><td colspan="${sc ? 2 : 1}">응답 부족</td></tr>`; });
-      if (result.best) html += `<tr><td colspan="${sc ? 4 : 3}">개인 최고: ${esc(result.best.device)}… (${esc(result.best.record)})</td></tr>`;
+      if (result.best) html += `<tr><td colspan="${sc ? 4 : 3}">개인 최고: ${esc(result.best.device)}… (${esc(Scoring.fmt(result.best.record))})</td></tr>`;
       return html + '</table></div>';
     }
     if (result.votes) {
