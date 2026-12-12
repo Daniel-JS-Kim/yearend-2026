@@ -203,6 +203,20 @@ st = admin('admin_set', { program: 'game_ten', step: 0, phase: 'closed', payload
 check('마감 때는 시작 시각을 새로 정하지 않음', Math.abs(st.payload.startAt - (tOpen + 5000)) < 200, true);
 check('카운트다운 15초 같은 큰 값은 무시', admin('admin_set', { program: 'game_reaction', step: 0, phase: 'open', countdownMs: 15000 }).payload.startAt, undefined);
 
+// ── 7-3. 별명 (2026-12-12) ──────────────────────────────────────
+console.log(`\n[6-3] 별명 | ${now()}`);
+post({ a: 'join', device_id: 'tabA', team: 1, nick: '  반짝이는 알파카  ' });
+post({ a: 'join', device_id: 'tabB', team: 1, nick: '=HYPERLINK("x")아주아주긴별명입니다' });
+post({ a: 'join', device_id: 'tabC', team: 3 });
+const nickRows = Object.fromEntries(sheets.devices.data.slice(1).filter(r => r[0]).map(r => [r[0], r[4]]));
+check('별명 저장: 앞뒤 공백 제거', nickRows.tabA, '반짝이는 알파카');
+check('별명: = 로 시작하면 떼고 10자까지', nickRows.tabB, 'HYPERLINK(');
+check('별명 없으면 빈칸', nickRows.tabC, '');
+admin('admin_set', { program: 'game_ten', step: 0, phase: 'ready' });
+admin('admin_set', { program: 'game_ten', step: 0, phase: 'open' });
+sub('tabA', 1, 'game_ten', 0, 9.9, {});
+check('집계 응답에 별명이 붙음', admin('agg', { program: 'game_ten', step: 0 }).responses.find(r => r.device === 'tabA').nick, '반짝이는 알파카');
+
 // ── 8. 권한 · 마감 시각 · 전체 초기화 ───────────────────────────────
 console.log(`\n[7] 권한 · 마감 · 초기화 | ${now()}`);
 check('비밀번호 틀리면 거절', post({ a: 'agg', key: 'wrong', program: 'x', step: 0 }).reason, 'auth');

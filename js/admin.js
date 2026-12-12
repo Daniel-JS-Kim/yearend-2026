@@ -78,8 +78,14 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     refreshAgg();
   }
 
-  // 결과 계산: 프로그램별로 scoring.js 를 부른다
+  // 결과 계산: 프로그램별 조 순위 + 개인 순위(별명 · TOP 5 · 내 순위)
   function computeResult(a) {
+    const r = computeTeamResult(a);
+    const people = Scoring.personalRanks(state.program, a.responses, 5);
+    if (people && people.total) r.people = people;
+    return r;
+  }
+  function computeTeamResult(a) {
     if (state.program === 'vote') return Scoring.scoreVote(a.responses);
     if (AdminGames[state.program] && AdminGames[state.program].computeResult) {
       return AdminGames[state.program].computeResult(state, a, { config, games });
@@ -292,6 +298,15 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
 
   function drawResult(result) {
     if (!result) return '';
+    return drawTeamResult(result) + drawPeoplePanel(result.people);
+  }
+  // 개인 TOP 5 (진행자가 읽어 줄 수 있게 별명 · 조 · 기록)
+  function drawPeoplePanel(p) {
+    if (!p || !p.top || !p.top.length) return '';
+    return `<div class="panel"><h2>개인 TOP 5 · ${esc(p.label)} (기록 ${p.total}명)</h2><table class="agg-table"><tr><th>순위</th><th>별명</th><th>조</th><th>기록</th></tr>` +
+      p.top.map(r => `<tr><td>${r.rank}</td><td>${esc(r.nick || '(별명 없음)')}</td><td>${r.team}조</td><td>${esc(r.record)}${esc(p.unit)}</td></tr>`).join('') + '</table></div>';
+  }
+  function drawTeamResult(result) {
     if (result.ranks) {
       if (!result.ranks.length && !(result.excluded || []).length) return '<div class="panel"><h2>결과</h2><p class="now-sub">참여한 조가 없어 순위가 없습니다.</p></div>';
       // 점수 칸은 config.showScores 가 true 일 때만 (시상 방식이 정해지면 켬)

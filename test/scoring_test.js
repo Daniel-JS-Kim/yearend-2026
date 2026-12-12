@@ -160,5 +160,27 @@ console.log(`\n[10] 누적 점수 | ${now()}`);
 console.table(tot);
 check('누적 점수', tot, { 1: 11, 2: 17, 3: 25, 4: 0, 5: 6, 6: 1, 7: 1, 8: 0 });
 
+// ── 11. 개인 순위 (별명 · TOP 5 · 내 순위) ─────────────────────────────
+// 손 계산(반응 속도): 180(가) 1위, 200(나) · 200(다) 공동 2위, 250(라) 4위, 300(마) 5위, 310(바) 6위 → TOP5 는 5명
+const pr = S.personalRanks('game_reaction', [
+  { device: 'a', team: 1, nick: '가', value: 180 }, { device: 'b', team: 2, nick: '나', value: 200 },
+  { device: 'c', team: 3, nick: '다', value: 200 }, { device: 'd', team: 1, nick: '라', value: 250 },
+  { device: 'e', team: 2, nick: '마', value: 300 }, { device: 'f', team: 3, nick: '바', value: 310 }
+]);
+console.log(`\n[11] 개인 순위 | ${now()}`);
+check('반응 속도 TOP5 · 공동 2위', pr.top.map(r => `${r.rank}${r.nick}`), ['1가', '2나', '2다', '4라', '5마']);
+check('내 순위 · 전체 수', [pr.rankOf.f.rank, pr.total], [6, 6]);
+// 퀴즈: 정답자만, 빨리 낸 순 (ms → 초)
+const pq = S.personalRanks('game_quiz', [
+  { device: 'a', team: 1, nick: '가', correct: true, extra: { ms: 2100 } },
+  { device: 'b', team: 1, nick: '나', correct: false, extra: { ms: 900 } },
+  { device: 'c', team: 2, nick: '다', correct: true, extra: { ms: 1500 } }
+]);
+check('퀴즈: 오답 제외 · 빠른 순', [pq.top.map(r => r.nick), pq.rankOf.b], [['다', '가'], undefined]);
+// 10초: 오차 작은 순 / 흔들기: 센서 없는 기기 제외, 많은 순 / 가격: 개인 순위 없음
+check('10초 오차 순', S.personalRanks('game_ten', [{ device: 'a', value: 9.5 }, { device: 'b', value: 10.04 }]).top.map(r => r.record), [0.04, 0.5]);
+check('흔들기: 센서 없음 제외', S.personalRanks('game_shake', [{ device: 'a', value: 30 }, { device: 'b', value: 0, extra: { unsupported: true } }]).total, 1);
+check('가격 맞히기는 개인 순위 없음', S.personalRanks('game_price', [{ device: 'a', value: 1000 }]), null);
+
 // ── 결과 요약 ──────────────────────────────────────────────────
 console.log(`\n결과 | 일치 ${pass}건, 불일치 ${fail}건 | ${now()}`);

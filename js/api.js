@@ -65,7 +65,8 @@
     join(b) {
       const devices = M.read('devices') || {};
       const prev = devices[b.device_id];
-      devices[b.device_id] = { team: b.team, joined_at: prev ? prev.joined_at : Date.now(), last_join_at: Date.now() };
+      const nick = typeof b.nick === 'string' ? Array.from(b.nick.trim()).slice(0, 10).join('') : '';
+      devices[b.device_id] = { team: b.team, nick, joined_at: prev ? prev.joined_at : Date.now(), last_join_at: Date.now() };
       M.write('devices', devices);
       return { ok: true };
     },
@@ -131,7 +132,7 @@
       const responses = Object.keys(resp).map(k => resp[k])
         .filter(r => r.program === b.program && r.step === b.step && devices[r.device_id] && r.ts >= clearedAt)
         .map(r => {
-          const row = { device: r.device_id, team: r.team, ts: r.ts, value: r.value, extra: r.extra };
+          const row = { device: r.device_id, team: r.team, nick: (devices[r.device_id] || {}).nick || '', ts: r.ts, value: r.value, extra: r.extra };
           if (answer !== undefined && b.program === 'game_price') row.error = Math.abs(r.value - answer);
           else if (answer !== undefined) row.correct = r.extra.choice === answer;
           return row;
@@ -273,7 +274,7 @@
     MOCK, deviceId, store, data, loadData,
     // 상태 조회 때 기기 번호를 함께 보내 «지금 접속 중» 으로 잡히게 한다
     getState: () => call('state', { d: deviceId }),
-    join: team => callRetry('join', { device_id: deviceId, team }).catch(() => null),
+    join: (team, nick) => callRetry('join', { device_id: deviceId, team, nick: nick || '' }).catch(() => null),
     submit, flush,
     pendingCount: () => Object.keys(queue()).length,
     onQueue: fn => listeners.push(fn),

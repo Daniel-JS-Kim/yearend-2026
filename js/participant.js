@@ -16,6 +16,14 @@ window.Games = window.Games || {};
   const jitter = params.get('fast') === '1' ? 0 : config.pollJitterMs;
 
   let team = Api.store.get('team');
+  // 별명: 순위 화면에 다른 사람에게 보인다. 자동으로 하나 붙여 주고 바꿀 수 있게 (실명 말고)
+  let nick = Api.store.get('nick');
+  let nickEdit = false; // «조 · 별명 바꾸기» 로 들어왔으면 조를 고른 뒤 별명 화면을 한 번 더 보여 준다
+  const NICK_A = ['춤추는', '졸린', '배고픈', '신나는', '용감한', '수줍은', '반짝이는', '느긋한', '재빠른', '행복한', '씩씩한', '엉뚱한', '다정한', '말랑한', '똑똑한', '해맑은', '노래하는', '뒹구는'];
+  const NICK_B = ['펭귄', '수달', '고양이', '강아지', '판다', '다람쥐', '토끼', '햄스터', '코알라', '부엉이', '돌고래', '여우', '사슴', '오리', '고래', '알파카', '양', '호랑이'];
+  const pickOne = a => a[Math.floor(Math.random() * a.length)];
+  const randomNick = () => `${pickOne(NICK_A)} ${pickOne(NICK_B)}`;
+  const cleanNick = s => Array.from(String(s || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().replace(/^[=+\-@]+/, '').trim()).slice(0, 10).join('');
   // 테이블 안내지의 조별 QR(?team=N)로 들어오면 그 조를 자동 선택 (처음 한 번). 주소에서는 지워 둔다
   const urlTeam = Number(params.get('team'));
   if (urlTeam >= 1 && urlTeam <= config.teamCount) {
@@ -32,7 +40,7 @@ window.Games = window.Games || {};
 
   // ── 2. 상단 표시: 조 번호 · 연결 상태 ─────────────────────────
   function drawHead() {
-    $('team-label').textContent = team ? `${team}조` : '';
+    $('team-label').textContent = team ? `${team}조${nick ? ' · ' + nick : ''}` : '';
     const pending = Api.pendingCount();
     const net = $('net');
     if (!netOk) { net.textContent = '연결 확인 중…'; net.className = 'p-net warn'; }
@@ -73,7 +81,38 @@ window.Games = window.Games || {};
     }));
     drawHead();
   }
-  $('change-team').addEventListener('click', () => { team = null; Api.store.del('team'); drawTeamSelect(); });
+  $('change-team').addEventListener('click', () => { team = null; nickEdit = true; Api.store.del('team'); drawTeamSelect(); });
+
+  // ── 4-1. 별명 정하기 (자동 별명이 채워져 있고, 🎲 로 다시 뽑거나 고칠 수 있음) ──
+  function drawNickSelect() {
+    const start = nick || randomNick();
+    main.innerHTML = `<p class="p-title">별명을 정해 주세요</p>
+      <p class="p-sub">게임 순위에 별명이 다른 사람에게 보여요. <b>실명 말고</b> 재미있는 별명으로! (10자까지)</p>
+      <div class="nick-row"><input id="nick-in" maxlength="20" autocomplete="off" value="${esc(start)}">
+      <button id="nick-dice" aria-label="다른 별명">🎲</button></div>
+      <button class="primary submit-btn" id="nick-ok" style="margin-top:14px">이 별명으로 시작</button>`;
+    const input = $('nick-in');
+    const ok = $('nick-ok');
+    const sync = () => { ok.disabled = !cleanNick(input.value); };
+    input.addEventListener('input', () => {
+      const v = Array.from(input.value).slice(0, 10).join('');
+      if (v !== input.value) input.value = v;
+      sync();
+    });
+    $('nick-dice').addEventListener('click', () => { input.value = randomNick(); sync(); });
+    ok.addEventListener('click', () => {
+      const v = cleanNick(input.value);
+      if (!v) return;
+      nick = v;
+      nickEdit = false;
+      Api.store.set('nick', nick);
+      ensureJoined();
+      drawnRev = -1;
+      render();
+    });
+    sync();
+    drawHead();
+  }
 
   // ── 5. 게임 화면에 넘겨줄 도구 ───────────────────────────────
   const ctx = {
@@ -192,15 +231,32 @@ window.Games = window.Games || {};
     });
     html += '</table>';
     if (sc && result.totals) html += `<p class="p-sub" style="margin-top:16px">우리 조 누적 점수: <b>${result.totals[team] || 0}점</b></p>`;
+    html += drawPeople(result.people);
     return html;
   }
+  // 개인 TOP 5 · 내 순위 (scoring.personalRanks 결과)
+  function drawPeople(p) {
+    if (!p || !p.top || !p.top.length) return '';
+    const me = p.rankOf && p.rankOf[Api.deviceId];
+    let html = `<div class="people-card"><p class="howto-title">🏅 개인 TOP 5 · ${esc(p.label)}</p><ol class="people">`;
+    p.top.forEach(r => {
+      html += `<li class="${r.device === Api.deviceId ? 'mine' : ''}"><span class="pr">${r.rank}위</span>
+        <span class="pn">${esc(r.nick || '(별명 없음)')}</span><span class="pt">${r.team}조</span>
+        <span class="pv">${esc(r.record)}${esc(p.unit)}</span></li>`;
+    });
+    html += '</ol>';
+    html += me ? `<p class="my-rank">내 순위 <b>${me.rank}위</b> / ${p.total}명 · ${esc(me.record)}${esc(p.unit)}</p>`
+      : '<p class="my-rank muted">이번 게임 개인 순위에 기록이 없어요</p>';
+    return html + '</div>';
+  }
+
   function drawDefault(s) {
     if (s.program === 'lobby') {
       // 맨 앞 대기 화면: 오늘 참여하는 방법 + 순서 (처음 들어온 사람이 이것만 읽으면 되게)
       const order = config.programs.filter(p => p !== 'lobby' && p !== 'end')
         .map(p => `<li>${esc(names[p] || p)}</li>`).join('');
       main.innerHTML = `<p class="p-big" style="margin-top:28px">잠시 후 시작합니다</p>
-        <p class="p-sub" style="text-align:center"><b>${team}조</b>로 참여 중이에요</p>
+        <p class="p-sub" style="text-align:center"><b>${team}조</b> · <b>${esc(nick)}</b> 으로 참여 중이에요</p>
         <div class="lobby-card">
           <p class="howto-title">📱 이렇게 참여해요</p>
           <ol>
@@ -234,6 +290,7 @@ window.Games = window.Games || {};
   // ── 7. 화면 그리기 ──────────────────────────────────────────
   function render() {
     if (!team) { drawPhase(null); drawHowTo(null); return drawTeamSelect(); }
+    if (!nick || nickEdit) { drawPhase(null); drawHowTo(null); return drawNickSelect(); }
     if (!state) { main.innerHTML = '<p class="p-big">불러오는 중…</p>'; drawHead(); return; }
     drawnRev = state.rev;
     closeFlush = null;
@@ -437,10 +494,10 @@ window.Games = window.Games || {};
   let joining = false;
   // 서버가 접속 기기 목록을 비우면(devEpoch 증가) 다시 등록한다
   function ensureJoined() {
-    const want = `${team}|${(state && state.devEpoch) || 0}`;
-    if (!team || joining || Api.store.get('joined') === want) return;
+    const want = `${team}|${(state && state.devEpoch) || 0}|${nick}`;
+    if (!team || !nick || nickEdit || joining || Api.store.get('joined') === want) return;
     joining = true;
-    Api.join(team).then(res => {
+    Api.join(team, nick).then(res => {
       joining = false;
       if (res && res.ok) Api.store.set('joined', want);
     });

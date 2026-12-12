@@ -148,7 +148,41 @@
     return sum;
   }
 
-  const api = { DEFAULT_RULES, GAME_RULES, round, rankTeams, scoreGame, scoreVote, scoreBalance, confirmCode, totals };
+  // 개인 순위 (게임별 결과 화면의 «개인 TOP 5 · 내 순위»)
+  // 응답 형식: { device, team, nick, value, extra, correct }
+  // 돌려주는 것: { label, unit, top: [{rank, nick, team, record}], rankOf: {device: {rank, record}}, total } 또는 null
+  const PERSONAL = {
+    game_reaction: { label: '반응 속도', unit: 'ms', higherBetter: false, decimals: 0, rec: r => r.value },
+    game_ten:      { label: '10초에 가까운 순', unit: '초 차이', higherBetter: false, decimals: 2, rec: r => Math.abs(r.value - 10) },
+    game_shake:    { label: '많이 흔든 순', unit: '회', higherBetter: true, decimals: 0,
+                     rec: r => (r.extra && r.extra.unsupported) ? null : r.value },
+    game_zoom:     { label: '개인 점수', unit: '점', higherBetter: true, decimals: 1,
+                     rec: r => (r.correct ? Math.max(0, 100 - r.value * 5) : 0) },
+    // 퀴즈: 정답자만, 문제가 뜬 뒤 제출까지 빨리 한 순
+    game_quiz:     { label: '정답자 중 빨리 낸 순', unit: '초', higherBetter: false, decimals: 2,
+                     rec: r => (r.correct && r.extra && typeof r.extra.ms === 'number') ? r.extra.ms / 1000 : null }
+  };
+  function personalRanks(program, responses, topN) {
+    const rule = PERSONAL[program];
+    if (!rule) return null;
+    const list = [];
+    responses.forEach(r => {
+      const rec = rule.rec(r);
+      if (rec === null || rec === undefined || !isFinite(rec)) return;
+      list.push({ device: String(r.device), nick: r.nick || '', team: r.team, record: round(rec, rule.decimals) });
+    });
+    list.sort((a, b) => rule.higherBetter ? b.record - a.record : a.record - b.record);
+    // 같은 기록은 같은 순위, 다음 순위는 건너뜀 (1·1·3)
+    list.forEach((row, i) => { row.rank = (i > 0 && row.record === list[i - 1].record) ? list[i - 1].rank : i + 1; });
+    const rankOf = {};
+    list.forEach(row => { rankOf[row.device] = { rank: row.rank, record: row.record }; });
+    return {
+      label: rule.label, unit: rule.unit, total: list.length, rankOf,
+      top: list.filter(row => row.rank <= (topN || 5)).slice(0, 8).map(row => ({ rank: row.rank, nick: row.nick, team: row.team, record: row.record, device: row.device }))
+    };
+  }
+
+  const api = { DEFAULT_RULES, GAME_RULES, round, rankTeams, scoreGame, scoreVote, scoreBalance, confirmCode, totals, personalRanks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Scoring = api;
 })(this);

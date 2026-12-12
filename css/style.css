@@ -233,3 +233,18 @@ button.picked { border-color: var(--accent); background: #e8efff; color: var(--a
 .cd-sub { font-size: 18px; margin: 0; opacity: .9; }
 @keyframes cd-pop { from { transform: scale(1.4); opacity: .3; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .cd-num.pop { animation: none; } }
+
+/* ── 참석자: 별명 · 개인 순위 ─────────────── */
+.nick-row { display: flex; gap: 8px; }
+.nick-row input { flex: 1; min-width: 0; font: inherit; font-size: 22px; font-weight: 800; padding: 12px 14px; border: 2px solid var(--ink); border-radius: 12px; }
+.nick-row button { flex: 0 0 64px; font-size: 26px; }
+.people-card { margin: 16px 0 0; padding: 14px 16px; border-radius: 14px; background: #fff; border: 2px solid #f1d78a; }
+.people { list-style: none; margin: 0; padding: 0; }
+.people li { display: grid; grid-template-columns: 44px 1fr auto auto; gap: 8px; align-items: baseline; padding: 7px 4px; border-bottom: 1px solid var(--line); font-size: 17px; }
+.people li.mine { background: var(--mine); font-weight: 800; border-radius: 8px; }
+.people .pr { font-weight: 800; }
+.people .pn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people .pt, .people .pv { color: var(--muted); font-size: 15px; }
+.people li.mine .pt, .people li.mine .pv { color: var(--ink); }
+.my-rank { margin: 10px 0 0; text-align: center; font-size: 17px; }
+.my-rank b { color: var(--accent); font-size: 20px; }

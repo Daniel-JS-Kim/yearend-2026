@@ -153,6 +153,9 @@
     };
     const sayFn = SAY[p] && (SAY[p][ph] || SAY[p].ready);
     g.say = sayFn ? sayFn(c) : '';
+    // 결과 발표 때 개인 1위도 불러 준다
+    const p1 = r && r.people && r.people.top && r.people.top[0];
+    if (ph === 'result' && p1) g.say += ` 개인 1위는 «${p1.nick || '별명 없음'}»(${p1.team}조), ${p1.record}${r.people.unit}!`;
 
     // 응답 현황 (응답 받는 중 · 마감 직후)
     if (agg && (ph === 'open' || ph === 'closed') && p !== 'lobby' && p !== 'end') {

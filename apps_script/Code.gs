@@ -12,7 +12,7 @@
 // ── 1. 설정 ─────────────────────────────────────────────────
 var SHEETS = {
   state: ['rev', 'program', 'step', 'phase', 'phaseAt', 'payload', 'live', 'updated_at', 'epoch', 'devEpoch', 'cleared'],
-  devices: ['device_id', 'team', 'joined_at', 'last_join_at'],
+  devices: ['device_id', 'team', 'joined_at', 'last_join_at', 'nick'],
   responses: ['ts', 'device_id', 'team', 'program', 'step', 'value', 'extra'],
   results: ['key', 'program', 'step', 'team_points', 'updated_at'],
   adjustments: ['ts', 'team', 'delta'],
@@ -69,6 +69,12 @@ function withLock(fn) {
 function validDevice(d) { return typeof d === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(d); }
 function validTeam(t) { return t === Math.floor(t) && t >= 1 && t <= teamCount(); }
 function isNum(x) { return typeof x === 'number' && isFinite(x); }
+// 별명: 앞뒤 공백 · 줄바꿈 · 제어문자를 빼고 10자까지. 시트가 수식으로 읽지 않게 = + - @ 로 시작하면 뗀다
+function cleanNick(n) {
+  if (typeof n !== 'string') return '';
+  var s = n.replace(/[\u0000-\u001f\u007f]/g, '').trim().replace(/^[=+\-@]+/, '').trim();
+  return Array.from(s).slice(0, 10).join('');
+}
 function validValue(program, v, extra) {
   extra = extra || {};
   if (program === 'vote') return validTeam(v);
@@ -153,13 +159,14 @@ function join(b) {
   return withLock(function () {
     var sh = sheet('devices');
     var v = sh.getDataRange().getValues();
+    var nick = cleanNick(b.nick);
     for (var i = 1; i < v.length; i++) {
       if (v[i][0] === b.device_id) {
-        sh.getRange(i + 1, 2, 1, 3).setValues([[b.team, v[i][2], Date.now()]]);
+        sh.getRange(i + 1, 2, 1, 4).setValues([[b.team, v[i][2], Date.now(), nick]]);
         return { ok: true };
       }
     }
-    sh.appendRow([b.device_id, b.team, Date.now(), Date.now()]);
+    sh.appendRow([b.device_id, b.team, Date.now(), Date.now(), nick]);
     return { ok: true };
   });
 }
@@ -258,6 +265,8 @@ function adminSetLocked(b) {
 function agg(b) {
   var devicesByTeam = {};
   var devRows = rows('devices');
+  var nickOf = {};
+  devRows.forEach(function (r) { nickOf[String(r[0])] = String(r[4] || ''); });
   devRows.forEach(function (r) { devicesByTeam[r[1]] = (devicesByTeam[r[1]] || 0) + 1; });
 
   // 등록된 기기 중 최근 ACTIVE_MS 안에 조회한 기기 = 지금 접속 중
@@ -318,6 +327,7 @@ function agg(b) {
   });
   var responses = Object.keys(last).map(function (d) {
     var row = last[d];
+    row.nick = nickOf[d] || ''; // 개인 순위 표시용 별명
     if (answer !== undefined && b.program === 'game_price') row.error = Math.abs(row.value - answer);
     else if (answer !== undefined) row.correct = row.extra.choice === answer;
     return row;
