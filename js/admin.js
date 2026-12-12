@@ -241,6 +241,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     const rb = document.querySelector('[data-ph="result"]');
     if (rb) rb.classList.toggle('locked', rleft > 0);
     drawGuide(); // 마감 남은 초 표시
+    drawPresent(); // 카운트다운 숫자
   }
   setInterval(drawLockInfo, 500);
 
@@ -358,7 +359,48 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     }));
   }
 
-  function drawAll() { drawLeft(); drawCenter(); drawScores(); }
+  function drawAll() { drawLeft(); drawCenter(); drawScores(); drawPresent(); }
+
+  // ── 발표 화면 (js/present.js): 사람들이 같이 보는 큰 화면. P 키 · 버튼으로 켜고 끔 ──
+  // 주소에 ?present=1 이면 처음부터 발표 화면 (모니터가 따로 있을 때 새 창으로 띄우는 용도)
+  let presenting = new URLSearchParams(location.search).get('present') === '1';
+  let presentQr = '';
+  let lastPresentHtml = '';
+  function setPresent(on) {
+    presenting = on;
+    document.body.classList.toggle('presenting', on);
+    $('present').classList.toggle('hidden', !on);
+    $('present-ctl').classList.toggle('hidden', !on);
+    lastPresentHtml = '';
+    drawPresent();
+  }
+  function drawPresent() {
+    if (!presenting) return;
+    if (!presentQr) {
+      const url = location.href.replace(/admin\.html.*$/, 'index.html') + (Api.MOCK ? '?mock=1' : '');
+      const qr = qrcode(0, 'M');
+      qr.addData(url);
+      qr.make();
+      presentQr = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+    }
+    const byTeam = agg ? (agg.activeByTeam || {}) : {};
+    const html = buildPresent(state, agg, {
+      config, games, names, esc, stepsOf, howto: window.HowTo, qrSvg: presentQr,
+      doneSet: doneSet(), byTeam, connected: Object.keys(byTeam).reduce((s, t) => s + byTeam[t], 0)
+    });
+    if (html !== lastPresentHtml) { $('present').innerHTML = html; lastPresentHtml = html; }
+    // 구석의 진행자용 «다음» 버튼: 진행 안내 카드의 큰 버튼과 같은 동작
+    const b = $('present-next');
+    b.classList.toggle('hidden', !guideNext);
+    if (guideNext) { b.textContent = guideNext.label; b.disabled = !guideNext.enabled; }
+  }
+  $('present-on').addEventListener('click', () => setPresent(true));
+  $('present-off').addEventListener('click', () => setPresent(false));
+  $('present-next').addEventListener('click', () => $('next-btn').click());
+  // 새 창: 같은 탭에서 연 창은 로그인 정보(sessionStorage)를 이어받는다
+  $('present-win').addEventListener('click', () => {
+    window.open(location.pathname + (Api.MOCK ? '?mock=1&present=1' : '?present=1'), 'yearend-present', 'width=1280,height=760');
+  });
 
   // ── 7. 도구 버튼 ────────────────────────────────────────────
   $('redo').addEventListener('click', async () => {
@@ -415,6 +457,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   document.addEventListener('keydown', e => {
     const tag = (e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable) return;
+    if (e.key === 'p' || e.key === 'P' || e.key === 'ㅔ') { e.preventDefault(); setPresent(!presenting); return; }
     if (e.code === 'Space') { e.preventDefault(); if (guideNext && guideNext.kind === 'stage') nextStage(); }
     if (e.key === 'ArrowRight') { e.preventDefault(); goStep(state.step + 1); }
     if (e.key === 'ArrowLeft') { e.preventDefault(); goStep(state.step - 1); }
@@ -448,8 +491,10 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     agg = a;
     drawCenter();
     drawScores();
+    drawPresent();
   }
   drawAll();
+  if (presenting) setPresent(true);
   refreshAgg();
   setInterval(refreshAgg, config.aggPollMs);
 })();

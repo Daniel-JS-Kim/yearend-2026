@@ -26,6 +26,10 @@
   </section>
   <section class="a-col a-center">
     <!-- 진행 안내: 지금 위치 · 휴대폰 화면 · 멘트 · 응답 현황 · 다음 버튼 · 팁 -->
+    <div class="present-bar">
+      <button id="present-on">🖥 발표 화면으로 (P)</button>
+      <button id="present-win">↗ 발표 화면 새 창으로 (모니터가 따로 있을 때)</button>
+    </div>
     <div class="guide" id="guide">
       <p class="guide-where" id="now"></p>
       <p class="guide-notice hidden" id="g-notice"></p>
@@ -56,6 +60,11 @@
     <div id="scores"></div>
   </section>
 </div>
+<div class="present hidden" id="present"></div>
+<div class="present-ctl hidden" id="present-ctl">
+  <button id="present-next"></button>
+  <button id="present-off">진행 화면으로 (P)</button>
+</div>
 <script src="vendor/qrcode.min.js"></script>
 <script src="js/scoring.js"></script>
 <script src="js/api.js"></script>
@@ -68,6 +77,8 @@
 <script src="js/games/price.js"></script>
 <script src="js/games/balance.js"></script>
 <script src="js/games/shake.js"></script>
+<script src="js/howto.js"></script>
+<script src="js/present.js"></script>
 <script src="js/guide.js"></script>
 <script src="js/admin.js"></script>
 </body>
