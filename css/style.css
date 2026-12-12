@@ -350,3 +350,7 @@ body.presenting .a-app { display: none; }
 .pr-basket .basket-name { font-size: clamp(15px, 1.6vw, 28px); }
 .pr-basket .basket-price { font-size: clamp(20px, 2.4vw, 42px); }
 .panel .basket { max-width: 520px; }
+
+/* 퀴즈 문제 밑 참고 예시 (정답은 넣지 않음) */
+.q-hint { margin: 2px 0 10px; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.04); font-size: 14px; line-height: 1.5; color: var(--muted, #666); word-break: keep-all; }
+.pr-hint { margin: .6vh 0 1vh; font-size: clamp(15px, 1.5vw, 26px); line-height: 1.45; color: var(--muted, #666); word-break: keep-all; }

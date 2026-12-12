@@ -12,7 +12,8 @@
       const q = ctx.games.quiz[s.step];
       const key = `quiz_${s.step}`;
       const saved = ctx.Api.store.get(key) || {};  // { start, choice }
-      const head = `<p class="p-sub">문제 ${s.step + 1} / ${ctx.games.quiz.length}</p><p class="p-title">${ctx.esc(q.q)}</p>`;
+      const head = `<p class="p-sub">문제 ${s.step + 1} / ${ctx.games.quiz.length}</p><p class="p-title">${ctx.esc(q.q)}</p>` +
+        (q.hint ? `<p class="q-hint">${ctx.esc(q.hint)}</p>` : '');
       const optHtml = (dis, mark) => '<div class="opt-list">' + q.options.map((o, i) =>
         `<button data-i="${i}" class="${mark(i)}" ${dis ? 'disabled' : ''}>${LABEL[i]}. ${ctx.esc(o)}</button>`).join('') + '</div>';
 
@@ -80,6 +81,7 @@
       const cnt = [0, 0, 0, 0];
       agg.responses.forEach(r => { cnt[r.extra.choice] = (cnt[r.extra.choice] || 0) + 1; });
       return `<div class="panel"><h2>문제 ${s.step + 1}</h2><p style="font-size:22px;font-weight:700;margin:0 0 8px">${esc(q.q)}</p>` +
+        (q.hint ? `<p class="q-hint">${esc(q.hint)}</p>` : '') +
         '<table class="agg-table">' + q.options.map((o, i) =>
           `<tr><td>${LABEL[i]}. ${esc(o)}${i === agg.answer ? ' ✅' : ''}</td><td style="text-align:right">${cnt[i]}명</td></tr>`).join('') +
         '</table></div>';

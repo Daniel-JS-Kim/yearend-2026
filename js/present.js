@@ -52,7 +52,7 @@
     const question = (showAnswer) => {
       if (p === 'game_quiz' && item) {
         const ans = showAnswer && r ? r.answer : undefined;
-        return `<p class="pr-q">${esc(item.q)}</p><div class="pr-opts">` + item.options.map((o, i) =>
+        return `<p class="pr-q">${esc(item.q)}</p>${item.hint ? `<p class="pr-hint">${esc(item.hint)}</p>` : ''}<div class="pr-opts">` + item.options.map((o, i) =>
           `<div class="${i === ans ? 'correct' : ''}"><b>${LABEL[i]}</b> ${esc(o)}${i === ans ? ' ✅' : ''}</div>`).join('') + '</div>';
       }
       if (p === 'game_price' && item) {
