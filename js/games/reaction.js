@@ -24,7 +24,8 @@
         return;
       }
       if (s.phase !== 'open' || saved.tries.length >= TRIES) {
-        let msg = s.phase === 'ready' ? '«준비» 를 누르고 화면이 초록색이 되는 순간 화면을 누르세요.' : '마감되었습니다';
+        // 방법 설명은 위쪽 «이렇게 해요» 카드(js/howto.js)가 맡는다
+        let msg = s.phase === 'ready' ? '곧 시작합니다' : '마감되었습니다';
         if (saved.tries.length >= TRIES) msg = `내 기록: <b>${best()}ms</b><br>${triesText()}`;
         el.innerHTML = title + `<p class="p-sub">${msg}</p><div id="toast" class="hidden"></div>`;
         return;

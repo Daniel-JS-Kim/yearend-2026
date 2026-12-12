@@ -24,7 +24,8 @@
         return;
       }
       if (s.phase !== 'open') {
-        const msg = s.phase === 'ready' ? '«시작» 을 누르고, 10초가 지났다고 생각할 때 «멈춤» 을 누르세요. 시간은 보이지 않습니다.' : '마감되었습니다';
+        // 방법 설명은 위쪽 «이렇게 해요» 카드(js/howto.js)가 맡는다
+        const msg = s.phase === 'ready' ? '곧 시작합니다' : '마감되었습니다';
         el.innerHTML = title + `<p class="p-sub">${msg}</p>`;
         return;
       }

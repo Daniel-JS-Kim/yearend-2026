@@ -213,7 +213,7 @@ window.Games = window.Games || {};
 
   // ── 7. 화면 그리기 ──────────────────────────────────────────
   function render() {
-    if (!team) { drawPhase(null); return drawTeamSelect(); }
+    if (!team) { drawPhase(null); drawHowTo(null); return drawTeamSelect(); }
     if (!state) { main.innerHTML = '<p class="p-big">불러오는 중…</p>'; drawHead(); return; }
     drawnRev = state.rev;
     closeFlush = null;
@@ -222,7 +222,26 @@ window.Games = window.Games || {};
     if (mod) mod.render(main, state, ctx);
     else drawDefault(state);
     drawPhase(state);
+    drawHowTo(state);
     drawHead();
+  }
+
+  // ── 7-0. «이렇게 해요» 안내 (js/howto.js): 대기(문제 표시) 땐 카드, 응답 중엔 한 줄 ──
+  function drawHowTo(s) {
+    const box = $('howto');
+    const h = s && window.HowTo && window.HowTo[s.program];
+    const pick = v => (typeof v === 'function' ? v(games) : v);
+    if (!h || !team) { box.className = 'howto hidden'; box.innerHTML = ''; return; }
+    if (s.phase === 'ready' && h.steps) {
+      box.className = 'howto howto-card';
+      box.innerHTML = '<p class="howto-title">📖 이렇게 해요</p><ol>' + pick(h.steps).map(t => `<li>${t}</li>`).join('') + '</ol>';
+    } else if (s.phase === 'open' && h.tip) {
+      box.className = 'howto howto-tip';
+      box.innerHTML = '💡 ' + pick(h.tip);
+    } else {
+      box.className = 'howto hidden';
+      box.innerHTML = '';
+    }
   }
 
   // ── 7-1. 단계 표시: 배경색 · 상단 띠 · 넘어가는 순간 전체 화면 알림 ──────────

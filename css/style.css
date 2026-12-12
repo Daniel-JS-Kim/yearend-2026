@@ -207,3 +207,11 @@ button.picked { border-color: var(--accent); background: #e8efff; color: var(--a
 .a-app.no-scores .a-right { display: none; }
 
 .guide-notice { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: #fff4e5; color: var(--warn); font-weight: 700; font-size: 16px; }
+
+/* ── 참석자: «이렇게 해요» 안내 ─────────────── */
+.howto-card { margin: 12px 0 0; padding: 14px 16px; border-radius: 14px; background: #fff; border: 2px solid #dde4ee; }
+.howto-title { margin: 0 0 6px; font-weight: 800; font-size: 18px; }
+.howto-card ol { margin: 0; padding-left: 1.3em; font-size: 17px; line-height: 1.6; }
+.howto-card li + li { margin-top: 4px; }
+.howto-card b { color: var(--accent); }
+.howto-tip { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: #fff; font-size: 16px; font-weight: 700; text-align: center; }

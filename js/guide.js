@@ -44,7 +44,7 @@
     },
     game_quiz: {
       ready: c => `${c.step}번 문제! «${c.q}»`,
-      open: () => '20초 안에 답을 고르고 꼭 «제출하기» 를 눌러 주세요. 제출하면 바꿀 수 없어요!',
+      open: c => `${c.limit}초 안에 답을 고르고 «제출하기»! 시간이 끝나면 고른 답이 자동으로 제출돼요.`,
       closed: () => '시간 끝! 정답을 공개합니다.',
       result: c => `정답은 ${c.answerText}! ${c.top ? '이번 문제 순위는 ' + c.top + '!' : ''}`
     },
@@ -147,6 +147,7 @@
     const c = {
       connected, step: state.step + 1, total, answerText,
       q: item ? (item.q || item.name || '') : '', a: item && item.a, b: item && item.b,
+      limit: (item && item.limitSec) || 5,
       top: topText(r), survivors: r && r.survivors ? r.survivors.length : 0, finished: r && r.finished,
       alive: (state.payload && state.payload.survivors) ? state.payload.survivors.length : connected
     };
