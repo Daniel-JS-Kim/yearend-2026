@@ -10,15 +10,23 @@
     ? Promise.resolve(fortunes)
     : fetch('data/fortunes.json', { cache: 'no-cache' }).then(r => r.json()).then(x => (fortunes = x));
 
-  function cardHtml(f, esc) {
-    return `<div class="f-card">
-      <p class="f-title">${esc(f.title)}</p>
-      <dl>
-        <dt>일</dt><dd>${esc(f.work)}</dd>
-        <dt>관계</dt><dd>${esc(f.relation)}</dd>
-        <dt>건강</dt><dd>${esc(f.health)}</dd>
-        <dt>행운 아이템</dt><dd>${esc(f.lucky)}</dd>
-      </dl></div>`;
+  // 타로 카드(js/tarot.js)로 보여 준다. 먼저 SVG 를 바로 그리고, PNG 로 바꿔 «저장» · 길게 눌러 저장이 되게 한다
+  function showCard(el, f, ctx, myRender, animate) {
+    const card = Tarot.front(f);
+    el.innerHTML = `<p class="p-title">2027년 나의 운세</p>
+      <div class="f-tarot${animate ? ' f-reveal' : ''}">${card.svg.replace('<svg ', '<svg class="f-svg" ')}</div>
+      <a class="f-save hidden" download="2027-운세카드.png">📥 카드 이미지 저장</a>
+      <p class="p-sub f-save-tip hidden" style="text-align:center">저장이 안 되면 카드를 길게 눌러 «사진에 저장» 을 고르세요</p>`;
+    Tarot.toPng(card, 2).then(png => {
+      if (myRender !== ctx.renderSeq) return;
+      const box = el.querySelector('.f-tarot');
+      if (!box) return;
+      box.innerHTML = `<img class="f-img" src="${png}" alt="${ctx.esc(f.title)} 운세 카드">`;
+      const a = el.querySelector('.f-save');
+      a.href = png;
+      a.classList.remove('hidden');
+      el.querySelector('.f-save-tip').classList.remove('hidden');
+    }).catch(() => { /* PNG 변환이 안 되는 브라우저는 SVG 카드만 보임 */ });
   }
 
   // ── 참석자 화면 ───────────────────────────────────────────
@@ -33,7 +41,7 @@
 
       // 이미 뽑았으면 언제 다시 들어와도 같은 카드
       if (f) {
-        el.innerHTML = `<p class="p-title">2027년 나의 운세</p>${cardHtml(f, ctx.esc)}`;
+        showCard(el, f, ctx, myRender, false);
         return;
       }
       if (s.phase !== 'open') {
@@ -42,8 +50,8 @@
         return;
       }
 
-      el.innerHTML = `<p class="p-title">운세 뽑기</p><p class="p-sub">카드를 한 장 뽑아 보세요.</p>
-        <div class="f-flip"><div class="f-back">?</div></div>
+      el.innerHTML = `<p class="p-title">운세 뽑기</p><p class="p-sub">2027년을 비춰 줄 타로 카드를 한 장 뽑아 보세요.</p>
+        <div class="f-flip"><div class="f-back">${Tarot.back()}</div></div>
         <button class="primary" id="f-draw" style="width:100%;margin-top:20px">운세 뽑기</button>`;
 
       el.querySelector('#f-draw').addEventListener('click', async e => {
@@ -59,8 +67,7 @@
         await wait;
         ctx.Api.store.set('fortune_id', id);
         if (myRender !== ctx.renderSeq) return; // 그사이 다른 화면으로 넘어갔으면 카드만 기억하고 그리지 않음
-        const card = list.find(x => x.id === id);
-        el.innerHTML = `<p class="p-title">2027년 나의 운세</p>${cardHtml(card, ctx.esc)}`;
+        showCard(el, list.find(x => x.id === id), ctx, myRender, true);
       });
     }
   };

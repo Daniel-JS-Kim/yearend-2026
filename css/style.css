@@ -103,8 +103,14 @@ button.danger.armed { background: var(--bad); color: #fff; }
 .vote-top span { font-size: 20px; font-weight: 700; }
 
 /* ── 운세 카드 ─────────────────────────────── */
-.f-flip { perspective: 800px; margin: 12px auto 0; width: 200px; height: 280px; }
-.f-back { width: 100%; height: 100%; border-radius: 16px; background: var(--accent); color: #fff; font-size: 96px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.f-flip { perspective: 800px; margin: 12px auto 0; width: 210px; height: 350px; }
+.f-back { width: 100%; height: 100%; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 24px rgba(20, 10, 40, .35); }
+.f-back svg { display: block; }
+.f-tarot { max-width: 380px; margin: 8px auto 0; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 30px rgba(20, 10, 40, .35); }
+.f-tarot .f-svg, .f-tarot .f-img { display: block; width: 100%; height: auto; }
+.f-reveal { animation: f-flipin .7s ease-out; }
+@keyframes f-flipin { from { transform: perspective(900px) rotateY(90deg); opacity: .4; } to { transform: perspective(900px) rotateY(0); opacity: 1; } }
+.f-save { display: block; max-width: 380px; margin: 14px auto 0; padding: 14px; border-radius: 12px; background: #2a2160; color: #f6ecd6; text-align: center; font-weight: 800; text-decoration: none; }
 .f-flip.spin .f-back { animation: f-spin 1.5s ease-in-out; }
 @keyframes f-spin { from { transform: rotateY(0); } to { transform: rotateY(720deg); } }
 .f-card { border: 2px solid var(--ink); border-radius: 16px; padding: 20px; background: var(--card); animation: f-in .4s ease-out; }
@@ -113,7 +119,7 @@ button.danger.armed { background: var(--bad); color: #fff; }
 .f-card dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; }
 .f-card dt { font-weight: 800; color: var(--muted); }
 .f-card dd { margin: 0; }
-@media (prefers-reduced-motion: reduce) { .f-flip.spin .f-back, .f-card { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .f-flip.spin .f-back, .f-card, .f-reveal { animation: none; } }
 
 /* ── 미니게임 공통 ─────────────────────────── */
 .opt-list { display: grid; gap: 10px; margin-top: 12px; }
