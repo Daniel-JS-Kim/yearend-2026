@@ -60,7 +60,7 @@
           (showAnswer && r && r.answer !== undefined ? `<p class="pr-answer">정가 합계 ${won(r.answer)}</p>` : '');
       }
       if (p === 'game_balance' && item) {
-        return `<p class="pr-q">${esc(item.q || '둘 중 내가 더 좋은 쪽은?')} <span class="pr-hint" style="display:inline">더 좋은 쪽을 골라 주세요 · 정답 없음 · 익명</span></p>` +
+        return `<p class="pr-q">${esc(item.q || '둘 중 내가 더 좋은 쪽은?')} <span class="pr-hint" style="display:inline">${esc(item.pick || '더 좋은 쪽')}을 골라 주세요 · 정답 없음 · 익명</span></p>` +
           `<div class="pr-vs"><div><b>A</b>${esc(item.a)}</div><span>VS</span><div><b>B</b>${esc(item.b)}</div></div>`;
       }
       if (p === 'game_zoom' && item && showAnswer) {

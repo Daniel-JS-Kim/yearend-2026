@@ -37,7 +37,7 @@
       const mine = ctx.Api.store.get(key); // 'a' | 'b'
       const head = `<p class="p-sub">밸런스 게임 ${s.step + 1} / ${ctx.games.balance.length} · 익명이에요, 솔직하게!</p>
         <p class="bal-ask">${ctx.esc(q.q || '둘 중 내가 더 좋은 쪽은?')}</p>
-        <p class="bal-ask-sub">더 좋은 쪽을 골라 주세요 · 정답 없음 · 익명</p>`;
+        <p class="bal-ask-sub">${ctx.esc(q.pick || '더 좋은 쪽')}을 골라 주세요 · 정답 없음 · 익명</p>`;
       const choiceHtml = (dis) => `<div class="bal-grid">
         <button data-v="a" class="${dis && mine === 'a' ? 'primary' : ''}" ${dis ? 'disabled' : ''}><small>A</small>${ctx.esc(q.a)}</button>
         <button data-v="b" class="${dis && mine === 'b' ? 'primary' : ''}" ${dis ? 'disabled' : ''}><small>B</small>${ctx.esc(q.b)}</button></div>`;

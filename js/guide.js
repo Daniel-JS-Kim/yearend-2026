@@ -64,7 +64,7 @@
       ready: c => c.step === 1
         ? '회사 생활 밸런스 게임! 정답은 없고, 둘 중 내가 더 좋은 쪽을 고르면 돼요. 익명이니까 솔직하게! 1번 문제 갑니다.'
         : `${c.step}번 문제! ${c.q}`,
-      open: c => `${c.q} «${c.a}» vs «${c.b}»! 더 좋은 쪽을 고르고 «제출하기»!`,
+      open: c => `${c.q} «${c.a}» vs «${c.b}»! ${c.pick || '더 좋은 쪽'}을 고르고 «제출하기»!`,
       closed: () => '마감! 결과를 볼까요?',
       result: c => c.balanceText || '결과 나왔습니다! 조별로는 어떤가요?'
     },
@@ -144,7 +144,7 @@
     if (ans !== undefined && item) answerText = p === 'game_price' ? won(ans) : `${LABEL[ans]}. ${item.options[ans]}`;
     const c = {
       connected, step: state.step + 1, total, answerText,
-      q: item ? (item.q || item.name || '') : '', a: item && item.a, b: item && item.b,
+      q: item ? (item.q || item.name || '') : '', a: item && item.a, b: item && item.b, pick: item && item.pick,
       top: topText(r),
       // 밸런스 결과 멘트: «A 62% vs B 38%! 1조 · 3조는 B파네요»
       balanceText: (() => {
