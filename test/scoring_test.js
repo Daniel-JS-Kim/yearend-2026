@@ -188,4 +188,11 @@ const pp = S.personalRanks('game_price', [
 check('가격 개인 순위: 오차 작은 순 · 공동 순위 · 정답 없는 응답 제외', pp.top.map(r => `${r.rank}:${r.nick}:${r.record}`), ['1:나:500', '1:다:500', '3:가:3000']);
 
 // ── 결과 요약 ──────────────────────────────────────────────────
+// 밸런스 집계 (2026-12-13, 탈락 없음): 손 계산 전체 A 3 · B 2, 1조 A2 B0, 2조 A1 B1, 3조 B1, 이상한 값 · 없는 조는 무시
+const tb = S.tallyBalance([
+  { team: 1, value: 'a' }, { team: 1, value: 'a' }, { team: 2, value: 'a' }, { team: 2, value: 'b' },
+  { team: 3, value: 'b' }, { team: 3, value: 'c' }, { team: 9, value: 'a' }
+], 3);
+check('밸런스 집계: 전체 · 조별', [tb.countA, tb.countB, tb.byTeam.map(r => `${r.team}:${r.a}/${r.b}`).join(' ')], [4, 2, '1:2/0 2:1/1 3:0/1']);
+
 console.log(`\n결과 | 일치 ${pass}건, 불일치 ${fail}건 | ${now()}`);

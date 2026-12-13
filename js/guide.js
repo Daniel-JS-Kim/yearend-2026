@@ -19,14 +19,14 @@
     game_quiz: { ready: '문제와 보기가 보이지만 아직 누를 수 없어요', open: '보기를 고르고 «제출하기» (시간 제한 없음 · 빨리 낼수록 높은 순위 · 제출하면 변경 불가)', result: '정답(초록) · 내 답 O/X · 정답자 중 내 순위 · 정답자 빠른 순 TOP 5 · 조별 정답률' },
     game_zoom: { ready: '«곧 사진이 나옵니다» (사진은 아직 숨김)', open: '확대된 사진이 15초 동안 작아지는 중 · 보기를 고르고 «제출하기»', result: '원래 사진 · 정답 · 내 점수 · 조 순위' },
     game_price: { ready: '장바구니 제품들 (입력 칸은 아직 없음)', open: '합계 입력 칸 · 내 답 (마감 전까지 다시 낼 수 있음)', result: '제품별 정가 · 합계 · 내 차이와 순위 · 가까운 순 TOP 5 · 조별 평균 차이' },
-    game_balance: { ready: 'A · B 두 보기 (아직 누를 수 없음)', open: 'A · B 중 하나를 고르고 «제출하기» (마감 전까지 다시 제출 가능)', result: '생존 / 탈락 · 끝났으면 생존자에게 4자리 확인 번호' },
+    game_balance: { ready: 'A · B 두 보기 (아직 누를 수 없음)', open: 'A · B 중 하나를 고르고 «제출하기» (익명 · 마감 전까지 다시 제출 가능)', result: '전체 A · B 비율 · 나와 같은 선택 % · 조별 집계판(우리 조 강조)' },
     game_ten: { ready: '방법 설명', open: '«시작» → «측정 중… 멈춤» (시계는 안 보여요)', result: '내 기록 · 조별 평균 오차 순위' },
     game_reaction: { ready: '방법 설명', open: '«준비» → 빨간 화면 → 초록 되면 누르기 (기회 2번)', result: '내 기록 · 조별 평균 순위' },
     game_shake: { ready: '«센서 켜기» 를 미리 누를 수 있어요', open: '«센서 켜기» → «시작» → 3·2·1 → 10초 흔들기', result: '내 횟수 · 조별 평균 순위' }
   };
 
   // ── 2. 진행 멘트 (그대로 읽으면 되는 말) ──────────────────────────
-  // c: { q(문제), answerText, step, total, top, survivors, finished } 를 받아 문장을 만든다
+  // c: { q(문제), answerText, step, total, top, balanceText } 를 받아 문장을 만든다
   const SAY = {
     lobby: { ready: c => `휴대폰 카메라로 QR을 찍고, 앉은 조 번호를 눌러 주세요. 지금 ${c.connected}명 들어왔어요.` },
     end: { ready: () => '오늘 함께해 주셔서 감사합니다! 즐거운 연말 보내세요.' },
@@ -62,13 +62,11 @@
     },
     game_balance: {
       ready: c => c.step === 1
-        ? '밸런스 게임! 적게 고른 쪽이 살아남아요. 고르지 않으면 탈락! 1번 문제 갑니다.'
-        : `${c.step}번 문제! 지금 ${c.alive}명 남았어요.`,
-      open: c => `«${c.a}» vs «${c.b}»! 고르고 «제출하기» 를 눌러 주세요. 제출 안 하면 탈락!`,
-      closed: () => '마감! 살아남은 쪽은…',
-      result: c => c.finished
-        ? `최종 생존자 ${c.survivors}명! 생존자는 휴대폰의 확인 번호를 보여 주세요.`
-        : `생존 ${c.survivors}명! 다음 문제로 갑니다.`
+        ? '회사 생활 밸런스 게임! 누가 뭘 골랐는지는 안 보이니까 솔직하게 골라 주세요. 1번 문제 갑니다.'
+        : `${c.step}번 문제! 이번엔 어느 쪽이 많을까요?`,
+      open: c => `«${c.a}» vs «${c.b}»! 고르고 «제출하기»!`,
+      closed: () => '마감! 결과를 볼까요?',
+      result: c => c.balanceText || '결과 나왔습니다! 조별로는 어떤가요?'
     },
     game_ten: {
       ready: () => '«시작» 을 누르고 마음속으로 10초를 센 다음 «멈춤»! 시계는 안 보여요. 기회는 한 번!',
@@ -98,7 +96,7 @@
     game_quiz: '제한 시간이 없어요. 응답 막대가 거의 차면 마감하세요 (마감 버튼은 시작 3초 뒤에 켜져요). 마감 순간 고르기만 한 답은 자동 제출돼요.',
     game_zoom: '마감 버튼은 응답 연 뒤 20초 뒤에 켜져요.',
     game_price: '사람마다 답하고 마지막 제출이 그 사람 답이에요. 응답 막대가 거의 차면 마감하세요. 결과 공개 때 제품별 정가가 나오니 하나씩 읽어 주세요.',
-    game_balance: '생존 3명 이하가 되면 자동으로 끝나요. 생존자는 휴대폰의 4자리 확인 번호로 확인하세요.',
+    game_balance: '탈락 없이 문제마다 결과(전체 비율 · 조별 집계판)를 보여 줘요. 조별로 갈린 곳을 짚어 주면 분위기가 살아나요.',
     game_ten: '기회는 한 번이에요. 측정 중에 마감하면 그 사람은 기록이 없어요. 응답 막대가 거의 찼을 때 마감하세요.',
     game_reaction: '초록 전에 누르면 기회가 줄지 않고 다시 할 수 있어요. 응답 막대가 거의 찼을 때 마감하세요.',
     game_shake: '센서를 못 쓰는 휴대폰(카톡 안 브라우저 일부 등)은 자동으로 집계에서 빠져요. 흔들다 떨어뜨리지 않게 주의를 주세요.'
@@ -147,8 +145,16 @@
     const c = {
       connected, step: state.step + 1, total, answerText,
       q: item ? (item.q || item.name || '') : '', a: item && item.a, b: item && item.b,
-      top: topText(r), survivors: r && r.survivors ? r.survivors.length : 0, finished: r && r.finished,
-      alive: (state.payload && state.payload.survivors) ? state.payload.survivors.length : connected
+      top: topText(r),
+      // 밸런스 결과 멘트: «A 62% vs B 38%! 1조 · 3조는 B파네요»
+      balanceText: (() => {
+        const t = r && r.tally;
+        if (!t || !(t.countA + t.countB)) return '';
+        const pa = Math.round(t.countA / (t.countA + t.countB) * 100);
+        const minor = pa >= 50 ? 'b' : 'a';
+        const rebels = t.byTeam.filter(x => x[minor] > x[minor === 'a' ? 'b' : 'a']).map(x => x.team + '조');
+        return `A ${pa}% vs B ${100 - pa}%!` + (rebels.length ? ` ${rebels.join(' · ')}는 ${minor.toUpperCase()}파네요.` : ' 모든 조가 같은 쪽!');
+      })()
     };
     const sayFn = SAY[p] && (SAY[p][ph] || SAY[p].ready);
     g.say = sayFn ? sayFn(c) : '';
@@ -161,8 +167,8 @@
       if (p === 'fortune') {
         g.progress = { label: `운세 뽑은 사람 ${agg.drawCount || 0} / 접속 ${connected}명`, n: agg.drawCount || 0, of: connected };
       } else {
-        const of = (p === 'game_balance' && state.step > 0 && state.payload.survivors) ? state.payload.survivors.length : connected;
-        g.progress = { label: `응답 ${agg.responses.length} / ${p === 'game_balance' && state.step > 0 ? '생존' : '접속'} ${of}명`, n: agg.responses.length, of };
+        const of = connected;
+        g.progress = { label: `응답 ${agg.responses.length} / 접속 ${of}명`, n: agg.responses.length, of };
       }
       g.progress.done = g.progress.of > 0 && g.progress.n >= g.progress.of;
     }

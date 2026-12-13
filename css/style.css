@@ -360,3 +360,22 @@ body.presenting .a-app { display: none; }
 
 /* 밸런스 게임 보기: 단어 중간에서 줄 바꾸지 않기 */
 .pr-vs div, .opt-list button { word-break: keep-all; }
+
+/* 밸런스 게임 결과: 전체 비율 막대 + 조별 집계판 (2026-12-13) */
+.bal-bar { display: flex; height: 54px; border-radius: 12px; overflow: hidden; margin: 12px 0 6px; }
+.bal-bar > div { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; color: #fff; overflow: hidden; white-space: nowrap; }
+.bal-bar b { font-size: 18px; } .bal-bar span { font-size: 12px; opacity: .9; }
+.bal-a { background: #2f6fe4; } .bal-b { background: #e4572f; }
+.bal-legend { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted, #666); margin-bottom: 10px; }
+.bal-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.dot-a { background: #2f6fe4; } .dot-b { background: #e4572f; }
+.bal-teams { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.bal-team { padding: 6px; border-radius: 10px; background: #fff; border: 1.5px solid var(--line, #ddd); text-align: center; }
+.bal-team.mine { border-color: var(--ink, #222); background: var(--mine, #fff6d6); }
+.bal-team p { margin: 0; font-size: 13px; } .bal-team em { display: block; font-style: normal; font-size: 12px; font-weight: 800; color: var(--muted, #888); }
+.bal-team em.ta { color: #2f6fe4; } .bal-team em.tb { color: #e4572f; }
+.bal-mini { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #eee; margin: 4px 0; }
+.bal-n { font-size: 11px !important; color: var(--muted, #888); }
+.bal-bar.big { height: 12vh; } .bal-bar.big b { font-size: clamp(22px, 3vw, 54px); } .bal-bar.big span { font-size: clamp(14px, 1.4vw, 24px); }
+.bal-teams.big { gap: 1vw; } .bal-teams.big .bal-team p { font-size: clamp(14px, 1.5vw, 26px); } .bal-teams.big .bal-team em { font-size: clamp(13px, 1.3vw, 22px); }
+.bal-teams.big .bal-mini { height: 1.4vh; } .bal-teams.big .bal-n { font-size: clamp(12px, 1.1vw, 18px) !important; }

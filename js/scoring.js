@@ -175,12 +175,26 @@
     };
   }
 
+  // 밸런스 게임 집계 (2026-12-13, 탈락 없음): 전체 A · B 수와 조별 A · B 수
+  function tallyBalance(responses, teamCount) {
+    const byTeam = [];
+    for (let t = 1; t <= (teamCount || 8); t++) byTeam.push({ team: t, a: 0, b: 0 });
+    let countA = 0, countB = 0;
+    responses.forEach(r => {
+      if (r.value !== 'a' && r.value !== 'b') return;
+      if (r.value === 'a') countA++; else countB++;
+      const row = byTeam[Number(r.team) - 1];
+      if (row) row[r.value]++;
+    });
+    return { countA, countB, byTeam };
+  }
+
   // 기록 표시: 1,000 이상은 세 자리마다 쉼표 (가격 차이 · 반응 ms)
   function fmt(v) {
     return (typeof v === 'number' && Math.abs(v) >= 1000) ? v.toLocaleString('ko-KR', { maximumFractionDigits: 2 }) : v;
   }
 
-  const api = { fmt, DEFAULT_RULES, GAME_RULES, round, rankTeams, scoreGame, scoreVote, scoreBalance, confirmCode, totals, personalRanks };
+  const api = { fmt, DEFAULT_RULES, GAME_RULES, round, rankTeams, scoreGame, scoreVote, scoreBalance, tallyBalance, confirmCode, totals, personalRanks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Scoring = api;
 })(this);

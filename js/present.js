@@ -44,7 +44,6 @@
       if (!agg) return '';
       let n = agg.responses.length, of = ctx.connected, label = '응답';
       if (p === 'fortune') { n = agg.drawCount || 0; label = '운세 뽑음'; }
-      if (p === 'game_balance' && state.step > 0 && state.payload.survivors) of = state.payload.survivors.length;
       const pct = of ? Math.min(100, n / of * 100) : 0;
       return `<div class="pr-progress"><div class="pr-bar"><div style="width:${pct}%"></div></div><p>${label} <b>${n}</b> / ${of}명</p></div>`;
     };
@@ -93,23 +92,22 @@
     } else if (ph === 'closed') {
       main = `<p class="pr-hero">⏹ 마감!</p>${progress()}<p class="pr-sub" style="text-align:center">곧 결과를 발표합니다</p>`;
     } else if (ph === 'result') {
-      main = `<div class="pr-result"><p class="pr-title">🏆 ${esc(names[p] || p)} 결과</p>${question(true)}` + resultHtml(r, p, esc) + '</div>';
+      main = `<div class="pr-result"><p class="pr-title">🏆 ${esc(names[p] || p)} 결과</p>${question(true)}` + resultHtml(r, p, esc, item) + '</div>';
     }
 
     return `<div class="pr-wrap">${top}<div class="pr-body"><div class="pr-main">${main}</div>${side}</div></div>`;
   };
 
   // 결과: 투표 1·2위 / 조별 순위 / 개인 TOP 5 / 밸런스 생존
-  function resultHtml(r, p, esc) {
+  function resultHtml(r, p, esc, item) {
     if (!r) return '<p class="pr-sub">결과를 계산하는 중…</p>';
     let html = '';
     if (r.votes) {
       html += '<div class="pr-podium">' + (r.top || []).map(x => `<div><span>${x.rank}위</span><b>${x.team}조</b><span>${x.votes}표</span></div>`).join('') + '</div>';
       if (!r.top || !r.top.length) html += '<p class="pr-sub">투표가 없습니다</p>';
     }
-    if (r.survivors) {
-      html += `<p class="pr-big" style="text-align:center">A ${r.countA || 0}명 · B ${r.countB || 0}명 → 생존 ${r.survivors.length}명${r.finished ? ' · 게임 종료!' : ''}</p>`;
-      if (r.finished) html += '<div class="pr-codes">' + r.survivors.map(d => `<b>${Scoring.confirmCode(d)}</b>`).join('') + '</div><p class="pr-sub" style="text-align:center">생존자는 휴대폰의 확인 번호를 보여 주세요</p>';
+    if (r.tally && p === 'game_balance' && item) {
+      html += BalanceView.tallyHtml(r.tally, item, esc, { big: true });
     }
     const cols = [];
     if (r.ranks && (r.ranks.length || (r.excluded || []).length)) {
