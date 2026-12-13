@@ -379,3 +379,6 @@ body.presenting .a-app { display: none; }
 .bal-bar.big { height: 12vh; } .bal-bar.big b { font-size: clamp(22px, 3vw, 54px); } .bal-bar.big span { font-size: clamp(14px, 1.4vw, 24px); }
 .bal-teams.big { gap: 1vw; } .bal-teams.big .bal-team p { font-size: clamp(14px, 1.5vw, 26px); } .bal-teams.big .bal-team em { font-size: clamp(13px, 1.3vw, 22px); }
 .bal-teams.big .bal-mini { height: 1.4vh; } .bal-teams.big .bal-n { font-size: clamp(12px, 1.1vw, 18px) !important; }
+
+.bal-ask { margin: 4px 0 2px; font-size: 20px; font-weight: 800; }
+.bal-ask span { margin-left: 6px; font-size: 13px; font-weight: 600; color: var(--muted, #888); }
