@@ -24,7 +24,46 @@
     return { spinning: false, name: '', shown, done: shown >= winners.length };
   }
   const label = (w, esc) => `${esc(w.nick || '(별명 없음)')} <span>${w.team}조</span>`;
-  window.LuckyView = { frame, label };
+
+  // 꽃가루: 화면 전체 위에 캔버스를 잠깐 띄워 종이 조각을 뿌린다 (외부 라이브러리 없음, 클릭은 그대로 통과)
+  // 위쪽 양옆에서 터져 나와 떨어진다. 움직임 줄이기 설정이면 뿌리지 않는다
+  function confetti(opts) {
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const o = Object.assign({ count: 180, ms: 4200 }, opts);
+    const cv = document.createElement('canvas');
+    cv.className = 'confetti';
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = innerWidth, H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    document.body.appendChild(cv);
+    const g = cv.getContext('2d');
+    g.scale(dpr, dpr);
+    const COLORS = ['#ffd36b', '#ff8a65', '#e4572f', '#2f6fe4', '#7cc8b0', '#c23a4e', '#9b8ac4', '#ffffff'];
+    const parts = Array.from({ length: o.count }, (_, i) => {
+      const left = i % 2 === 0;
+      return {
+        x: left ? W * 0.1 : W * 0.9, y: H * 0.35,
+        vx: (left ? 1 : -1) * (2 + Math.random() * 7), vy: -(6 + Math.random() * 9),
+        w: 6 + Math.random() * 6, h: 8 + Math.random() * 8, r: Math.random() * 6.28, vr: (Math.random() - .5) * .3,
+        c: COLORS[i % COLORS.length], tilt: Math.random() * 6.28
+      };
+    });
+    const t0 = performance.now();
+    (function step(t) {
+      const age = t - t0;
+      g.clearRect(0, 0, W, H);
+      g.globalAlpha = age > o.ms - 800 ? Math.max(0, (o.ms - age) / 800) : 1;
+      parts.forEach(p => {
+        p.vy += 0.22; p.vx *= 0.985; p.vy = Math.min(p.vy, 5.5);
+        p.x += p.vx + Math.sin(p.tilt += 0.08) * 0.8; p.y += p.vy; p.r += p.vr;
+        g.save(); g.translate(p.x, p.y); g.rotate(p.r);
+        g.fillStyle = p.c; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.tilt)) + 1);
+        g.restore();
+      });
+      if (age < o.ms) requestAnimationFrame(step); else cv.remove();
+    })(t0);
+  }
+  window.LuckyView = { frame, label, confetti };
 
   // ── 참석자 화면 ───────────────────────────────────────────
   let timer = null;
@@ -34,24 +73,30 @@
       const p = s.payload || {};
       const winners = p.winners || [];
       const mine = winners.find(w => w.device === ctx.device);
+      // 내용이 바뀔 때만 다시 그린다 (매번 그리면 나타나기 효과가 계속 처음부터 재생돼 깜빡임)
+      let last = '';
+      const put = (box, html) => { if (html !== last) { box.innerHTML = html; last = html; } };
       const draw = () => {
         if (!el.isConnected || !el.querySelector('.lk')) { clearInterval(timer); return; }
         const f = frame(p, ctx.serverNow());
         const box = el.querySelector('.lk');
         if (f.spinning) {
-          box.innerHTML = `<p class="lk-title">🎁 추첨 중…</p><div class="lk-slot">${ctx.esc(f.name)}</div>
-            <p class="p-sub" style="text-align:center">${winners.length}명을 뽑아요 · 대상 ${p.pool || 0}명</p>`;
+          put(box, `<p class="lk-title">🎁 추첨 중…</p><div class="lk-slot">${ctx.esc(f.name)}</div>
+            <p class="p-sub" style="text-align:center">${winners.length}명을 뽑아요 · 대상 ${p.pool || 0}명</p>`);
           return;
         }
         const list = winners.slice(0, f.shown).map((w, i) =>
           `<li class="${w.device === ctx.device ? 'me' : ''}"><b>${i + 1}</b>${label(w, ctx.esc)}</li>`).join('');
         let top = '<p class="lk-title">두근두근…</p>';
         if (mine && winners.indexOf(mine) < f.shown) {
+          // 이 추첨에서 한 번만 (다시 그려도 또 뿌리지 않게 기기에 기억)
+          const key = `lucky_fx|${s.step}|${p.revealAt}`;
+          if (!ctx.Api.store.get(key)) { ctx.Api.store.set(key, 1); confetti({ count: 220, ms: 5000 }); }
           top = `<div class="lk-win">🎉 당첨! 🎉<p>${ctx.esc(mine.nick || '')} · ${mine.team}조</p><small>진행자에게 이 화면을 보여 주세요</small></div>`;
         } else if (f.done) {
           top = '<p class="lk-title">아쉽지만 다음 기회에! 🙏</p>';
         }
-        box.innerHTML = top + `<ol class="lk-list">${list}</ol>`;
+        put(box, top + `<ol class="lk-list">${list}</ol>`);
         if (f.done) clearInterval(timer);
       };
       el.innerHTML = '<div class="lk"></div>';

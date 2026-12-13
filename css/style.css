@@ -404,3 +404,6 @@ body.presenting .a-app { display: none; }
 .lk-list.big li b { width: 1.6em; height: 1.6em; font-size: .7em; }
 .lk-list.big li span { font-size: .6em; }
 .pr-lucky { text-align: center; }
+
+/* 꽃가루 (추첨 당첨) */
+.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 9999; }

@@ -427,7 +427,7 @@ window.Games = window.Games || {};
     vote: 'ans_vote_', game_quiz: 'quiz_', game_zoom: 'zoom_', game_ten: 'ten_',
     game_reaction: 'reaction_', game_shake: 'shake_', game_balance: 'balance_', game_price: 'price_'
   };
-  const OUR_KEYS = /^(ans_vote_|quiz_|zoom_|ten_|reaction_|shake_|balance_|price_|att\||fortune_id$|queue$)/;
+  const OUR_KEYS = /^(ans_vote_|quiz_|zoom_|ten_|reaction_|shake_|balance_|price_|lucky_fx\||att\||fortune_id$|queue$)/;
   function resetStoredAnswers(s) {
     const st = Api.store;
     const epoch = s.epoch || 0;

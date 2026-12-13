@@ -397,7 +397,20 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     if (guideNext) { b.textContent = guideNext.label; b.disabled = !guideNext.enabled; }
   }
   // 추첨 중에는 별명이 돌아가도록 자주 다시 그린다
-  setInterval(() => { if (presenting && state.program === 'lucky') drawPresent(); }, 80);
+  let luckyFx = { key: '', shown: 0 };
+  setInterval(() => {
+    if (!presenting || state.program !== 'lucky') return;
+    drawPresent();
+    // 꽃가루: 첫 공개 때 크게, 그다음 한 명씩 나올 때마다 작게
+    const pl = state.payload || {};
+    const key = `${state.step}|${pl.revealAt}`;
+    if (luckyFx.key !== key) luckyFx = { key, shown: 0 };
+    const f = LuckyView.frame(pl, Date.now());
+    if (!f.spinning && f.shown > luckyFx.shown) {
+      LuckyView.confetti(luckyFx.shown === 0 ? { count: 260, ms: 5000 } : { count: 70, ms: 3000 });
+      luckyFx.shown = f.shown;
+    }
+  }, 80);
   $('present-on').addEventListener('click', () => setPresent(true));
   $('present-off').addEventListener('click', () => setPresent(false));
   $('present-next').addEventListener('click', () => $('next-btn').click());
