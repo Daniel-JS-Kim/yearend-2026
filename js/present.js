@@ -99,7 +99,9 @@
     return `<div class="pr-wrap">${top}<div class="pr-body"><div class="pr-main">${main}</div>${side}</div></div>`;
   };
 
-  // 결과: 투표 1·2위 / 조별 순위 / 개인 TOP 5 / 밸런스 생존
+  // 결과: 투표 1·2위 / 조별 순위 / 개인 TOP 5 / 밸런스 집계판
+  // 조별 순위 기록 단위 (휴대폰 결과 표와 같게)
+  const UNIT = { game_quiz: '%', game_zoom: '점', game_price: '원 차이', game_ten: '초 차이', game_reaction: 'ms', game_shake: '회' };
   function resultHtml(r, p, esc, item) {
     if (!r) return '<p class="pr-sub">결과를 계산하는 중…</p>';
     let html = '';
@@ -113,7 +115,7 @@
     const cols = [];
     if (r.ranks && (r.ranks.length || (r.excluded || []).length)) {
       cols.push('<div class="pr-card"><p class="pr-card-title">조별 순위</p><table class="pr-table">' +
-        r.ranks.map(x => `<tr><td>${x.rank}위</td><td>${x.team}조</td><td>${esc(Scoring.fmt(x.record))}</td></tr>`).join('') +
+        r.ranks.map(x => `<tr><td>${x.rank}위</td><td>${x.team}조</td><td>${esc(Scoring.fmt(x.record))}${UNIT[p] || ''}</td></tr>`).join('') +
         (r.excluded || []).map(t => `<tr class="muted"><td>-</td><td>${t}조</td><td>참여 인원 부족</td></tr>`).join('') + '</table></div>');
     }
     if (r.people && r.people.top && r.people.top.length) {
