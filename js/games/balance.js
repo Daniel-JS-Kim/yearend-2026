@@ -36,7 +36,8 @@
       const key = `balance_${s.step}`;
       const mine = ctx.Api.store.get(key); // 'a' | 'b'
       const head = `<p class="p-sub">밸런스 게임 ${s.step + 1} / ${ctx.games.balance.length} · 익명이에요, 솔직하게!</p>
-        <p class="bal-ask">둘 중 <b>내가 더 좋은 쪽</b>은? <span>정답은 없어요</span></p>`;
+        <p class="bal-ask">${ctx.esc(q.q || '둘 중 내가 더 좋은 쪽은?')}</p>
+        <p class="bal-ask-sub">더 좋은 쪽을 골라 주세요 · 정답 없음 · 익명</p>`;
       const choiceHtml = (dis) => `<div class="bal-grid">
         <button data-v="a" class="${dis && mine === 'a' ? 'primary' : ''}" ${dis ? 'disabled' : ''}><small>A</small>${ctx.esc(q.a)}</button>
         <button data-v="b" class="${dis && mine === 'b' ? 'primary' : ''}" ${dis ? 'disabled' : ''}><small>B</small>${ctx.esc(q.b)}</button></div>`;
@@ -58,7 +59,7 @@
         el.innerHTML = head + `<p><span class="phase-tag">${msg}</span></p>` + choiceHtml(true);
         return;
       }
-      el.innerHTML = head + '<p class="p-sub">정답 · 오답이 아니라 <b>내 취향</b>을 고르는 거예요. 누가 뭘 골랐는지는 안 보이고, 마감 전까지 바꿀 수 있어요.</p>' + choiceHtml(false) + '<div id="toast" class="hidden"></div>';
+      el.innerHTML = head + '<p class="p-sub">마감 전까지 바꿀 수 있어요.</p>' + choiceHtml(false) + '<div id="toast" class="hidden"></div>';
       // A · B 를 고른 뒤 «제출하기» 로 보낸다. 마감 전까지 다시 골라 제출할 수 있다
       ctx.choiceForm(el, {
         buttons: el.querySelectorAll('[data-v]'),
@@ -77,7 +78,7 @@
     },
     draw(s, agg, { games, esc, config }) {
       const q = games.balance[s.step];
-      return `<div class="panel"><h2>밸런스 ${s.step + 1} · 응답 ${agg.responses.length}명</h2>` +
+      return `<div class="panel"><h2>밸런스 ${s.step + 1} · ${esc(q.q || '')} · 응답 ${agg.responses.length}명</h2>` +
         tallyHtml(Scoring.tallyBalance(agg.responses, config.teamCount), q, esc) + '</div>';
     }
   };
