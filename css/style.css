@@ -357,3 +357,6 @@ body.presenting .a-app { display: none; }
 
 /* 확대 사진 출처 표시 */
 .zoom-credit { margin: 4px 0 8px; font-size: 11px; color: var(--muted, #888); text-align: right; }
+
+/* 밸런스 게임 보기: 단어 중간에서 줄 바꾸지 않기 */
+.pr-vs div, .opt-list button { word-break: keep-all; }
