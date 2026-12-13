@@ -247,6 +247,15 @@ admin('reset', { scope: 'all' });
 check('전체 초기화해도 devEpoch 유지', get('state').devEpoch, 1);
 delete cache.state;
 check('캐시 비어도 시트에서 devEpoch 복구', get('state').devEpoch, 1);
+// ── 추첨 (2026-12-13): 명단 · lucky 프로그램 허용 ─────────────────
+console.log(`\n[추첨] | ${now()}`);
+post({ a: 'join', device_id: 'rost1', team: 2, nick: '명단' });
+const ro = admin('roster', {});
+check('명단: 등록 기기 · 별명 · 접속 여부', [ro.ok, Array.isArray(ro.devices), ro.devices.length > 0, typeof ro.devices[0].active], [true, true, true, 'boolean']);
+check('명단은 관리자만', post({ a: 'roster' }).reason, 'auth');
+const lk = admin('admin_set', { program: 'lucky', step: 0, phase: 'result', payload: { winners: [{ device: 'd1', team: 1, nick: '가' }], revealAt: 1 } });
+check('lucky 프로그램 허용 · 당첨자 그대로', [lk.program, lk.payload.winners[0].nick], ['lucky', '가']);
+
 props.CLOSE_AT = '2000-01-01T00:00:00+09:00';
 delete cache.props;
 check('CLOSE_AT 지나면 참가 거절', post({ a: 'join', device_id: 'tabA', team: 1 }).reason, 'closed');

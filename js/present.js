@@ -72,7 +72,15 @@
       return '';
     };
 
-    if (p === 'lobby') {
+    if (p === 'lucky') {
+      const pl = state.payload || {};
+      const f = LuckyView.frame(pl, Date.now());
+      const w = pl.winners || [];
+      main = f.spinning
+        ? `<div class="pr-lucky"><p class="pr-title">🎁 추첨 중…</p><div class="lk-slot big">${esc(f.name)}</div><p class="pr-sub">${w.length}명을 뽑아요 · 대상 ${pl.pool || 0}명</p></div>`
+        : `<div class="pr-lucky"><p class="pr-title">🎉 당첨을 축하합니다!</p><ol class="lk-list big">` +
+          w.slice(0, f.shown).map((x, i) => `<li><b>${i + 1}</b>${LuckyView.label(x, esc)}</li>`).join('') + '</ol></div>';
+    } else if (p === 'lobby') {
       main = `<div class="pr-lobby"><div class="pr-qr">${ctx.qrSvg}</div><div>
         <p class="pr-big">휴대폰 카메라로<br>QR을 찍어 참여하세요</p>
         <p class="pr-sub">조 번호를 고르고 별명을 정하면 끝!</p>

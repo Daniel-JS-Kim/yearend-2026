@@ -29,6 +29,18 @@
     <div class="present-bar">
       <button id="present-on">🖥 발표 화면으로 (P)</button>
       <button id="present-win">↗ 발표 화면 새 창으로 (모니터가 따로 있을 때)</button>
+      <button id="lucky-open">🎁 추첨하기</button>
+    </div>
+    <!-- 추첨: 인원 · 대상을 고르고 시작. 순서표 밖에서 언제든 끼워 넣고, 끝나면 원래 순서로 돌아간다 -->
+    <div class="panel lucky-panel hidden" id="lucky-panel">
+      <h2>🎁 추첨하기</h2>
+      <div class="lucky-row">
+        <label>뽑을 인원 <input id="lucky-n" type="number" min="1" max="50" value="3"> 명</label>
+        <label><input id="lucky-active" type="checkbox" checked> 지금 접속 중인 사람만 (끄면 등록된 전체)</label>
+        <label><input id="lucky-excl" type="checkbox" checked> 이미 당첨된 사람 빼기</label>
+      </div>
+      <button class="primary" id="lucky-go" style="width:100%">🎲 추첨 시작 — 발표 화면 · 모든 휴대폰에서 같이 돌아가요</button>
+      <p class="muted" id="lucky-info"></p>
     </div>
     <div class="guide" id="guide">
       <p class="guide-where" id="now"></p>
@@ -78,6 +90,7 @@
 <script src="js/games/price.js"></script>
 <script src="js/games/balance.js"></script>
 <script src="js/games/shake.js"></script>
+<script src="js/games/lucky.js"></script>
 <script src="js/howto.js"></script>
 <script src="js/present.js"></script>
 <script src="js/guide.js"></script>

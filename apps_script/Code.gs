@@ -20,7 +20,8 @@ var SHEETS = {
   fortune_draws: ['ts', 'device_id', 'fortune_id'],
   log: ['ts', 'action', 'detail']
 };
-var PROGRAMS = ['lobby', 'vote', 'fortune', 'game_reaction', 'game_ten', 'game_shake', 'game_balance', 'game_price', 'game_quiz', 'game_zoom', 'end'];
+// lucky: 추첨 (2026-12-13, 순서표 밖에서 언제든 끼워 넣음. 당첨자는 관리자 화면이 뽑아 payload 로 넘긴다)
+var PROGRAMS = ['lobby', 'vote', 'fortune', 'game_reaction', 'game_ten', 'game_shake', 'game_balance', 'game_price', 'game_quiz', 'game_zoom', 'end', 'lucky'];
 var PHASES = ['ready', 'open', 'closed', 'result'];
 var CACHE_SEC = 21600;   // CacheService 최대 보관 시간 (기본 600초라 꼭 지정)
 var LOCK_MS = 2000;      // 잠금 대기 최대 (길면 동시 실행 수를 잡아먹음)
@@ -249,6 +250,19 @@ function adminSetLocked(b) {
     return next;
 }
 
+// 추첨 명단: 등록된 기기 · 조 · 별명 · 지금 접속 중 여부 (관리자만)
+function roster() {
+  var devRows = rows('devices');
+  var hb = cacheGetAll(devRows.map(function (r) { return 'hb|' + r[0]; }));
+  var nowMs = Date.now();
+  return {
+    ok: true,
+    devices: devRows.map(function (r) {
+      return { device: String(r[0]), team: Number(r[1]), nick: String(r[4] || ''), active: nowMs - Number(hb['hb|' + r[0]] || 0) <= ACTIVE_MS };
+    })
+  };
+}
+
 function agg(b) {
   var devicesByTeam = {};
   var devRows = rows('devices');
@@ -413,6 +427,7 @@ function doPost(e) {
   if (!props().ADMIN_KEY || b.key !== props().ADMIN_KEY) return out({ ok: false, reason: 'auth' });
   if (b.a === 'admin_set') return out(adminSet(b));
   if (b.a === 'agg') return out(agg(b));
+  if (b.a === 'roster') return out(roster());
   if (b.a === 'score') return out(score(b));
   if (b.a === 'redo') return out(redo(b));
   if (b.a === 'reset') return out(reset(b));

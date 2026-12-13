@@ -122,6 +122,19 @@
     const nextProg = order[idx + 1];
     const g = { phone: '', say: '', tip: TIP[p] || '', progress: null, next: null, where: '' };
 
+    // 추첨: 순서표 밖. 끝나면 원래 순서로 돌아가는 버튼
+    if (p === 'lucky') {
+      const w = (state.payload && state.payload.winners) || [];
+      const back = ctx.luckyBack;
+      g.where = `🎁 추첨 · ${w.length}명 (대상 ${(state.payload && state.payload.pool) || 0}명)`;
+      g.phone = '별명이 돌다가 당첨자를 한 명씩 공개 · 당첨자 휴대폰엔 «🎉 당첨!»';
+      g.say = '두구두구두구… 당첨자를 발표합니다!';
+      g.tip = '다시 뽑으려면 위 «🎁 추첨하기» 를 한 번 더. 당첨자는 휴대폰의 «당첨!» 화면으로 확인하세요.';
+      g.next = ctx.advancing ? { label: '처리 중…', enabled: false }
+        : { label: `↩ 원래 순서로 돌아가기${back ? ': ' + (ctx.names[back.program] || back.program) : ''}`, kind: 'back', enabled: true };
+      return g;
+    }
+
     // 지금 위치
     const stepText = total > 1 ? ` · 문제 ${state.step + 1}/${total}` : '';
     const phaseText = (p === 'lobby' || p === 'end') ? '' : ` · ${ctx.phaseNames[ph]}`;

@@ -137,6 +137,12 @@
       return { devicesByTeam, activeByTeam, responses, answer, answerItems, totals: mockTotals(), drawCount: Object.keys(M.read('draws') || {}).length };
     },
     // 운세 뽑기: 같은 기기는 처음 문구, 아니면 아직 안 뽑힌 문구 중 하나(모두 뽑혔으면 전체에서)
+    // 추첨 명단 (실제 서버 roster 와 같게)
+    roster() {
+      const devices = M.read('devices') || {};
+      const hb = M.read('hb') || {};
+      return { ok: true, devices: Object.keys(devices).map(d => ({ device: d, team: devices[d].team, nick: devices[d].nick || '', active: Date.now() - (hb[d] || 0) <= 15000 })) };
+    },
     draw(b) {
       const draws = M.read('draws') || {};
       if (draws[b.device_id]) return { fortune_id: draws[b.device_id].fortune_id };

@@ -383,3 +383,24 @@ body.presenting .a-app { display: none; }
 .bal-ask { margin: 4px 0 2px; font-size: 20px; font-weight: 800; }
 .bal-ask { font-size: 24px; line-height: 1.3; word-break: keep-all; }
 .bal-ask-sub { margin: 0 0 4px; font-size: 13px; color: var(--muted, #888); }
+
+/* 추첨하기 (2026-12-13) */
+.present-bar #lucky-open { background: #fff3d6; border-color: #e0b44a; }
+.lucky-panel .lucky-row { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-bottom: 10px; }
+.lucky-panel input[type=number] { width: 64px; font: inherit; font-weight: 800; padding: 4px 6px; }
+.lk { text-align: center; }
+.lk-title { font-size: 24px; font-weight: 900; margin: 16px 0 8px; }
+.lk-slot { margin: 12px auto; padding: 22px 12px; max-width: 360px; border-radius: 16px; background: #2a2160; color: #f6ecd6; font-size: 26px; font-weight: 900; box-shadow: 0 8px 24px rgba(20,10,40,.3); }
+.lk-slot.big { max-width: 70%; font-size: clamp(32px, 5vw, 88px); padding: 4vh 2vw; }
+.lk-win { margin: 12px 0; padding: 20px 12px; border-radius: 16px; background: linear-gradient(135deg, #ffd36b, #ff8a65); color: #3a1a00; font-size: 34px; font-weight: 900; animation: f-in .4s ease-out; }
+.lk-win p { margin: 6px 0 2px; font-size: 20px; } .lk-win small { font-size: 14px; font-weight: 700; }
+.lk-list { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 8px; }
+.lk-list li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: #fff; border: 2px solid var(--line, #ddd); font-size: 20px; font-weight: 800; animation: f-in .35s ease-out; }
+.lk-list li b { display: inline-flex; width: 30px; height: 30px; border-radius: 50%; align-items: center; justify-content: center; background: #2a2160; color: #fff; font-size: 15px; }
+.lk-list li span { margin-left: auto; font-size: 15px; color: var(--muted, #777); }
+.lk-list li.me { border-color: #ff8a65; background: #fff3ec; }
+.lk-list.big { max-width: 70%; margin: 2vh auto; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.lk-list.big li { font-size: clamp(22px, 2.6vw, 44px); padding: 1.6vh 1.4vw; }
+.lk-list.big li b { width: 1.6em; height: 1.6em; font-size: .7em; }
+.lk-list.big li span { font-size: .6em; }
+.pr-lucky { text-align: center; }

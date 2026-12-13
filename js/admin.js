@@ -140,7 +140,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     if (advancing) return;
     const ni = PHASES.indexOf(state.phase);
     if (ni < PHASES.length - 1 && lockLeftFor(PHASES[ni + 1]) > 0) return;
-    if (state.program === 'lobby' || state.program === 'end') return;
+    if (state.program === 'lobby' || state.program === 'end' || state.program === 'lucky') return;
     // 게임이 끝났으면(밸런스 게임 종료) 다음 문제로 넘어가지 않는다
     const mod = AdminGames[state.program];
     if (state.phase === 'result' && mod && mod.canAdvance && !mod.canAdvance(state)) return;
@@ -170,7 +170,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     return new Set(saved && saved.epoch === (state.epoch || 0) && Array.isArray(saved.list) ? saved.list : []);
   };
   function markDone(prog) {
-    if (prog === 'lobby' || prog === 'end') return;
+    if (prog === 'lobby' || prog === 'end' || prog === 'lucky') return;
     const d = doneSet();
     d.add(prog);
     localStorage.setItem('admin_done', JSON.stringify({ epoch: state.epoch || 0, list: [...d] }));
@@ -186,7 +186,8 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       phaseNames: { ready: '안내 중 (아직 답 못 함)', open: '응답 받는 중', closed: '마감됨', result: '결과 발표 중' },
       closeLeft: closeLockLeft,
       resultLeft: resultLockLeft,
-      canAdvance: () => !(mod && mod.canAdvance && !mod.canAdvance(state))
+      canAdvance: () => !(mod && mod.canAdvance && !mod.canAdvance(state)),
+      luckyBack: luckyBack()
     });
     $('now').textContent = g.where;
     $('g-phone').textContent = g.phone;
@@ -209,6 +210,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   }
   $('next-btn').addEventListener('click', () => {
     if (!guideNext || !guideNext.enabled) return;
+    if (guideNext.kind === 'back') return goBackFromLucky();
     if (guideNext.kind === 'program') goProgram(guideNext.program);
     else nextStage();
   });
@@ -266,7 +268,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   // ── 5. 가운데: 현재 상태 · 단계 버튼 · 집계 ────────────────────
   function drawCenter() {
     $('now-sub').textContent = `${PHASE_NAMES[state.phase]} · rev ${state.rev}` + (stepsOf(state.program) > 1 ? ` · 문제 ${state.step + 1}` : '');
-    const showPhases = state.program !== 'lobby' && state.program !== 'end';
+    const showPhases = state.program !== 'lobby' && state.program !== 'end' && state.program !== 'lucky';
     // 버튼 줄은 바뀔 때만 다시 그린다 (길게 누르는 중에 버튼이 바뀌지 않도록)
     const locked = closeLockLeft() > 0;
     const rlocked = resultLockLeft() > 0;
@@ -284,7 +286,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     // 게임별 관리자 표시가 있으면 그것을, 없으면 조별 응답 수
     let html = '';
     if (AdminGames[state.program] && AdminGames[state.program].draw) html = AdminGames[state.program].draw(state, agg, { config, games, esc });
-    html += drawResponseCounts();
+    if (state.program !== 'lucky') html += drawResponseCounts();
     if (state.phase === 'result') html += drawResult(state.payload.result);
     c.innerHTML = html;
   }
@@ -394,12 +396,61 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     b.classList.toggle('hidden', !guideNext);
     if (guideNext) { b.textContent = guideNext.label; b.disabled = !guideNext.enabled; }
   }
+  // 추첨 중에는 별명이 돌아가도록 자주 다시 그린다
+  setInterval(() => { if (presenting && state.program === 'lucky') drawPresent(); }, 80);
   $('present-on').addEventListener('click', () => setPresent(true));
   $('present-off').addEventListener('click', () => setPresent(false));
   $('present-next').addEventListener('click', () => $('next-btn').click());
   // 새 창: 같은 탭에서 연 창은 로그인 정보(sessionStorage)를 이어받는다
   $('present-win').addEventListener('click', () => {
     window.open(location.pathname + (Api.MOCK ? '?mock=1&present=1' : '?present=1'), 'yearend-present', 'width=1280,height=760');
+  });
+
+  // ── 6-1. 추첨하기 (js/games/lucky.js) ───────────────────────────
+  // 당첨자는 이 화면에서 뽑아(crypto 난수) 상태로 보낸다. 이미 당첨된 기기는 이 노트북에 기억 (전체 초기화하면 비움)
+  function luckyBack() {
+    try { return JSON.parse(localStorage.getItem('lucky_back') || 'null'); } catch (e) { return null; }
+  }
+  const luckyWon = () => {
+    const s = JSON.parse(localStorage.getItem('lucky_won') || 'null');
+    return s && s.epoch === (state.epoch || 0) ? s.list : [];
+  };
+  function goBackFromLucky() {
+    const b = luckyBack() || { program: 'lobby', step: 0 };
+    if (advancing) return;
+    advancing = true;
+    drawGuide();
+    Promise.resolve(setState(b.program, b.step, 'ready')).finally(() => { advancing = false; drawGuide(); });
+  }
+  $('lucky-open').addEventListener('click', () => {
+    $('lucky-panel').classList.toggle('hidden');
+    $('lucky-info').textContent = `지금까지 당첨 ${luckyWon().length}명`;
+  });
+  $('lucky-go').addEventListener('click', async () => {
+    const n = Math.max(1, Math.min(50, Math.floor(Number($('lucky-n').value) || 1)));
+    $('lucky-go').disabled = true;
+    try {
+      const res = await Api.admin('roster', {});
+      if (!res || !Array.isArray(res.devices)) { notice('명단을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요'); return; }
+      const won = new Set(luckyWon());
+      const onlyActive = $('lucky-active').checked, excl = $('lucky-excl').checked;
+      const pool = res.devices.filter(d => (!onlyActive || d.active) && (!excl || !won.has(d.device)));
+      if (!pool.length) { notice('추첨할 사람이 없어요. 대상 조건(접속 중만 · 당첨자 빼기)을 확인하세요'); return; }
+      // 공정한 섞기 (Fisher–Yates, crypto 난수)
+      const rnd = k => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % k; };
+      const arr = pool.slice();
+      for (let i = arr.length - 1; i > 0; i--) { const j = rnd(i + 1); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+      const winners = arr.slice(0, Math.min(n, arr.length)).map(d => ({ device: d.device, team: d.team, nick: d.nick }));
+      const names = arr.slice(0, 40).map(d => `${d.nick || '(별명 없음)'} · ${d.team}조`);
+      if (state.program !== 'lucky') localStorage.setItem('lucky_back', JSON.stringify({ program: state.program, step: state.step }));
+      localStorage.setItem('lucky_won', JSON.stringify({ epoch: state.epoch || 0, list: [...won, ...winners.map(w => w.device)] }));
+      const spinMs = 6000;
+      // 휴대폰이 상태를 받기까지 최대 3초 걸리므로 1.5초 여유를 두고 돌기 시작
+      await setState('lucky', state.program === 'lucky' ? state.step + 1 : 0, 'result',
+        { winners, names, spinMs, revealAt: Date.now() + 1500 + spinMs, count: n, pool: pool.length });
+      $('lucky-panel').classList.add('hidden');
+      if (winners.length < n) notice(`대상이 ${pool.length}명뿐이라 ${winners.length}명만 뽑았어요`);
+    } finally { $('lucky-go').disabled = false; }
   });
 
   // ── 7. 도구 버튼 ────────────────────────────────────────────

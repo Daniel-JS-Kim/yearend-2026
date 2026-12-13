@@ -352,7 +352,7 @@ window.Games = window.Games || {};
     const phase = plain ? '' : (s.program === 'lobby' ? 'ready' : s.phase);
     document.body.className = phase ? `ph-${phase}` : '';
     strip.classList.toggle('hidden', !phase);
-    strip.textContent = phase ? STRIP[phase] : '';
+    strip.textContent = phase ? (s && s.program === 'lucky' ? '🎁 추첨!' : STRIP[phase]) : '';
     strip.className = `phase-strip${phase ? ' strip-' + phase : ' hidden'}`;
     if (!s) return;
 
@@ -360,7 +360,7 @@ window.Games = window.Games || {};
     const now = { program: s.program, step: s.step, phase: s.phase };
     const changed = lastSeen && (lastSeen.program !== now.program || lastSeen.step !== now.step || lastSeen.phase !== now.phase);
     lastSeen = now;
-    if (!changed || !FLASH[s.phase] || s.program === 'lobby' || s.program === 'end') return;
+    if (!changed || !FLASH[s.phase] || s.program === 'lobby' || s.program === 'end' || s.program === 'lucky') return;
     // 카운트다운이 있으면 «시작!» 은 카운트다운이 끝날 때 띄운다
     if (s.phase === 'open' && countdownLeft(s) > 0) return;
     showFlash(s.phase, s.program);
