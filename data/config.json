@@ -1,5 +1,14 @@
 {
-  "teamCount": 8,
+  "teams": [
+    "팀 1",
+    "팀 2",
+    "팀 3",
+    "팀 4",
+    "팀 5",
+    "팀 6",
+    "팀 7",
+    "팀 8"
+  ],
   "webAppUrl": "https://script.google.com/macros/s/AKfycbyfVZry91pEahGDmPBFJf8QCxzgapdWkWAaP4gDh94NNl1fD8u_F64gXul6Be5hT2Sw/exec",
   "pollMs": 3000,
   "pollJitterMs": 500,
@@ -7,18 +16,45 @@
   "lateAcceptMs": 10000,
   "shakeThreshold": 15,
   "showScores": false,
-  "countdownSec": 5,
+  "countdownSec": 10,
+  "openSec": 15,
+  "openSecBy": {
+    "vote": 20,
+    "game_shake": 12,
+    "fortune": 0
+  },
+  "missionSec": 120,
+  "resultWaitSec": 3,
   "scoring": {
-    "rankPoints": [10, 7, 5, 3],
+    "rankPoints": [
+      10,
+      7,
+      5,
+      3
+    ],
     "otherPoints": 1,
     "excludedPoints": 0,
     "minResponses": 2
   },
-  "programs": ["lobby", "vote", "fortune", "game_quiz", "game_zoom", "game_price", "game_balance", "game_ten", "game_reaction", "game_shake", "end"],
+  "programs": [
+    "lobby",
+    "talk",
+    "vote",
+    "fortune",
+    "game_quiz",
+    "game_zoom",
+    "game_price",
+    "game_balance",
+    "game_ten",
+    "game_reaction",
+    "game_shake",
+    "end"
+  ],
   "programNames": {
     "lobby": "대기",
-    "vote": "우수 조 투표",
-    "fortune": "운세 뽑기",
+    "talk": "팀별 소회 · 다짐",
+    "vote": "우수 팀 투표",
+    "fortune": "운세 · 짝꿍 찾기",
     "game_reaction": "반응 속도",
     "game_ten": "10초 멈추기",
     "game_shake": "휴대폰 흔들기",
@@ -28,5 +64,6 @@
     "game_zoom": "확대 사진 퀴즈",
     "end": "마무리",
     "lucky": "추첨"
-  }
+  },
+  "talkTitle": "팀별 '26년 소회 · '27년 다짐"
 }

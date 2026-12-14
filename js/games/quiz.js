@@ -29,14 +29,18 @@
             ? `<div class="best-banner">⭕ 정답!${me ? ` ${ctx.esc(me.record)}초 · 정답자 중 ${me.rank}위 / ${r.people.total}명` : ''}</div>`
             : '<div class="toast bad">❌ 오답</div>';
         }
-        // 정답자 빠른 순을 먼저, 조별 정답률은 그 아래
+        // 정답자 빠른 순을 먼저, 팀별 정답률은 그 아래
         el.innerHTML = head + optHtml(true, mark) + ox + ctx.resultTable(r, '%', { peopleFirst: true });
         return;
       }
-      // 문제만 보기 · 마감
+      // 문제 표시 단계: 내용은 숨긴다 (카운트다운 뒤 다 같이 공개, 2026-12-14)
+      if (s.phase === 'ready') {
+        el.innerHTML = `<p class="p-sub">문제 ${s.step + 1} / ${ctx.games.quiz.length}</p><p class="p-big">곧 문제가 나와요</p>`;
+        return;
+      }
+      // 마감
       if (s.phase !== 'open') {
-        const msg = s.phase === 'ready' ? '곧 응답을 받습니다' : '마감되었습니다';
-        el.innerHTML = head + `<p><span class="phase-tag">${msg}</span></p>` + optHtml(true, i => (i === saved.choice ? 'primary' : ''));
+        el.innerHTML = head + '<p><span class="phase-tag">마감되었습니다</span></p>' + optHtml(true, i => (i === saved.choice ? 'primary' : ''));
         return;
       }
 

@@ -17,7 +17,8 @@
     game_shake:    { higherBetter: true,  decimals: 1 },  // 평균 횟수
     game_quiz:     { higherBetter: true,  decimals: 1 },  // 정답률(%)
     game_zoom:     { higherBetter: true,  decimals: 1 },  // 평균 개인 점수
-    game_price:    { higherBetter: false, decimals: 0 }   // 평균 오차(원), 사람마다 답함
+    game_price:    { higherBetter: false, decimals: 0 },  // 평균 오차(원), 사람마다 답함
+    match:         { higherBetter: true,  decimals: 1 }   // 짝꿍 찾기: 찾은 비율(%)
   };
 
   // 반올림: 화면에 보이는 자리수로 맞춘 뒤 비교한다 (7-0)
@@ -35,6 +36,7 @@
     if (program === 'game_quiz') return r.correct ? 100 : 0;            // 평균 내면 정답률(%)
     if (program === 'game_zoom') return r.correct ? Math.max(0, 100 - r.value * 5) : 0; // value = 소요 초
     if (program === 'game_price') return typeof r.error === 'number' ? r.error : null;  // 정답과의 차이(원)
+    if (program === 'match') return r.correct ? 100 : 0;                // 평균 내면 찾은 비율(%)
     return null;
   }
 
@@ -62,8 +64,8 @@
       const rec = personalRecord(program, r);
       if (rec === null || rec === undefined) return;
       (byTeam[r.team] = byTeam[r.team] || []).push(rec);
-      // 개인 최고 기록 (퀴즈는 정답/오답뿐이라 표시하지 않음)
-      if (program !== 'game_quiz') {
+      // 개인 최고 기록 (퀴즈 · 짝꿍 찾기는 맞음/틀림뿐이라 표시하지 않음)
+      if (program !== 'game_quiz' && program !== 'match') {
         const better = !best || (g.higherBetter ? rec > best.record : rec < best.record);
         if (better) best = { device: String(r.device).slice(0, 4), record: round(rec, g.decimals) };
       }
@@ -153,7 +155,10 @@
                      rec: r => typeof r.error === 'number' ? r.error : null },
     // 퀴즈: 정답자만, 문제가 뜬 뒤 제출까지 빨리 한 순
     game_quiz:     { label: '정답자 빠른 순', unit: '초', higherBetter: false, decimals: 2,
-                     rec: r => (r.correct && r.extra && typeof r.extra.ms === 'number') ? r.extra.ms / 1000 : null }
+                     rec: r => (r.correct && r.extra && typeof r.extra.ms === 'number') ? r.extra.ms / 1000 : null },
+    // 짝꿍 찾기: 찾은 사람만, 걸린 초가 작은 순
+    match:         { label: '짝꿍을 빨리 찾은 순', unit: '초', higherBetter: false, decimals: 1,
+                     rec: r => (r.correct && typeof r.value === 'number') ? r.value : null }
   };
   function personalRanks(program, responses, topN) {
     const rule = PERSONAL[program];
@@ -194,7 +199,79 @@
     return (typeof v === 'number' && Math.abs(v) >= 1000) ? v.toLocaleString('ko-KR', { maximumFractionDigits: 2 }) : v;
   }
 
-  const api = { fmt, DEFAULT_RULES, GAME_RULES, round, rankTeams, scoreGame, scoreVote, scoreBalance, tallyBalance, confirmCode, totals, personalRanks };
+  // ── 2026-12-14 추가 ───────────────────────────────────────────
+  // 팀 이름: config.teams 의 t번째, 없으면 «t팀»
+  function teamName(config, t) {
+    return (config && Array.isArray(config.teams) && config.teams[t - 1]) || `${t}팀`;
+  }
+
+  // 0..n-1 을 섞은 순서 (Fisher–Yates). rand 를 고정하면 시험에서 결과가 정해진다
+  function shuffledIndexes(n, rand) {
+    const r = rand || Math.random;
+    const a = Array.from({ length: n }, (_, i) => i);
+    for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  // 팀별 소회 순서: order 가 0..n-1 순열이면 그 순서대로, 아니면 teams 그대로
+  function talkOrder(teams, order) {
+    const n = teams.length;
+    const ok = Array.isArray(order) && order.length === n &&
+      new Set(order).size === n && order.every(i => Number.isInteger(i) && i >= 0 && i < n);
+    return ok ? order.map(i => teams[i]) : teams.slice();
+  }
+
+  // 이름 비교 키: 띄어쓰기를 모두 빼고 소문자 (서버 Code.gs 의 nameKey 와 같게)
+  function nameKey(s) { return String(s || '').replace(/\s+/g, '').toLowerCase(); }
+  // 이름 해시: nameKey 의 FNV-1a 32비트를 16진 8자리로 (휴대폰이 짝꿍 이름을 바로 확인, 이름 자체는 내려보내지 않음)
+  function nameHash(s) {
+    const k = nameKey(s);
+    let h = 0x811c9dc5;
+    for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h.toString(16).padStart(8, '0');
+  }
+
+  // 짝꿍 짓기: people = [{ device, team, nick, fid }]
+  // 섞은 순서로 둘씩 서로 짝, 홀수면 마지막 세 명이 A→B→C→A. 같은 팀을 찾게 되는 연결(방향 있음) 수가
+  // 가장 적은 섞음을 tries 번 안에서 고른다(0이면 바로 멈춤). 돌려주는 것: { 기기: { p: 상대 기기, f: 상대 운세 번호, h: 상대 이름 해시 } }
+  function makePairs(people, rand, tries) {
+    const n = people.length;
+    if (n < 2) return {};
+    const links = order => {
+      const L = [];
+      const m = n % 2 === 1 ? n - 3 : n;
+      for (let i = 0; i < m; i += 2) { L.push([order[i], order[i + 1]]); L.push([order[i + 1], order[i]]); }
+      if (n % 2 === 1) {
+        const [a, b, c] = order.slice(n - 3);
+        L.push([a, b], [b, c], [c, a]);
+      }
+      return L;
+    };
+    let best = null, bestSame = Infinity;
+    for (let t = 0; t < (tries || 300); t++) {
+      const L = links(shuffledIndexes(n, rand));
+      const same = L.filter(([x, y]) => people[x].team === people[y].team).length;
+      if (same < bestSame) { best = L; bestSame = same; }
+      if (same === 0) break;
+    }
+    const out = {};
+    best.forEach(([x, y]) => {
+      const q = people[y];
+      out[people[x].device] = { p: q.device, f: q.fid === undefined ? null : q.fid, h: nameHash(q.nick) };
+    });
+    return out;
+  }
+
+  // 지금 응답 단계가 어디쯤인지 (서버 시각 now 기준): 'countdown' | 'open' | 'closed' | 'none'
+  function flowStage(state, now) {
+    if (!state || state.phase !== 'open') return state && state.phase === 'closed' ? 'closed' : 'none';
+    const p = state.payload || {};
+    if (p.startAt && now < p.startAt) return 'countdown';
+    if (p.closeAt && now >= p.closeAt) return 'closed';
+    return 'open';
+  }
+
+  const api = { fmt, DEFAULT_RULES, GAME_RULES, round, rankTeams, scoreGame, scoreVote, scoreBalance, tallyBalance, confirmCode, totals, personalRanks,
+                teamName, shuffledIndexes, talkOrder, nameKey, nameHash, makePairs, flowStage };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Scoring = api;
 })(this);

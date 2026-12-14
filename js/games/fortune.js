@@ -1,20 +1,26 @@
-// 운세 뽑기 (설계 문서 7-2)
-// 서버 draw 가 아직 안 뽑힌 문구를 골라 준다. 같은 기기는 늘 처음 문구.
-// 서버 호출이 실패하면 기기에서 전체 문구 중 하나를 뽑는다(중복 허용).
+// 운세 · 짝꿍 찾기 (설계 문서 7-2, 2026-12-14 두 단계로)
+// 문제 0: 운세 뽑기. 서버 draw 가 아직 안 뽑힌 문구를 골라 준다(사람마다 다른 카드). 같은 기기는 늘 처음 문구. 자동 마감 없음.
+//         서버 호출이 실패하면 기기에서 전체 문구 중 하나를 뽑는다(중복 허용).
+// 문제 1: 긴급 미션. 관리자가 접속 중인 사람끼리 짝을 지어 payload.pairs[기기] = { p: 상대 기기, f: 상대 운세 번호, h: 상대 이름 해시 }.
+//         짝꿍 카드(상대 운세)를 보고 그 주인을 찾아 이름을 적는다. nameHash 로 바로 확인, 오타 대비 세 번까지.
+//         맞으면 시작부터 걸린 초(0.1초)와 이름을 제출. 마감까지 못 찾으면 이름 없이 제출(팀 성공률의 분모).
 (function () {
   window.Games = window.Games || {};
   window.AdminGames = window.AdminGames || {};
+  const TRIES = 3;
 
   let fortunes = null;
   const loadFortunes = () => fortunes
     ? Promise.resolve(fortunes)
     : fetch('data/fortunes.json', { cache: 'no-cache' }).then(r => r.json()).then(x => (fortunes = x));
+  loadFortunes().catch(() => {}); // 미리 받아 둔다 (카운트다운 화면에서 짝꿍 카드를 바로 그리려고)
 
   // 타로 카드(js/tarot.js)로 보여 준다. 먼저 SVG 를 바로 그리고, PNG 로 바꿔 «저장» · 길게 눌러 저장이 되게 한다
   function showCard(el, f, ctx, myRender, animate) {
     const card = Tarot.front(f);
     el.innerHTML = `<p class="p-title">2027년 나의 운세</p>
       <div class="f-tarot${animate ? ' f-reveal' : ''}">${card.svg.replace('<svg ', '<svg class="f-svg" ')}</div>
+      <div class="mission-note">🚨 곧 긴급 미션이 시작돼요. 이 카드를 잘 기억해 두세요!</div>
       <a class="f-save hidden" download="2027-운세카드.png">📥 카드 이미지 저장</a>
       <p class="p-sub f-save-tip hidden" style="text-align:center">저장이 안 되면 카드를 길게 눌러 «사진에 저장» 을 고르세요</p>`;
     Tarot.toPng(card, 2).then(png => {
@@ -29,13 +35,45 @@
     }).catch(() => { /* PNG 변환이 안 되는 브라우저는 SVG 카드만 보임 */ });
   }
 
+  // 짝꿍 카드: 작은 타로 그림 + «제목» + 상징 이름 + 행운의 색
+  function partnerCard(f, esc) {
+    if (!f) return '<div class="pair-card"><p class="p-sub">카드를 불러오는 중…</p></div>';
+    const a = Tarot.ARCANA[f.arcana] || {};
+    return `<div class="pair-card"><div class="pair-svg">${Tarot.front(f).svg}</div>
+      <div class="pair-info"><p class="pair-title">«${esc(f.title)}»</p><p class="pair-arc">${esc(a.ko || '')}</p>
+      <p class="pair-color"><i style="background:${esc(f.colorHex || '#ccc')}"></i>행운의 색 ${esc(f.color || '')}</p></div></div>`;
+  }
+  // 미션 안내 + 짝꿍 카드 (카운트다운 화면 · 응답 화면 공통)
+  function missionHtml(s, ctx, list) {
+    const pair = s.payload && s.payload.pairs && s.payload.pairs[ctx.device];
+    if (!pair) return '<p class="mission-title">🚨 긴급 미션 · 짝꿍을 찾아라!</p><p class="p-sub">이번 미션에는 짝이 없어요 (운세를 늦게 뽑았거나 접속이 끊겼어요). 친구들을 응원해 주세요!</p>';
+    const f = list && list.find(x => x.id === pair.f);
+    const mineId = ctx.Api.store.get('fortune_id');
+    const mine = list && list.find(x => x.id === mineId);
+    return `<p class="mission-title">🚨 긴급 미션 · 나와 결이 잘 맞는 짝꿍을 찾아라!</p>
+      <p class="p-sub">아래 카드를 뽑은 사람이 내 짝꿍이에요</p>${partnerCard(f, ctx.esc)}
+      <p class="p-sub" style="text-align:center">짝꿍도 나를 찾고 있어요 · 내 카드 ${mine ? `«${ctx.esc(mine.title)}»` : ''}</p>`;
+  }
+
   // ── 참석자 화면 ───────────────────────────────────────────
   window.Games.fortune = {
+    // 카운트다운 화면에 넣을 것 (문제 1 만): 미션 안내 + 짝꿍 카드. 운세 목록이 아직이면 받은 뒤 채운다
+    countdownInfo(s, ctx) {
+      if (s.step !== 1) return '';
+      if (fortunes) return missionHtml(s, ctx, fortunes);
+      const seq = ctx.renderSeq;
+      loadFortunes().then(list => {
+        const box = document.querySelector('.cd-info');
+        if (box && seq === ctx.renderSeq) box.innerHTML = missionHtml(s, ctx, list);
+      }).catch(() => {});
+      return missionHtml(s, ctx, null);
+    },
     async render(el, s, ctx) {
       // 기다리는 사이 다른 화면으로 넘어갔으면 그리지 않는다 (ctx.renderSeq 는 모든 프로그램 공통 화면 번호)
       const myRender = ctx.renderSeq;
       const list = await loadFortunes();
       if (myRender !== ctx.renderSeq) return;
+      if (s.step === 1) return renderMission(el, s, ctx, list, myRender);
       const saved = ctx.Api.store.get('fortune_id');
       const f = list.find(x => x.id === saved);
 
@@ -72,10 +110,78 @@
     }
   };
 
-  // ── 관리자 화면: 뽑은 기기 수만 ────────────────────────────────
+  // ── 긴급 미션 (문제 1) ───────────────────────────────────────
+  function renderMission(el, s, ctx, list) {
+    const key = 'match_1';
+    const saved = ctx.Api.store.get(key) || { tries: 0 }; // { tries, done, found, sec, name }
+    const pair = s.payload && s.payload.pairs && s.payload.pairs[ctx.device];
+    const title = '<p class="p-title">🚨 긴급 미션 · 짝꿍 찾기</p>';
+    const myResult = () => saved.found ? `<div class="best-banner">✅ ${saved.sec}초 만에 «${ctx.esc(saved.name)}» 님을 찾았어요!</div>`
+      : (saved.done ? '<div class="toast bad">아쉽게도 짝꿍을 못 찾았어요</div>' : '');
+
+    if (s.phase === 'result') {
+      const r = s.payload.result || {};
+      const head = typeof r.found === 'number' ? `<p class="p-big">${r.of}명 중 ${r.found}명 성공!</p>` : '';
+      el.innerHTML = title + head + (pair ? (myResult() || '<p class="p-sub">답을 내지 않았어요</p>') : '') +
+        ctx.resultTable(r, '%', { peopleFirst: true });
+      return;
+    }
+    if (s.phase === 'ready') { el.innerHTML = title + '<p class="p-big">곧 미션이 시작돼요</p>'; return; }
+    if (s.phase === 'closed') {
+      el.innerHTML = title + '<p class="p-big">미션 종료!</p>' + (pair ? (myResult() || '<p class="p-sub" style="text-align:center">짝꿍을 못 찾았어요</p>') : '');
+      return;
+    }
+    // 응답 중
+    if (!pair) { el.innerHTML = missionHtml(s, ctx, list); return; }
+    if (saved.done) { el.innerHTML = title + myResult() + '<p class="p-sub" style="text-align:center">결과는 미션이 끝나면 다 같이 공개해요</p>'; return; }
+
+    const startAt = (s.payload && s.payload.startAt) || ctx.serverNow();
+    const secNow = () => Math.round(Math.max(0, ctx.serverNow() - startAt) / 100) / 10;
+    el.innerHTML = missionHtml(s, ctx, list) +
+      `<div class="nick-row"><input id="pair-in" maxlength="20" autocomplete="off" placeholder="짝꿍 이름"></div>
+       <button class="primary submit-btn" id="pair-ok" style="margin-top:10px">확인</button>
+       <p class="p-sub" id="pair-msg" style="text-align:center">남은 기회 ${TRIES - saved.tries}번</p><div id="toast" class="hidden"></div>`;
+    const input = el.querySelector('#pair-in');
+    const msg = el.querySelector('#pair-msg');
+    const finish = (found, name) => {
+      saved.done = true;
+      saved.found = found;
+      saved.sec = secNow();
+      saved.name = name;
+      ctx.Api.store.set(key, saved);
+      ctx.submit(saved.sec, { name: found ? name : '' });
+      el.innerHTML = title + myResult() + '<p class="p-sub" style="text-align:center">결과는 미션이 끝나면 다 같이 공개해요</p><div id="toast" class="hidden"></div>';
+    };
+    el.querySelector('#pair-ok').addEventListener('click', () => {
+      const name = Array.from(input.value.trim()).slice(0, 20).join('');
+      if (!name || saved.done) return;
+      if (Scoring.nameHash(name) === pair.h) return finish(true, name);
+      saved.tries++;
+      ctx.Api.store.set(key, saved);
+      if (saved.tries >= TRIES) return finish(false, name);
+      msg.innerHTML = `«${ctx.esc(name)}» 님은 짝꿍이 아니에요 · 남은 기회 <b>${TRIES - saved.tries}</b>번`;
+      input.value = '';
+      input.focus();
+    });
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') el.querySelector('#pair-ok').click(); });
+    // 마감까지 못 찾으면 이름 없이 제출 (팀 성공률의 분모)
+    ctx.onClose(() => { if (!saved.done) finish(false, ''); });
+  }
+
+  // ── 관리자 화면 ──────────────────────────────────────────
   window.AdminGames.fortune = {
+    computeResult(s, agg, { config }) {
+      if (s.step !== 1) return {};
+      const found = agg.responses.filter(r => r.correct).length;
+      const of = Object.keys((s.payload && s.payload.pairs) || {}).length;
+      return Object.assign(Scoring.scoreGame('match', agg.responses, config.scoring), { found, of });
+    },
     draw(s, agg) {
-      return `<div class="panel"><h2>운세 뽑기</h2><p class="now">${agg.drawCount || 0}대 뽑음</p></div>`;
+      if (s.step !== 1) return `<div class="panel"><h2>운세 뽑기</h2><p class="now">${agg.drawCount || 0}대 뽑음</p><p class="now-sub">대부분 뽑았으면 «🚨 긴급 미션 시작»</p></div>`;
+      const m = Object.keys((s.payload && s.payload.pairs) || {}).length;
+      const found = agg.responses.filter(r => r.correct).length;
+      return `<div class="panel"><h2>🚨 긴급 미션 · 짝꿍 찾기</h2><p class="now">짝꿍 찾음 ${found} / 미션 ${m}명</p>
+        <p class="now-sub">못 찾고 끝낸 사람 ${agg.responses.length - found}명</p></div>`;
     }
   };
 })();

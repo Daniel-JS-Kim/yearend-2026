@@ -1,8 +1,8 @@
 // 추첨하기 (2026-12-13)
 // 관리자 화면에서 인원 수 · 대상을 골라 «추첨 시작» 을 누르면, 관리자 화면이 당첨자를 뽑아 상태(payload)로 보낸다.
-//   payload: { winners: [{ device, team, nick }], names: [별명 · 조 문자열], spinMs, revealAt, count, pool }
+//   payload: { winners: [{ device, team, nick }], names: [이름 · 팀 문자열], spinMs, revealAt, count, pool }
 // 휴대폰 · 발표 화면은 revealAt 전까지 별명을 빠르게 → 점점 느리게 돌리다가, 그 뒤 당첨자를 한 명씩 공개한다.
-// 당첨자 휴대폰에는 큰 «당첨!» 화면이 떠서 별명이 겹쳐도 그 화면으로 확인할 수 있다.
+// 당첨자 휴대폰에는 큰 «당첨!» 화면이 떠서 이름이 겹쳐도 그 화면으로 확인할 수 있다.
 (function () {
   window.Games = window.Games || {};
   window.AdminGames = window.AdminGames || {};
@@ -23,7 +23,8 @@
     const shown = Math.min(winners.length, 1 + Math.floor((now - p.revealAt) / GAP_MS));
     return { spinning: false, name: '', shown, done: shown >= winners.length };
   }
-  const label = (w, esc) => `${esc(w.nick || '(별명 없음)')} <span>${w.team}조</span>`;
+  // 당첨자 표시: 이름 + 팀 이름 (tn: 팀 번호 → 이름)
+  const label = (w, esc, tn) => `${esc(w.nick || '(이름 없음)')} <span>${esc(tn ? tn(w.team) : w.team + '팀')}</span>`;
 
   // 꽃가루: 화면 전체 위에 캔버스를 잠깐 띄워 종이 조각을 뿌린다 (외부 라이브러리 없음, 클릭은 그대로 통과)
   // 위쪽 양옆에서 터져 나와 떨어진다. 움직임 줄이기 설정이면 뿌리지 않는다
@@ -86,13 +87,13 @@
           return;
         }
         const list = winners.slice(0, f.shown).map((w, i) =>
-          `<li class="${w.device === ctx.device ? 'me' : ''}"><b>${i + 1}</b>${label(w, ctx.esc)}</li>`).join('');
+          `<li class="${w.device === ctx.device ? 'me' : ''}"><b>${i + 1}</b>${label(w, ctx.esc, ctx.teamName)}</li>`).join('');
         let top = '<p class="lk-title">두근두근…</p>';
         if (mine && winners.indexOf(mine) < f.shown) {
           // 이 추첨에서 한 번만 (다시 그려도 또 뿌리지 않게 기기에 기억)
           const key = `lucky_fx|${s.step}|${p.revealAt}`;
           if (!ctx.Api.store.get(key)) { ctx.Api.store.set(key, 1); confetti({ count: 220, ms: 5000 }); }
-          top = `<div class="lk-win">🎉 당첨! 🎉<p>${ctx.esc(mine.nick || '')} · ${mine.team}조</p><small>진행자에게 이 화면을 보여 주세요</small></div>`;
+          top = `<div class="lk-win">🎉 당첨! 🎉<p>${ctx.esc(mine.nick || '')} · ${ctx.esc(ctx.teamName(mine.team))}</p><small>진행자에게 이 화면을 보여 주세요</small></div>`;
         } else if (f.done) {
           top = '<p class="lk-title">아쉽지만 다음 기회에! 🙏</p>';
         }
@@ -107,12 +108,12 @@
 
   // ── 관리자 화면 ──────────────────────────────────────────
   window.AdminGames.lucky = {
-    draw(s, agg, { esc }) {
+    draw(s, agg, { esc, config }) {
       const p = s.payload || {};
       const w = p.winners || [];
       return `<div class="panel"><h2>🎁 추첨 결과 · ${w.length}명 (대상 ${p.pool || 0}명)</h2><ol class="lk-list lk-admin">` +
-        w.map((x, i) => `<li><b>${i + 1}</b>${label(x, esc)}</li>`).join('') +
-        '</ol><p class="muted">당첨자 휴대폰에는 «🎉 당첨!» 화면이 떠요. 별명이 겹치면 그 화면으로 확인하세요.</p></div>';
+        w.map((x, i) => `<li><b>${i + 1}</b>${label(x, esc, t => Scoring.teamName(config, t))}</li>`).join('') +
+        '</ol><p class="muted">당첨자 휴대폰에는 «🎉 당첨!» 화면이 떠요. 이름이 겹치면 그 화면으로 확인하세요.</p></div>';
     }
   };
 })();

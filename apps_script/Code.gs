@@ -7,7 +7,7 @@
 //   CLOSE_AT       응답 수신 마감 시각 (예: 2026-12-19T23:59:00+09:00). 비우면 마감 없음
 //   ANSWERS        정답 JSON (예: {"quiz":[2,0,1],"zoom":[],"price":[[15000,22000,4000]]})
 //                  price 는 문제마다 숫자(정답 하나) 또는 제품별 가격 배열(합계가 정답, 결과 때 제품별 가격 공개)
-//   TEAM_COUNT     조 수 (기본 8)
+//   TEAM_COUNT     팀 수 (없으면 30까지 받음. 화면의 팀 목록은 data/config.json 의 teams)
 //   FORTUNE_COUNT  운세 문구 수 (fortunes.json 의 id 가 1..N 이어야 함)
 
 // ── 1. 설정 ─────────────────────────────────────────────────
@@ -21,7 +21,8 @@ var SHEETS = {
   log: ['ts', 'action', 'detail']
 };
 // lucky: 추첨 (2026-12-13, 순서표 밖에서 언제든 끼워 넣음. 당첨자는 관리자 화면이 뽑아 payload 로 넘긴다)
-var PROGRAMS = ['lobby', 'vote', 'fortune', 'game_reaction', 'game_ten', 'game_shake', 'game_balance', 'game_price', 'game_quiz', 'game_zoom', 'end', 'lucky'];
+// talk: 팀별 소회 · 다짐 (2026-12-14, 응답 없음. step = 지금 말하는 팀 순번, payload.order = 섞은 순서)
+var PROGRAMS = ['lobby', 'talk', 'vote', 'fortune', 'game_reaction', 'game_ten', 'game_shake', 'game_balance', 'game_price', 'game_quiz', 'game_zoom', 'end', 'lucky'];
 var PHASES = ['ready', 'open', 'closed', 'result'];
 var CACHE_SEC = 21600;   // CacheService 최대 보관 시간 (기본 600초라 꼭 지정)
 var LOCK_MS = 2000;      // 잠금 대기 최대 (길면 동시 실행 수를 잡아먹음)
@@ -54,7 +55,7 @@ function props() {
   cache.put('props', JSON.stringify(p), PROPS_CACHE_SEC);
   return p;
 }
-function teamCount() { return Number(props().TEAM_COUNT || 8); }
+function teamCount() { return Number(props().TEAM_COUNT || 30); }
 function closedForGood() {
   var at = props().CLOSE_AT;
   return at ? Date.now() > new Date(at).getTime() : false;
@@ -71,7 +72,7 @@ function withLock(fn) {
 function validDevice(d) { return typeof d === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(d); }
 function validTeam(t) { return t === Math.floor(t) && t >= 1 && t <= teamCount(); }
 function isNum(x) { return typeof x === 'number' && isFinite(x); }
-// 별명: 앞뒤 공백 · 줄바꿈 · 제어문자를 빼고 10자까지. 시트가 수식으로 읽지 않게 = + - @ 로 시작하면 뗀다
+// 이름(칸 이름은 nick 그대로): 앞뒤 공백 · 줄바꿈 · 제어문자를 빼고 10자까지. 시트가 수식으로 읽지 않게 = + - @ 로 시작하면 뗀다
 function cleanNick(n) {
   if (typeof n !== 'string') return '';
   var s = n.replace(/[\u0000-\u001f\u007f]/g, '').trim().replace(/^[=+\-@]+/, '').trim();
@@ -87,8 +88,12 @@ function validValue(program, v, extra) {
   if (program === 'game_reaction') return isNum(v) && v >= 0 && v < 60000;
   if (program === 'game_ten') return isNum(v) && v >= 0 && v < 3600;
   if (program === 'game_shake') return isNum(v) && v >= 0 && v < 10000;
+  // 짝꿍 찾기(운세 문제 1): 걸린 초 + 적은 이름
+  if (program === 'fortune') return isNum(v) && v >= 0 && v <= 3600 && typeof extra.name === 'string' && extra.name.length <= 20;
   return false;
 }
+// 이름 비교: 띄어쓰기를 모두 빼고 소문자로 (짝꿍 찾기 판정, js/scoring.js 의 nameKey 와 같게)
+function nameKey(s) { return String(s || '').replace(/\s+/g, '').toLowerCase(); }
 
 // 응답 캐시 키: 문제 + 기기마다 한 칸이라 서로 겹치지 않아 잠금이 필요 없다
 // epoch 는 전체 초기화 때 1씩 늘려, 그 전 캐시 응답을 한꺼번에 무시한다
@@ -181,6 +186,8 @@ function submit(b) {
   var same = s.program === b.program && s.step === b.step;
   var lateOk = s.phase === 'closed' && Date.now() - s.phaseAt <= LATE_MS;
   if (!same || !(s.phase === 'open' || lateOk)) return { ok: false, reason: 'closed' };
+  // 자동 마감 시각(closeAt)이 지나고 10초가 넘으면, 진행자가 아직 마감 전이어도 거절
+  if (s.payload && s.payload.closeAt && Date.now() > s.payload.closeAt + LATE_MS) return { ok: false, reason: 'closed' };
   if (!validValue(b.program, b.value, b.extra)) return { ok: false, reason: 'invalid' };
   var rec = { ts: Date.now(), device_id: b.device_id, team: b.team, program: b.program, step: b.step,
               value: b.value === undefined ? null : b.value, extra: b.extra || {} };
@@ -232,9 +239,19 @@ function adminSetLocked(b) {
       cleared: s.cleared || {}
     };
     if (b.clearedKey) next.cleared[b.clearedKey] = Date.now();
-    // 응답을 여는 순간 카운트다운: 서버 시계로 «몇 초 뒤 시작» 을 정해 휴대폰이 다 같이 시작하게 한다
-    var cd = Number(b.countdownMs || 0);
-    if (b.phase === 'open' && s.phase !== 'open' && cd > 0 && cd <= 10000) next.payload.startAt = Date.now() + cd;
+    // 시각은 모두 서버 시계로 정한다 (2026-12-14 자동 진행)
+    //  응답을 여는 순간: 시작(startAt = 지금 + 카운트다운) · 자동 마감(closeAt = 시작 + 응답 시간)
+    //  마감하는 순간: 결과 자동 공개(resultAt = 지금 + 대기)
+    //  «|| moved» : 운세 문제0 open → 문제1 open 처럼 open 에서 open 으로 넘어갈 때도 새로 정한다
+    var nowMs = Date.now();
+    var cd = Number(b.countdownMs || 0), openMs = Number(b.openMs || 0), waitMs = Number(b.resultWaitMs || 0);
+    if (b.phase === 'open' && (s.phase !== 'open' || moved)) {
+      var useCd = cd > 0 && cd <= 10000;
+      var start = nowMs + (useCd ? cd : 0);
+      if (useCd) next.payload.startAt = start;
+      if (openMs > 0 && openMs <= 600000) next.payload.closeAt = start + openMs;
+    }
+    if (b.phase === 'closed' && (s.phase !== 'closed' || moved) && waitMs > 0 && waitMs <= 15000) next.payload.resultAt = nowMs + waitMs;
     // 결과 공개: 문제별 점수를 덮어쓰고(두 번 눌러도 한 번만 반영) 누적 점수를 붙인다
     if (b.phase === 'result' && next.payload.result) {
       if (next.payload.result.ranks) {
@@ -250,15 +267,19 @@ function adminSetLocked(b) {
     return next;
 }
 
-// 추첨 명단: 등록된 기기 · 조 · 별명 · 지금 접속 중 여부 (관리자만)
+// 명단: 등록된 기기 · 팀 · 이름 · 지금 접속 중 여부 · 뽑은 운세 번호(fid) (관리자만, 추첨 · 짝꿍 짓기)
 function roster() {
   var devRows = rows('devices');
   var hb = cacheGetAll(devRows.map(function (r) { return 'hb|' + r[0]; }));
+  var fidOf = {};
+  rows('fortune_draws').forEach(function (r) { if (r[1] !== '' && !(String(r[1]) in fidOf)) fidOf[String(r[1])] = Number(r[2]); });
   var nowMs = Date.now();
   return {
     ok: true,
     devices: devRows.map(function (r) {
-      return { device: String(r[0]), team: Number(r[1]), nick: String(r[4] || ''), active: nowMs - Number(hb['hb|' + r[0]] || 0) <= ACTIVE_MS };
+      var d = String(r[0]);
+      return { device: d, team: Number(r[1]), nick: String(r[4] || ''), active: nowMs - Number(hb['hb|' + r[0]] || 0) <= ACTIVE_MS,
+               fid: d in fidOf ? fidOf[d] : null };
     })
   };
 }
@@ -332,11 +353,18 @@ function agg(b) {
       if (!last[d] || r.ts >= last[d].ts) last[d] = { device: d, team: Number(r.team), ts: r.ts, value: r.value, extra: r.extra || {} };
     });
   });
+  // 짝꿍 찾기(운세 문제 1): 상태의 pairs[기기].p = 상대 기기. 적은 이름이 상대 이름과 같으면 정답
+  var cur = readState();
+  var pairs = (b.program === 'fortune' && Number(b.step) === 1 && cur.program === 'fortune' && cur.payload) ? cur.payload.pairs : null;
   var responses = Object.keys(last).map(function (d) {
     var row = last[d];
-    row.nick = nickOf[d] || ''; // 개인 순위 표시용 별명
+    row.nick = nickOf[d] || ''; // 개인 순위 표시용 이름
     if (answer !== undefined && b.program === 'game_price') row.error = Math.abs(row.value - answer);
     else if (answer !== undefined) row.correct = row.extra.choice === answer;
+    if (pairs) {
+      var key2 = nameKey(row.extra.name);
+      row.correct = !!pairs[d] && key2 !== '' && key2 === nameKey(nickOf[pairs[d].p]);
+    }
     return row;
   });
   return { devicesByTeam: devicesByTeam, activeByTeam: activeByTeam, responses: responses, answer: answer, answerItems: answerItems, totals: totals(), drawCount: rows('fortune_draws').length };
@@ -386,17 +414,17 @@ function reset(b) {
       return { ok: true };
     });
   }
-  // 전체 초기화: 접속 기기 목록은 남긴다 (참석자 휴대폰은 조를 기억하고 있으므로)
-  // epoch 를 올려 캐시에 남은 예전 응답을 모두 무시한다
+  // 전체 리셋 (2026-12-14): 응답 · 점수 · 운세 · 기록에 더해 참가자(devices)까지 지운다
+  // epoch 를 올려 캐시에 남은 예전 응답을 무시하고 휴대폰이 팀 · 이름까지 지우게, devEpoch 도 올린다
   return withLock(function () {
-    ['responses', 'results', 'adjustments', 'fortune_draws', 'log'].forEach(function (name) {
+    ['responses', 'results', 'adjustments', 'fortune_draws', 'log', 'devices'].forEach(function (name) {
       removeRows(name, function () { return false; });
     });
     var old = readState();
     var s = defaultState();
     s.rev = old.rev + 1;
     s.epoch = (old.epoch || 0) + 1;
-    s.devEpoch = old.devEpoch || 0;
+    s.devEpoch = (old.devEpoch || 0) + 1;
     writeState(s);
     return { ok: true };
   });

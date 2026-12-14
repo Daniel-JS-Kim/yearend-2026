@@ -26,9 +26,36 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   const PHASES = ['ready', 'open', 'closed', 'result'];
   const PHASE_NAMES = { ready: '문제 표시', open: '응답 열기', closed: '응답 마감', result: '결과 공개' };
   const GAME_KEY = { game_quiz: 'quiz', game_zoom: 'zoom', game_price: 'price', game_balance: 'balance' };
-  const stepsOf = p => GAME_KEY[p] ? Math.max(1, (games[GAME_KEY[p]] || []).length) : 1;
+  // 문제(단계) 수: 운세는 뽑기 + 짝꿍 미션 두 단계, 팀별 소회는 팀 수만큼
+  const stepsOf = p => {
+    if (p === 'fortune') return 2;
+    if (p === 'talk') return Math.max(1, config.talkTeams.length);
+    return GAME_KEY[p] ? Math.max(1, (games[GAME_KEY[p]] || []).length) : 1;
+  };
+  // 단계 버튼(문제 표시 · 응답 열기 …)이 없는 프로그램
+  const NO_PHASE = ['lobby', 'end', 'lucky', 'talk'];
+  const teamName = t => Scoring.teamName(config, t);
+  // 응답 시간(초): 운세 뽑기(문제 0)는 자동 마감 없음, 짝꿍 미션(문제 1)은 missionSec, 그 밖은 openSecBy 또는 openSec
+  const openSecFor = (program, step) => {
+    if (program === 'fortune') return step === 1 ? (config.missionSec || 120) : 0;
+    const by = config.openSecBy || {};
+    return program in by ? by[program] : (config.openSec || 0);
+  };
+  // 자동 진행 (자동 마감 · 결과 자동 공개). 발표 화면 새 창(?present=1)은 따라가기만 한다
+  const PRESENT_WINDOW = new URLSearchParams(location.search).get('present') === '1';
+  const autoOn = () => !PRESENT_WINDOW && localStorage.getItem('admin_auto') !== 'off';
 
-  let state = await Api.getState();
+  // 서버 시계: 상태 조회의 now 로 이 노트북 시계와의 차이를 잡는다
+  let clockOffset = 0;
+  const serverNow = () => Date.now() + clockOffset;
+  async function getStateTimed() {
+    const t0 = Date.now();
+    const s = await Api.getState();
+    if (s && typeof s.now === 'number') clockOffset = s.now - (t0 + Date.now()) / 2;
+    return s;
+  }
+
+  let state = await getStateTimed();
   let agg = null;
 
   // 단계가 바뀐 것을 이 노트북이 본 시각 (결과 공개 잠금 계산용, 서버 시계와 어긋나지 않게)
@@ -67,9 +94,18 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   // ── 3. 상태 바꾸기 ──────────────────────────────────────────
   // rev 를 함께 보내, 그사이 다른 곳에서 바뀌었으면 서버가 거절하게 한다
   async function setState(program, step, phase, payload) {
-    // 응답을 열 때는 카운트다운(config.countdownSec)을 함께 요청한다. 시작 시각은 서버가 정한다
+    payload = Object.assign({}, payload || {});
+    // 팀별 소회: 순서(order)가 없으면, 이미 소회 중이면 그 순서를 이어 쓰고 아니면 새로 섞는다
+    if (program === 'talk' && !payload.order) {
+      payload.order = (state.program === 'talk' && state.payload && state.payload.order) || Scoring.shuffledIndexes(config.talkTeams.length);
+    }
+    // 반응 속도: 모든 휴대폰이 같은 순간 초록이 되도록 시작 뒤 2~4.5초 중 하나를 정한다
+    if (program === 'game_reaction' && phase === 'open' && !payload.goMs) payload.goMs = 2000 + Math.floor(Math.random() * 2500);
+    // 응답을 열 때: 카운트다운 · 자동 마감 시간, 마감할 때: 결과 자동 공개까지 기다릴 시간. 시각은 서버가 정한다
     const countdownMs = phase === 'open' ? (config.countdownSec || 0) * 1000 : 0;
-    const res = await Api.admin('admin_set', { program, step, phase, payload: payload || {}, rev: state.rev, countdownMs });
+    const openMs = phase === 'open' && autoOn() ? openSecFor(program, step) * 1000 : 0;
+    const resultWaitMs = phase === 'closed' ? (config.resultWaitSec || 0) * 1000 : 0;
+    const res = await Api.admin('admin_set', { program, step, phase, payload, rev: state.rev, countdownMs, openMs, resultWaitMs });
     if (adoptIfStale(res)) return;
     state = res;
     notePhase();
@@ -81,7 +117,8 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   // 결과 계산: 프로그램별 조 순위 + 개인 순위(별명 · TOP 5 · 내 순위)
   function computeResult(a) {
     const r = computeTeamResult(a);
-    const people = Scoring.personalRanks(state.program, a.responses, 5);
+    const kind = state.program === 'fortune' && state.step === 1 ? 'match' : state.program;
+    const people = Scoring.personalRanks(kind, a.responses, 5);
     if (people && people.total) r.people = people;
     return r;
   }
@@ -108,22 +145,24 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     }
     return setState(state.program, state.step, phase, basePayload());
   }
-  // 다음 문제로 갈 때 게임이 넘길 값이 있으면 stepPayload 로 받는다 (밸런스 게임 생존자)
-  function goStep(step) {
+  // 다음 문제로 갈 때 게임이 넘길 값이 있으면 stepPayload 로 받는다
+  // phase 를 주면 그 단계로 바로 (결과 뒤 «다음 문제» 는 안내 없이 바로 open · 카운트다운)
+  function goStep(step, phase) {
     if (step < 0 || step >= stepsOf(state.program)) return;
     const mod = AdminGames[state.program];
-    return setState(state.program, step, 'ready', mod && mod.stepPayload ? mod.stepPayload(state, step) : {});
+    return setState(state.program, step, phase || 'ready', mod && mod.stepPayload ? mod.stepPayload(state, step) : {});
   }
-  // 마감 잠금: 게임이 closeLockUntil 을 주면 응답 중에 그 시각까지 마감 버튼을 잠근다 (7-8)
+  // 마감 잠금: 자동 마감 시각(closeAt)이 있으면 잠그지 않는다. 없으면 게임의 closeLockUntil (7-8)
   function closeLockLeft() {
     const mod = AdminGames[state.program];
-    if (state.phase !== 'open' || !mod || !mod.closeLockUntil) return 0;
+    if (state.phase !== 'open' || (state.payload && state.payload.closeAt) || !mod || !mod.closeLockUntil) return 0;
     return Math.max(0, mod.closeLockUntil(state, { config, games }) - Date.now());
   }
-  // 결과 공개 잠금: 마감 뒤 6초. 휴대폰은 최대 3.5초 늦게 마감을 알아채고 고른 답을 자동 제출하므로 기다린다
+  // 결과 공개 잠금: 결과 자동 공개 시각(resultAt)까지. 없으면 마감 뒤 6초 (휴대폰이 늦게 마감을 알아채고 자동 제출하므로)
   const RESULT_WAIT_MS = 6000;
   function resultLockLeft() {
     if (state.phase !== 'closed') return 0;
+    if (state.payload && state.payload.resultAt) return Math.max(0, state.payload.resultAt - serverNow());
     return Math.max(0, phaseSeenAt + RESULT_WAIT_MS - Date.now());
   }
   // 이 단계로 가는 버튼이 지금 잠겼는지 (남은 ms)
@@ -141,13 +180,23 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     const ni = PHASES.indexOf(state.phase);
     if (ni < PHASES.length - 1 && lockLeftFor(PHASES[ni + 1]) > 0) return;
     if (state.program === 'lobby' || state.program === 'end' || state.program === 'lucky') return;
-    // 게임이 끝났으면(밸런스 게임 종료) 다음 문제로 넘어가지 않는다
+    // 팀별 소회: 다음 팀으로 (마지막 팀 뒤에는 다음 프로그램 버튼이 대신 나온다)
+    if (state.program === 'talk') {
+      if (state.step + 1 >= stepsOf('talk')) return;
+      advancing = true;
+      drawGuide();
+      Promise.resolve(setState('talk', state.step + 1, 'ready', { order: state.payload.order })).finally(() => { advancing = false; drawGuide(); });
+      return;
+    }
+    // 운세: 문제 0 은 뽑기만 (마감 · 결과 없음), 다음은 긴급 미션
+    if (state.program === 'fortune' && state.step === 0 && state.phase !== 'ready') return startMission();
+    // 게임이 끝났으면 다음 문제로 넘어가지 않는다
     const mod = AdminGames[state.program];
     if (state.phase === 'result' && mod && mod.canAdvance && !mod.canAdvance(state)) return;
     const i = PHASES.indexOf(state.phase);
     let p = null;
     if (i < PHASES.length - 1) p = goPhase(PHASES[i + 1]);
-    else if (state.step + 1 < stepsOf(state.program)) p = goStep(state.step + 1);
+    else if (state.step + 1 < stepsOf(state.program)) p = goStep(state.step + 1, 'open');
     if (!p) return;
     advancing = true;
     drawGuide();
@@ -170,7 +219,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     return new Set(saved && saved.epoch === (state.epoch || 0) && Array.isArray(saved.list) ? saved.list : []);
   };
   function markDone(prog) {
-    if (prog === 'lobby' || prog === 'end' || prog === 'lucky') return;
+    if (prog === 'lobby' || prog === 'end' || prog === 'lucky' || prog === 'talk') return;
     const d = doneSet();
     d.add(prog);
     localStorage.setItem('admin_done', JSON.stringify({ epoch: state.epoch || 0, list: [...d] }));
@@ -187,7 +236,8 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       closeLeft: closeLockLeft,
       resultLeft: resultLockLeft,
       canAdvance: () => !(mod && mod.canAdvance && !mod.canAdvance(state)),
-      luckyBack: luckyBack()
+      luckyBack: luckyBack(),
+      serverNow, auto: autoOn(), openSecFor, teamName
     });
     $('now').textContent = g.where;
     $('g-phone').textContent = g.phone;
@@ -211,6 +261,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   $('next-btn').addEventListener('click', () => {
     if (!guideNext || !guideNext.enabled) return;
     if (guideNext.kind === 'back') return goBackFromLucky();
+    if (guideNext.kind === 'mission') return startMission();
     if (guideNext.kind === 'program') goProgram(guideNext.program);
     else nextStage();
   });
@@ -260,7 +311,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       b.addEventListener('click', () => setState(b.dataset.p, 0, 'ready')));
     const n = stepsOf(state.program);
     $('step-nav').classList.toggle('hidden', n <= 1);
-    $('step-label').textContent = `문제 ${state.step + 1} / ${n}`;
+    $('step-label').textContent = state.program === 'talk' ? `팀 ${state.step + 1} / ${n}` : (state.program === 'fortune' ? (state.step === 0 ? '운세 뽑기' : '긴급 미션') : `문제 ${state.step + 1} / ${n}`);
   }
   $('step-prev').addEventListener('click', () => goStep(state.step - 1));
   $('step-next').addEventListener('click', () => goStep(state.step + 1));
@@ -268,7 +319,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   // ── 5. 가운데: 현재 상태 · 단계 버튼 · 집계 ────────────────────
   function drawCenter() {
     $('now-sub').textContent = `${PHASE_NAMES[state.phase]} · rev ${state.rev}` + (stepsOf(state.program) > 1 ? ` · 문제 ${state.step + 1}` : '');
-    const showPhases = state.program !== 'lobby' && state.program !== 'end' && state.program !== 'lucky';
+    const showPhases = !NO_PHASE.includes(state.program);
     // 버튼 줄은 바뀔 때만 다시 그린다 (길게 누르는 중에 버튼이 바뀌지 않도록)
     const locked = closeLockLeft() > 0;
     const rlocked = resultLockLeft() > 0;
@@ -280,13 +331,15 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     $('redo').classList.toggle('hidden', !showPhases);
 
     const c = $('center');
+    $('fresh-panel').classList.toggle('hidden', state.program !== 'lobby');
     if (state.program === 'lobby') return drawLobby(c);
+    if (state.program === 'talk') return drawTalk(c);
     if (!agg) { c.innerHTML = '<p class="muted">집계 불러오는 중…</p>'; return; }
 
     // 게임별 관리자 표시가 있으면 그것을, 없으면 조별 응답 수
     let html = '';
     if (AdminGames[state.program] && AdminGames[state.program].draw) html = AdminGames[state.program].draw(state, agg, { config, games, esc });
-    if (state.program !== 'lucky') html += drawResponseCounts();
+    if (state.program !== 'lucky' && !(state.program === 'fortune' && state.step === 0)) html += drawResponseCounts();
     if (state.phase === 'result') html += drawResult(state.payload.result);
     c.innerHTML = html;
   }
@@ -294,8 +347,8 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   function drawResponseCounts() {
     const by = {};
     agg.responses.forEach(r => { by[r.team] = (by[r.team] || 0) + 1; });
-    let html = `<div class="panel"><h2>응답 ${agg.responses.length}건 (조별 응답 / 접속)</h2><div class="dev-grid">`;
-    for (let t = 1; t <= config.teamCount; t++) html += `<div>${t}조<b>${by[t] || 0}</b><span class="muted">/ 접속 ${(agg.activeByTeam || {})[t] || 0}</span></div>`;
+    let html = `<div class="panel"><h2>응답 ${agg.responses.length}건 (팀별 응답 / 접속)</h2><div class="dev-grid">`;
+    for (let t = 1; t <= config.teamCount; t++) html += `<div>${esc(teamName(t))}<b>${by[t] || 0}</b><span class="muted">/ 접속 ${(agg.activeByTeam || {})[t] || 0}</span></div>`;
     return html + '</div></div>';
   }
 
@@ -306,28 +359,41 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   // 개인 TOP 5 (진행자가 읽어 줄 수 있게 별명 · 조 · 기록)
   function drawPeoplePanel(p) {
     if (!p || !p.top || !p.top.length) return '';
-    return `<div class="panel"><h2>개인 TOP 5 · ${esc(p.label)} (기록 ${p.total}명)</h2><table class="agg-table"><tr><th>순위</th><th>별명</th><th>조</th><th>기록</th></tr>` +
-      p.top.map(r => `<tr><td>${r.rank}</td><td>${esc(r.nick || '(별명 없음)')}</td><td>${r.team}조</td><td>${esc(Scoring.fmt(r.record))}${esc(p.unit)}</td></tr>`).join('') + '</table></div>';
+    return `<div class="panel"><h2>개인 TOP 5 · ${esc(p.label)} (기록 ${p.total}명)</h2><table class="agg-table"><tr><th>순위</th><th>이름</th><th>팀</th><th>기록</th></tr>` +
+      p.top.map(r => `<tr><td>${r.rank}</td><td>${esc(r.nick || '(이름 없음)')}</td><td>${esc(teamName(r.team))}</td><td>${esc(Scoring.fmt(r.record))}${esc(p.unit)}</td></tr>`).join('') + '</table></div>';
   }
   function drawTeamResult(result) {
     if (result.ranks) {
-      if (!result.ranks.length && !(result.excluded || []).length) return '<div class="panel"><h2>결과</h2><p class="now-sub">참여한 조가 없어 순위가 없습니다.</p></div>';
+      if (!result.ranks.length && !(result.excluded || []).length) return '<div class="panel"><h2>결과</h2><p class="now-sub">참여한 팀이 없어 순위가 없습니다.</p></div>';
       // 점수 칸은 config.showScores 가 true 일 때만 (시상 방식이 정해지면 켬)
       const sc = config.showScores;
-      let html = `<div class="panel"><h2>결과</h2><table class="agg-table"><tr><th>순위</th><th>조</th><th>기록</th>${sc ? '<th>점수</th>' : ''}</tr>`;
-      result.ranks.forEach(r => { html += `<tr><td>${r.rank}</td><td>${r.team}조</td><td>${esc(Scoring.fmt(r.record))}</td>${sc ? `<td>+${r.points}</td>` : ''}</tr>`; });
-      (result.excluded || []).forEach(t => { html += `<tr><td>-</td><td>${t}조</td><td colspan="${sc ? 2 : 1}">응답 부족</td></tr>`; });
+      let html = `<div class="panel"><h2>결과</h2><table class="agg-table"><tr><th>순위</th><th>팀</th><th>기록</th>${sc ? '<th>점수</th>' : ''}</tr>`;
+      result.ranks.forEach(r => { html += `<tr><td>${r.rank}</td><td>${esc(teamName(r.team))}</td><td>${esc(Scoring.fmt(r.record))}</td>${sc ? `<td>+${r.points}</td>` : ''}</tr>`; });
+      (result.excluded || []).forEach(t => { html += `<tr><td>-</td><td>${esc(teamName(t))}</td><td colspan="${sc ? 2 : 1}">응답 부족</td></tr>`; });
       if (result.best) html += `<tr><td colspan="${sc ? 4 : 3}">개인 최고: ${esc(result.best.device)}… (${esc(Scoring.fmt(result.best.record))})</td></tr>`;
       return html + '</table></div>';
     }
     if (result.votes) {
-      return `<div class="panel"><h2>투표 결과</h2><table class="agg-table"><tr><th>순위</th><th>조</th><th>득표</th></tr>` +
-        result.votes.map(r => `<tr><td>${r.rank}</td><td>${r.team}조</td><td>${r.votes}</td></tr>`).join('') + '</table></div>';
+      return `<div class="panel"><h2>투표 결과</h2><table class="agg-table"><tr><th>순위</th><th>팀</th><th>득표</th></tr>` +
+        result.votes.map(r => `<tr><td>${r.rank}</td><td>${esc(teamName(r.team))}</td><td>${r.votes}</td></tr>`).join('') + '</table></div>';
     }
     return '';
   }
 
-  // 로비: 참석자 접속 QR + 조별 «지금 접속 중»
+  // 팀별 소회: 섞은 순서 목록 (누르면 그 팀으로), 순서 다시 섞기
+  function drawTalk(c) {
+    const teams = Scoring.talkOrder(config.talkTeams, state.payload && state.payload.order);
+    c.innerHTML = `<div class="panel"><h2>🎤 ${esc(config.talkTitle || names.talk)} · 순서</h2><ol class="talk-admin">` +
+      teams.map((t, i) => `<li><button data-talk="${i}" class="${i === state.step ? 'on' : (i < state.step ? 'done' : '')}">${i + 1}. ${esc(t)}${i === state.step ? ' 🎤 지금' : ''}</button></li>`).join('') +
+      '</ol><button id="talk-shuffle">🎲 순서 다시 섞기</button></div>';
+    c.querySelectorAll('[data-talk]').forEach(b => b.addEventListener('click', () => setState('talk', Number(b.dataset.talk), 'ready', { order: state.payload.order })));
+    $('talk-shuffle').addEventListener('click', () => {
+      if (state.step > 0 && !confirm('이미 소회가 시작됐어요. 순서를 다시 섞고 처음 팀부터 할까요?')) return;
+      setState('talk', 0, 'ready', { order: Scoring.shuffledIndexes(config.talkTeams.length) });
+    });
+  }
+
+  // 로비: 참석자 접속 QR + 팀별 «지금 접속 중»
   function drawLobby(c) {
     const url = location.href.replace(/admin\.html.*$/, 'index.html') + (Api.MOCK ? '?mock=1' : '');
     const qr = qrcode(0, 'M');
@@ -338,7 +404,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     for (let t = 1; t <= config.teamCount; t++) {
       const n = agg ? ((agg.activeByTeam || {})[t] || 0) : 0;
       total += n;
-      html += `<div>${t}조<b>${n}</b></div>`;
+      html += `<div>${esc(teamName(t))}<b>${n}</b></div>`;
     }
     c.innerHTML = html + `</div></div><p class="now-sub">지금 접속 중 <b>${total}명</b></p>`;
   }
@@ -351,7 +417,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     const totals = agg ? agg.totals : {};
     let html = '';
     for (let t = 1; t <= config.teamCount; t++) {
-      html += `<div class="score-row"><span class="t">${t}조</span><span class="pts">${totals[t] || 0}</span>
+      html += `<div class="score-row"><span class="t">${esc(teamName(t))}</span><span class="pts">${totals[t] || 0}</span>
         <div class="adj">${[-5, -1, 1, 5].map(d => `<button data-t="${t}" data-d="${d}">${d > 0 ? '+' : ''}${d}</button>`).join('')}</div></div>`;
     }
     $('scores').innerHTML = html;
@@ -387,7 +453,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     }
     const byTeam = agg ? (agg.activeByTeam || {}) : {};
     const html = buildPresent(state, agg, {
-      config, games, names, esc, stepsOf, howto: window.HowTo, qrSvg: presentQr,
+      config, games, names, esc, stepsOf, howto: window.HowTo, qrSvg: presentQr, serverNow, teamName,
       doneSet: doneSet(), byTeam, connected: Object.keys(byTeam).reduce((s, t) => s + byTeam[t], 0)
     });
     if (html !== lastPresentHtml) { $('present').innerHTML = html; lastPresentHtml = html; }
@@ -454,7 +520,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       const arr = pool.slice();
       for (let i = arr.length - 1; i > 0; i--) { const j = rnd(i + 1); [arr[i], arr[j]] = [arr[j], arr[i]]; }
       const winners = arr.slice(0, Math.min(n, arr.length)).map(d => ({ device: d.device, team: d.team, nick: d.nick }));
-      const names = arr.slice(0, 40).map(d => `${d.nick || '(별명 없음)'} · ${d.team}조`);
+      const names = arr.slice(0, 40).map(d => `${d.nick || '(이름 없음)'} · ${teamName(d.team)}`);
       if (state.program !== 'lucky') localStorage.setItem('lucky_back', JSON.stringify({ program: state.program, step: state.step }));
       localStorage.setItem('lucky_won', JSON.stringify({ epoch: state.epoch || 0, list: [...won, ...winners.map(w => w.device)] }));
       const spinMs = 6000;
@@ -464,6 +530,47 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       $('lucky-panel').classList.add('hidden');
       if (winners.length < n) notice(`대상이 ${pool.length}명뿐이라 ${winners.length}명만 뽑았어요`);
     } finally { $('lucky-go').disabled = false; }
+  });
+
+  // ── 6-2. 운세 → 긴급 미션: 짝꿍 찾기 ─────────────────────────────
+  // 운세를 뽑고 지금 접속 중인 사람끼리 짝을 지어(같은 팀은 되도록 피함) 문제 1 을 바로 연다
+  async function startMission() {
+    if (advancing) return;
+    advancing = true;
+    drawGuide();
+    try {
+      const res = await Api.admin('roster', {});
+      if (!res || !Array.isArray(res.devices)) { notice('명단을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요'); return; }
+      const people = res.devices.filter(d => d.active && d.fid !== null && d.fid !== undefined);
+      if (people.length < 2) { notice(`운세를 뽑고 접속 중인 사람이 ${people.length}명이라 짝을 지을 수 없어요`); return; }
+      const pairs = Scoring.makePairs(people);
+      await setState('fortune', 1, 'open', { pairs });
+      notice(`긴급 미션 시작! ${people.length}명에게 짝꿍을 지었어요 (운세를 안 뽑았거나 접속이 끊긴 ${res.devices.length - people.length}명은 빠짐)`);
+    } finally { advancing = false; drawGuide(); }
+  }
+
+  // ── 6-3. 자동 진행: 자동 마감 시각이 지나면 마감, 결과 공개 시각이 되면 결과 공개 ─────
+  // 같은 rev 로 두 번 보내지 않게 키로 막는다
+  let autoKey = '';
+  setInterval(() => {
+    if (!autoOn() || advancing || !state.payload) return;
+    const now = serverNow();
+    let want = null;
+    if (state.phase === 'open' && state.payload.closeAt && now >= state.payload.closeAt + 300) want = 'closed';
+    else if (state.phase === 'closed' && state.payload.resultAt && now >= state.payload.resultAt) want = 'result';
+    if (!want) return;
+    const key = `${state.rev}|${want}`;
+    if (autoKey === key) return;
+    autoKey = key;
+    advancing = true;
+    drawGuide();
+    Promise.resolve(goPhase(want)).finally(() => { advancing = false; drawGuide(); });
+  }, 500);
+  $('auto-on').checked = autoOn();
+  $('auto-on').disabled = PRESENT_WINDOW;
+  $('auto-on').addEventListener('change', e => {
+    localStorage.setItem('admin_auto', e.target.checked ? 'on' : 'off');
+    drawGuide();
   });
 
   // ── 7. 도구 버튼 ────────────────────────────────────────────
@@ -479,43 +586,32 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     drawAll();
     refreshAgg();
   });
-  // 전체 초기화는 3초 안에 한 번 더 눌러야 실행 (브라우저 확인 창은 쓰지 않음)
-  let armTimer = null;
-  $('reset-all').addEventListener('click', async () => {
-    const b = $('reset-all');
-    if (!b.classList.contains('armed')) {
-      b.classList.add('armed');
-      b.textContent = '정말 초기화? 한 번 더 누르기';
-      armTimer = setTimeout(() => { b.classList.remove('armed'); b.textContent = '전체 초기화'; }, 3000);
-      return;
-    }
-    clearTimeout(armTimer);
-    b.classList.remove('armed');
-    b.textContent = '전체 초기화';
-    await Api.admin('reset', { scope: 'all' });
-    state = await Api.getState();
-    drawAll();
-    refreshAgg();
-  });
-
-  // 접속 기기 목록 비우기 (시험 기기 정리): 3초 안에 한 번 더 눌러야 실행
-  let devArm = null;
-  $('reset-devices').addEventListener('click', async () => {
-    const b = $('reset-devices');
-    if (!b.classList.contains('armed')) {
-      b.classList.add('armed');
-      b.textContent = '정말 비울까요? 한 번 더 누르기';
-      devArm = setTimeout(() => { b.classList.remove('armed'); b.textContent = '접속 기기 목록 비우기'; }, 3000);
-      return;
-    }
-    clearTimeout(devArm);
-    b.classList.remove('armed');
-    b.textContent = '접속 기기 목록 비우기';
-    await Api.admin('reset', { scope: 'devices' });
-    state = await Api.getState();
-    drawAll();
-    refreshAgg();
-  });
+  // 전체 리셋 (2026-12-14): 응답 · 점수 · 운세 · 참가자까지 모두 지우고 대기 화면으로. 휴대폰은 팀 고르기부터 다시
+  // 3초 안에 한 번 더 눌러야 실행 (브라우저 확인 창은 쓰지 않음). 대기 화면의 «새로 시작» 과 세부 조작의 «전체 초기화» 가 같은 동작
+  // «새로 시작» 칸은 #center 밖에 둔다 (#center 는 2초마다 다시 그려져 «한 번 더 누르기» 상태가 풀리므로)
+  function armReset(btn, label) {
+    let t = null;
+    btn.addEventListener('click', async () => {
+      if (!btn.classList.contains('armed')) {
+        btn.classList.add('armed');
+        btn.textContent = '정말 처음부터? 3초 안에 한 번 더 누르기';
+        t = setTimeout(() => { btn.classList.remove('armed'); btn.textContent = label; }, 3000);
+        return;
+      }
+      clearTimeout(t);
+      btn.classList.remove('armed');
+      btn.textContent = label;
+      await Api.admin('reset', { scope: 'all' });
+      state = await getStateTimed();
+      notePhase();
+      agg = null;
+      drawAll();
+      refreshAgg();
+      notice('전체 리셋했어요. 휴대폰은 팀 고르기부터 다시 시작해요');
+    });
+  }
+  armReset($('reset-all'), '전체 초기화');
+  armReset($('fresh-go'), '🔄 새로 시작');
 
   // ── 8. 키보드 ──────────────────────────────────────────────
   document.addEventListener('keydown', e => {
@@ -540,7 +636,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     const key = `${state.program}|${state.step}`;
     const [a, s] = await Promise.all([
       Api.admin('agg', { program: state.program, step: state.step }),
-      Api.getState().catch(() => null)
+      getStateTimed().catch(() => null)
     ]);
     // 다른 관리자 화면에서 바뀌었으면 서버 상태를 따른다
     if (s && s.rev > state.rev) {

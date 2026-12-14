@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>테이블 QR 안내지</title>
 <style>
-  /* A4 한 장에 조 하나. 조별 QR 을 찍으면 그 조가 자동으로 선택된다 */
+  /* A4 한 장에 팀 하나. 팀별 QR 을 찍으면 그 팀이 자동으로 선택된다 */
   @page { size: A4; margin: 14mm; }
   * { box-sizing: border-box; }
   body { margin: 0; background: #e9ebef; color: #16181d; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; }
@@ -14,8 +14,7 @@
   .sheet { width: 210mm; min-height: 297mm; margin: 16px auto; padding: 22mm 18mm; background: #fff; display: flex; flex-direction: column; align-items: center; text-align: center; page-break-after: always; break-after: page; }
   .sheet:last-child { page-break-after: auto; break-after: auto; }
   .event { font-size: 20px; color: #5b616e; margin: 0; }
-  .team { font-size: 110px; font-weight: 900; line-height: 1; margin: 10mm 0 6mm; }
-  .team small { font-size: 40px; font-weight: 800; }
+  .team { font-size: 88px; font-weight: 900; line-height: 1.1; margin: 10mm 0 6mm; word-break: keep-all; }
   .qr { width: 110mm; height: 110mm; }
   .qr svg { width: 100%; height: 100%; }
   ol { text-align: left; font-size: 22px; line-height: 1.7; margin: 10mm 0 0; padding-left: 1.2em; }
@@ -25,42 +24,45 @@
 </style>
 </head>
 <body>
-<div class="bar">조마다 한 장씩, 모두 <span id="count"></span>장 · 마지막 장은 조 번호 없는 공용 QR <button onclick="print()">인쇄하기</button></div>
+<div class="bar">팀마다 한 장씩, 모두 <span id="count"></span>장 · 마지막 장은 팀이 정해지지 않은 공용 QR <button onclick="print()">인쇄하기</button></div>
 <div id="sheets"></div>
 <script src="vendor/qrcode.min.js"></script>
 <script>
-  // 설정의 조 수만큼 + 공용 한 장. 주소는 이 페이지가 있는 곳 기준 (GitHub Pages 에서 열면 실제 주소)
+  // 설정의 팀 목록(teams)만큼 + 공용 한 장. 주소는 이 페이지가 있는 곳 기준 (GitHub Pages 에서 열면 실제 주소)
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   fetch('data/config.json', { cache: 'no-cache' }).then(r => r.json()).then(config => {
+    const teams = Array.isArray(config.teams) && config.teams.length ? config.teams : Array.from({ length: config.teamCount || 8 }, (_, i) => `${i + 1}팀`);
     const base = location.href.replace(/print\.html.*$/, 'index.html');
     const qrSvg = url => { const q = qrcode(0, 'M'); q.addData(url); q.make(); return q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); };
     let html = '';
-    for (let t = 1; t <= config.teamCount; t++) {
+    teams.forEach((name, i) => {
+      const t = i + 1;
       const url = `${base}?team=${t}`;
       html += `<section class="sheet">
         <p class="event">연말 행사 참여</p>
-        <div class="team">${t}<small>조</small></div>
+        <div class="team">${esc(name)}</div>
         <div class="qr">${qrSvg(url)}</div>
         <ol>
           <li>휴대폰 카메라로 QR을 찍어 주세요</li>
-          <li><b>${t}조</b>가 자동으로 선택돼요 (다르면 화면 아래 «조 바꾸기»)</li>
+          <li><b>${esc(name)}</b>이 자동으로 선택돼요. 이름을 적으면 끝! (팀이 다르면 화면 아래 «팀 · 이름 바꾸기»)</li>
           <li>행사 내내 화면을 켜 두세요. 진행자가 넘기면 화면이 바뀌어요</li>
         </ol>
         <p class="url">${url}</p>
       </section>`;
-    }
+    });
     html += `<section class="sheet">
       <p class="event">연말 행사 참여</p>
       <div class="team" style="font-size:72px">참여하기</div>
       <div class="qr">${qrSvg(base)}</div>
       <ol>
         <li>휴대폰 카메라로 QR을 찍어 주세요</li>
-        <li>앉은 테이블의 <b>조 번호</b>를 눌러 주세요</li>
+        <li><b>내 팀</b>을 고르고 이름을 적어 주세요</li>
         <li>행사 내내 화면을 켜 두세요. 진행자가 넘기면 화면이 바뀌어요</li>
       </ol>
       <p class="url">${base}</p>
     </section>`;
     document.getElementById('sheets').innerHTML = html;
-    document.getElementById('count').textContent = config.teamCount + 1;
+    document.getElementById('count').textContent = teams.length + 1;
   });
 </script>
 </body>

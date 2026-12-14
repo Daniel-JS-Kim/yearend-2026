@@ -50,6 +50,13 @@
       <div class="guide-progress hidden" id="g-progress"><div class="bar"><div id="g-bar"></div></div><span id="g-progress-label"></span></div>
       <button class="primary next-btn hidden" id="next-btn"></button>
       <p class="guide-tip" id="g-tip"></p>
+      <label class="auto-row"><input type="checkbox" id="auto-on" checked> ⏱ 자동 진행 (10초 카운트다운 → 응답 시간이 끝나면 자동 마감 → 3초 뒤 결과 자동 공개)</label>
+    </div>
+    <!-- 대기 화면에서만: 새로 시작 (전체 리셋). #center 는 2초마다 다시 그려져 밖에 둔다 -->
+    <div class="panel fresh-panel hidden" id="fresh-panel">
+      <h2>🔄 시작 전에 전체 리셋</h2>
+      <p class="muted">리허설 · 지난 기록을 모두 지우고 처음부터: 응답 · 점수 · 운세 · <b>참가자(팀 · 이름)</b>까지. 휴대폰은 팀 고르기 화면으로 돌아가요.</p>
+      <button class="danger" id="fresh-go">🔄 새로 시작</button>
     </div>
     <div id="center"></div>
     <details class="manual" id="manual">
@@ -60,15 +67,13 @@
       <div class="tools">
         <button id="redo">이 문제 다시 하기</button>
         <button id="reset-all" class="danger">전체 초기화</button>
-        <button id="reset-devices" class="danger">접속 기기 목록 비우기</button>
       </div>
-      <p><a href="print.html" target="_blank" rel="noopener">🖨 테이블용 QR 안내지 인쇄 (조별 QR · 찍으면 조 자동 선택)</a></p>
-      <p class="kbd">전체 초기화: 응답 · 점수 · 운세 기록을 지우고 대기 화면으로 (접속 기기는 남김). 휴대폰에 남은 답 · 운세 카드도 지워져요.<br>
-      접속 기기 목록 비우기: 시험한 휴대폰 목록만 지움. 열려 있는 휴대폰은 3초 안에 자동으로 다시 등록돼요.</p>
+      <p><a href="print.html" target="_blank" rel="noopener">🖨 테이블용 QR 안내지 인쇄 (팀별 QR · 찍으면 팀 자동 선택)</a></p>
+      <p class="kbd">전체 초기화: 대기 화면의 «새로 시작» 과 같아요. 응답 · 점수 · 운세 · 참가자(팀 · 이름)까지 모두 지우고 대기 화면으로. 휴대폰은 팀 고르기부터 다시 해요.</p>
     </details>
   </section>
   <section class="a-col a-right">
-    <h2>조별 점수</h2>
+    <h2>팀별 점수</h2>
     <div id="scores"></div>
   </section>
 </div>
@@ -91,6 +96,8 @@
 <script src="js/games/balance.js"></script>
 <script src="js/games/shake.js"></script>
 <script src="js/games/lucky.js"></script>
+<script src="js/games/talk.js"></script>
+<script src="js/demo.js"></script>
 <script src="js/howto.js"></script>
 <script src="js/present.js"></script>
 <script src="js/guide.js"></script>

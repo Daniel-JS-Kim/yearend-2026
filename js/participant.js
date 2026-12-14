@@ -16,13 +16,10 @@ window.Games = window.Games || {};
   const jitter = params.get('fast') === '1' ? 0 : config.pollJitterMs;
 
   let team = Api.store.get('team');
-  // 별명: 순위 화면에 다른 사람에게 보인다. 자동으로 하나 붙여 주고 바꿀 수 있게 (실명 말고)
+  // 이름(실명, 2026-12-14 결정): 순위 · 짝꿍 찾기에 쓴다. 저장 키 · 서버 칸 이름은 nick 그대로
   let nick = Api.store.get('nick');
-  let nickEdit = false; // «조 · 별명 바꾸기» 로 들어왔으면 조를 고른 뒤 별명 화면을 한 번 더 보여 준다
-  const NICK_A = ['춤추는', '졸린', '배고픈', '신나는', '용감한', '수줍은', '반짝이는', '느긋한', '재빠른', '행복한', '씩씩한', '엉뚱한', '다정한', '말랑한', '똑똑한', '해맑은', '노래하는', '뒹구는'];
-  const NICK_B = ['펭귄', '수달', '고양이', '강아지', '판다', '다람쥐', '토끼', '햄스터', '코알라', '부엉이', '돌고래', '여우', '사슴', '오리', '고래', '알파카', '양', '호랑이'];
-  const pickOne = a => a[Math.floor(Math.random() * a.length)];
-  const randomNick = () => `${pickOne(NICK_A)} ${pickOne(NICK_B)}`;
+  let nickEdit = false; // «팀 · 이름 바꾸기» 로 들어왔으면 팀을 고른 뒤 이름 화면을 한 번 더 보여 준다
+  const teamName = t => Scoring.teamName(config, t);
   const cleanNick = s => Array.from(String(s || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().replace(/^[=+\-@]+/, '').trim()).slice(0, 10).join('');
   // 테이블 안내지의 조별 QR(?team=N)로 들어오면 그 조를 자동 선택 (처음 한 번). 주소에서는 지워 둔다
   const urlTeam = Number(params.get('team'));
@@ -38,17 +35,18 @@ window.Games = window.Games || {};
   let drawnRev = -1;      // 마지막으로 그린 rev
   let netOk = true;
 
-  // ── 2. 상단 표시: 조 번호 · 연결 상태 ─────────────────────────
+  // ── 2. 상단 표시: 팀 · 이름 · 연결 상태 ─────────────────────────
   function drawHead() {
-    $('team-label').textContent = team ? `${team}조${nick ? ' · ' + nick : ''}` : '';
+    $('team-label').textContent = team ? `${teamName(team)}${nick ? ' · ' + nick : ''}` : '';
     const pending = Api.pendingCount();
     const net = $('net');
     if (!netOk) { net.textContent = '연결 확인 중…'; net.className = 'p-net warn'; }
     else if (pending) { net.textContent = '다시 보내는 중'; net.className = 'p-net warn'; }
     else { net.textContent = Api.MOCK ? '목업 모드' : ''; net.className = 'p-net'; }
-    // 투표가 열려 있는 동안은 조 바꾸기를 숨긴다
-    const voteOpen = state && state.program === 'vote' && state.phase === 'open';
-    $('change-team').classList.toggle('hidden', !team || voteOpen);
+    // 응답 받는 중에는 «팀 · 이름 바꾸기» 를 숨긴다
+    const v = viewOf(state);
+    const answering = v && v.phase === 'open';
+    $('change-team').classList.toggle('hidden', !team || answering);
   }
 
   // ── 3. 제출 결과 알림 ───────────────────────────────────────
@@ -67,10 +65,10 @@ window.Games = window.Games || {};
     drawHead();
   });
 
-  // ── 4. 조 선택 화면 ─────────────────────────────────────────
+  // ── 4. 팀 선택 화면 (팀 이름 버튼, 한 줄에 하나) ─────────────────────
   function drawTeamSelect() {
-    let html = `<p class="p-title">몇 조인가요?</p><p class="p-sub">앉은 테이블의 조 번호를 눌러 주세요.</p><div class="team-grid">`;
-    for (let t = 1; t <= config.teamCount; t++) html += `<button data-team="${t}">${t}조</button>`;
+    let html = `<p class="p-title">어느 팀인가요?</p><p class="p-sub">내 팀을 눌러 주세요.</p><div class="team-list">`;
+    for (let t = 1; t <= config.teamCount; t++) html += `<button data-team="${t}">${esc(teamName(t))}</button>`;
     main.innerHTML = html + '</div>';
     main.querySelectorAll('[data-team]').forEach(b => b.addEventListener('click', () => {
       team = Number(b.dataset.team);
@@ -83,14 +81,12 @@ window.Games = window.Games || {};
   }
   $('change-team').addEventListener('click', () => { team = null; nickEdit = true; Api.store.del('team'); drawTeamSelect(); });
 
-  // ── 4-1. 별명 정하기 (자동 별명이 채워져 있고, 🎲 로 다시 뽑거나 고칠 수 있음) ──
+  // ── 4-1. 이름 적기 (실명, 10자까지) ─────────────────────────────
   function drawNickSelect() {
-    const start = nick || randomNick();
-    main.innerHTML = `<p class="p-title">별명을 정해 주세요</p>
-      <p class="p-sub">게임 순위에 별명이 다른 사람에게 보여요. <b>실명 말고</b> 재미있는 별명으로! (10자까지)</p>
-      <div class="nick-row"><input id="nick-in" maxlength="20" autocomplete="off" value="${esc(start)}">
-      <button id="nick-dice" aria-label="다른 별명">🎲</button></div>
-      <button class="primary submit-btn" id="nick-ok" style="margin-top:14px">이 별명으로 시작</button>`;
+    main.innerHTML = `<p class="p-title">이름을 적어 주세요</p>
+      <p class="p-sub"><b>${esc(teamName(team))}</b> · 게임 순위와 짝꿍 찾기에 이름이 보여요 (10자까지)</p>
+      <div class="nick-row"><input id="nick-in" maxlength="20" autocomplete="name" placeholder="예: 홍길동" value="${esc(nick || '')}"></div>
+      <button class="primary submit-btn" id="nick-ok" style="margin-top:14px">이 이름으로 시작</button>`;
     const input = $('nick-in');
     const ok = $('nick-ok');
     const sync = () => { ok.disabled = !cleanNick(input.value); };
@@ -99,7 +95,6 @@ window.Games = window.Games || {};
       if (v !== input.value) input.value = v;
       sync();
     });
-    $('nick-dice').addEventListener('click', () => { input.value = randomNick(); sync(); });
     ok.addEventListener('click', () => {
       const v = cleanNick(input.value);
       if (!v) return;
@@ -110,6 +105,7 @@ window.Games = window.Games || {};
       drawnRev = -1;
       render();
     });
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') ok.click(); });
     sync();
     drawHead();
   }
@@ -117,6 +113,8 @@ window.Games = window.Games || {};
   // ── 5. 게임 화면에 넘겨줄 도구 ───────────────────────────────
   const ctx = {
     get team() { return team; },
+    get nick() { return nick; },
+    teamName,
     device: Api.deviceId, config, games, esc, toast, Api,
     resultTable: (result, unit, opts) => drawResultTable(result, unit, opts),
     serverNow: () => serverNow(),
@@ -215,24 +213,24 @@ window.Games = window.Games || {};
   function drawResultTable(result, unit, opts) {
     if (!result || !result.ranks) return '';
     // 순위를 매길 조가 없을 때: 아무도 안 했거나, 응답이 2명 미만인 조뿐일 때
-    if (!result.ranks.length && !(result.excluded || []).length) return ((opts && opts.peopleFirst) ? drawPeople(result.people) : '') + '<p class="p-big">참여한 조가 없어요</p>';
+    if (!result.ranks.length && !(result.excluded || []).length) return ((opts && opts.peopleFirst) ? drawPeople(result.people) : '') + '<p class="p-big">참여한 팀이 없어요</p>';
     let html = (opts && opts.peopleFirst) ? drawPeople(result.people) : '';
-    if (!result.ranks.length) html += '<p class="p-sub">2명 이상 참여한 조가 없어 이번에는 순위가 없어요.</p>';
+    if (!result.ranks.length) html += '<p class="p-sub">2명 이상 참여한 팀이 없어 이번에는 순위가 없어요.</p>';
     // 개인 최고 기록이 이 기기면 크게 알린다 (best.device 는 기기 번호 앞 4자리)
     if (result.best && String(Api.deviceId).slice(0, 4) === result.best.device) {
       html += `<div class="best-banner">🏆 최고 기록! ${esc(Scoring.fmt(result.best.record))}${unit || ''}</div>`;
     }
     // 점수 칸 · 누적 점수는 config.showScores 가 true 일 때만 (시상 방식이 정해지면 켬)
     const sc = config.showScores;
-    html += `<table class="rank-table"><tr><th>순위</th><th>조</th><th>기록</th>${sc ? '<th>점수</th>' : ''}</tr>`;
+    html += `<table class="rank-table"><tr><th>순위</th><th>팀</th><th>기록</th>${sc ? '<th>점수</th>' : ''}</tr>`;
     result.ranks.forEach(r => {
-      html += `<tr class="${r.team === team ? 'mine' : ''}"><td>${r.rank}위</td><td>${r.team}조</td><td>${esc(Scoring.fmt(r.record))}${unit || ''}</td>${sc ? `<td>+${r.points}</td>` : ''}</tr>`;
+      html += `<tr class="${r.team === team ? 'mine' : ''}"><td>${r.rank}위</td><td>${esc(teamName(r.team))}</td><td>${esc(Scoring.fmt(r.record))}${unit || ''}</td>${sc ? `<td>+${r.points}</td>` : ''}</tr>`;
     });
     (result.excluded || []).forEach(t => {
-      html += `<tr class="${t === team ? 'mine' : ''}"><td>-</td><td>${t}조</td><td colspan="${sc ? 2 : 1}">참여 인원 부족</td></tr>`;
+      html += `<tr class="${t === team ? 'mine' : ''}"><td>-</td><td>${esc(teamName(t))}</td><td colspan="${sc ? 2 : 1}">참여 인원 부족</td></tr>`;
     });
     html += '</table>';
-    if (sc && result.totals) html += `<p class="p-sub" style="margin-top:16px">우리 조 누적 점수: <b>${result.totals[team] || 0}점</b></p>`;
+    if (sc && result.totals) html += `<p class="p-sub" style="margin-top:16px">우리 팀 누적 점수: <b>${result.totals[team] || 0}점</b></p>`;
     if (!(opts && opts.peopleFirst)) html += drawPeople(result.people);
     return html;
   }
@@ -243,7 +241,7 @@ window.Games = window.Games || {};
     let html = `<div class="people-card"><p class="howto-title">🏅 개인 TOP 5 · ${esc(p.label)}</p><ol class="people">`;
     p.top.forEach(r => {
       html += `<li class="${r.device === Api.deviceId ? 'mine' : ''}"><span class="pr">${r.rank}위</span>
-        <span class="pn">${esc(r.nick || '(별명 없음)')}</span><span class="pt">${r.team}조</span>
+        <span class="pn">${esc(r.nick || '(이름 없음)')}</span><span class="pt">${esc(teamName(r.team))}</span>
         <span class="pv">${esc(Scoring.fmt(r.record))}${esc(p.unit)}</span></li>`;
     });
     html += '</ol>';
@@ -258,15 +256,16 @@ window.Games = window.Games || {};
       const order = config.programs.filter(p => p !== 'lobby' && p !== 'end')
         .map(p => `<li>${esc(names[p] || p)}</li>`).join('');
       main.innerHTML = `<p class="p-big" style="margin-top:28px">잠시 후 시작합니다</p>
-        <p class="p-sub" style="text-align:center"><b>${team}조</b> · <b>${esc(nick)}</b> 으로 참여 중이에요</p>
+        <p class="p-sub" style="text-align:center"><b>${esc(teamName(team))}</b> · <b>${esc(nick)}</b> 님으로 참여 중이에요</p>
         <div class="lobby-card">
           <p class="howto-title">📱 이렇게 참여해요</p>
           <ol>
             <li><b>이 화면을 켜 둔 채로</b> 기다려 주세요. 진행자가 넘기면 화면이 저절로 바뀌어요 (새로고침 안 해도 돼요)</li>
-            <li>위쪽 띠가 <span class="mini-strip">🟢 지금 참여하세요!</span> 로 바뀌면 참여할 차례예요</li>
-            <li>보기를 고른 뒤 꼭 <b>«제출하기»</b> 를 눌러 주세요</li>
+            <li>10초 카운트다운 뒤 위쪽 띠가 <span class="mini-strip">🟢 지금 참여하세요!</span> 로 바뀌면 참여할 차례예요</li>
+            <li>보기를 고른 뒤 꼭 <b>«제출하기»</b> 를 눌러 주세요. <b>기회는 한 번</b>, 제출하면 바꿀 수 없어요</li>
+            <li>남은 시간이 다 되면 자동으로 마감되고, 고르기만 한 답도 자동으로 제출돼요</li>
             <li>휴대폰 화면이 꺼져도 괜찮아요. 다시 켜면 이어서 참여할 수 있어요</li>
-            <li>조를 잘못 골랐다면 맨 아래 <b>«조 바꾸기»</b></li>
+            <li>팀이나 이름을 잘못 적었다면 맨 아래 <b>«팀 · 이름 바꾸기»</b></li>
           </ol>
         </div>
         <div class="lobby-card">
@@ -274,7 +273,7 @@ window.Games = window.Games || {};
           <ol class="lobby-order">${order}</ol>
           <p class="p-sub" style="margin:8px 0 0">게임마다 시작 전에 방법을 화면에 안내해 드려요.</p>
         </div>
-        <p class="lobby-note">이름 · 연락처는 받지 않아요. 행사가 끝나면 기록은 모두 지워요.<br>화면이 멈춘 것 같으면 새로고침해 주세요.</p>`;
+        <p class="lobby-note">이름은 순위 · 짝꿍 찾기에만 쓰고, 행사가 끝나면 기록과 함께 모두 지워요.<br>화면이 멈춘 것 같으면 새로고침해 주세요.</p>`;
       // 대기 중에 게임 사진을 미리 받아 둔다 (6-1)
       (games.zoom || []).forEach(q => { if (q.img) new Image().src = q.img; });
       (games.price || []).forEach(q => (q.items || []).forEach(it => { if (it.img) new Image().src = it.img; }));
@@ -291,35 +290,110 @@ window.Games = window.Games || {};
   }
 
   // ── 7. 화면 그리기 ──────────────────────────────────────────
+  // 서버가 아직 open 이어도 자동 마감 시각(closeAt, 서버 시계)이 지났으면 마감으로 본다.
+  // 그래서 모든 휴대폰이 같은 순간에 마감 화면이 된다 (진행자 화면이 곧 서버를 closed 로 바꾼다)
+  function viewOf(s) {
+    if (!s) return s;
+    if (s.phase === 'open' && s.payload && s.payload.closeAt && serverNow() >= s.payload.closeAt) {
+      return Object.assign({}, s, { phase: 'closed', localClosed: true });
+    }
+    return s;
+  }
+  let drawnLocalClosed = false;
   function render() {
-    if (!team) { drawPhase(null); drawHowTo(null); return drawTeamSelect(); }
-    if (!nick || nickEdit) { drawPhase(null); drawHowTo(null); return drawNickSelect(); }
+    if (!team) { drawPhase(null); drawHowTo(null); drawTimer(null); return drawTeamSelect(); }
+    if (!nick || nickEdit) { drawPhase(null); drawHowTo(null); drawTimer(null); return drawNickSelect(); }
     if (!state) { main.innerHTML = '<p class="p-big">불러오는 중…</p>'; drawHead(); return; }
     drawnRev = state.rev;
     closeFlush = null;
     renderSeq++;
+    const v = viewOf(state);
+    drawnLocalClosed = !!v.localClosed;
+    scheduleClose(state);
     // 응답 시작 시각(startAt) 전이면 게임 대신 카운트다운을 보이고, 시각이 되면 다시 그린다
     if (countdownLeft(state) > 0) {
       startCountdown(state);
-      drawPhase(state);
-      drawHowTo(state);
+      drawPhase(v);
+      drawHowTo(null);
+      drawTimer(v);
       drawHead();
       return;
     }
-    const mod = window.Games[state.program];
-    if (mod) mod.render(main, state, ctx);
-    else drawDefault(state);
-    drawPhase(state);
-    drawHowTo(state);
+    const mod = window.Games[v.program];
+    if (mod) mod.render(main, v, ctx);
+    else drawDefault(v);
+    drawPhase(v);
+    drawHowTo(v);
+    drawTimer(v);
     drawHead();
   }
+
+  // ── 7-a. 자동 마감: closeAt 이 되면 고르기만 한 답을 제출하고 마감 화면으로, 바로 조회 ──
+  let closeTimer = null, closeKey = '';
+  function scheduleClose(s) {
+    const at = s && s.phase === 'open' && s.payload && s.payload.closeAt;
+    const key = at ? `${s.program}|${s.step}|${at}` : '';
+    if (key === closeKey) return;
+    closeKey = key;
+    clearTimeout(closeTimer);
+    if (!at) return;
+    const left = at - serverNow();
+    if (left <= 0) return; // 이미 지났으면 render 가 마감 화면으로 그린다
+    closeTimer = setTimeout(() => {
+      if (!state || `${state.program}|${state.step}|${state.payload && state.payload.closeAt}` !== key) return;
+      if (closeFlush) { closeFlush(); closeFlush = null; }
+      drawnRev = -1;
+      render();
+      poll();
+    }, left + 30);
+  }
+
+  // ── 7-b. 남은 시간 띠 (#timer): 응답 중 남은 초 + 줄어드는 막대, 마감 뒤 결과 공개까지 ──
+  // 10초 멈추기는 시간이 보이면 게임이 안 되므로 숨긴다. 운세 뽑기(문제 0)는 마감 · 결과가 없어 뺀다
+  function drawTimer(v) {
+    const el = $('timer');
+    const hide = () => { el.className = 'timer hidden'; el.innerHTML = ''; };
+    if (!v || !v.payload || v.program === 'lobby' || v.program === 'end' || v.program === 'lucky' || v.program === 'talk') return hide();
+    if (v.program === 'fortune' && v.step === 0) return hide();
+    const p = v.payload;
+    const now = serverNow();
+    if (v.phase === 'open' && p.closeAt && !(p.startAt && now < p.startAt)) {
+      if (v.program === 'game_ten') return hide();
+      const total = p.closeAt - (p.startAt || v.phaseAt || p.closeAt);
+      const left = Math.max(0, p.closeAt - now);
+      const pct = total > 0 ? Math.min(100, left / total * 100) : 0;
+      el.className = 'timer' + (left <= 5000 ? ' hurry' : '');
+      el.innerHTML = `<span>⏱ 남은 시간 <b>${Math.ceil(left / 1000)}</b>초</span><div class="timer-bar"><div style="width:${pct}%"></div></div>`;
+      return;
+    }
+    if (v.phase === 'closed') {
+      const left = p.resultAt ? p.resultAt - now : 0;
+      el.className = 'timer wait';
+      el.innerHTML = left > 0 ? `<span>🏆 결과 공개까지 <b>${Math.ceil(left / 1000)}</b>초</span>` : '<span>🏆 결과를 모으는 중…</span>';
+      return;
+    }
+    hide();
+  }
+  setInterval(() => {
+    if (!state || !team || !nick || nickEdit) return;
+    // 자동 마감 시각이 지났는데 아직 마감 화면을 안 그렸으면 (타이머가 밀린 경우) 지금 그린다
+    const v = viewOf(state);
+    if (v.localClosed && !drawnLocalClosed && countdownLeft(state) <= 0) {
+      if (closeFlush) { closeFlush(); closeFlush = null; }
+      drawnRev = -1;
+      render();
+      return;
+    }
+    drawTimer(v);
+  }, 250);
 
   // ── 7-0. «이렇게 해요» 안내 (js/howto.js): 대기(문제 표시) 땐 카드, 응답 중엔 한 줄 ──
   function drawHowTo(s) {
     const box = $('howto');
     const h = s && window.HowTo && window.HowTo[s.program];
     const pick = v => (typeof v === 'function' ? v(games) : v);
-    if (!h || !team) { box.className = 'howto hidden'; box.innerHTML = ''; return; }
+    // 짝꿍 찾기(운세 문제 1)는 화면 안에 미션 안내가 있어 위쪽 카드를 숨긴다
+    if (!h || !team || (s.program === 'fortune' && s.step === 1)) { box.className = 'howto hidden'; box.innerHTML = ''; return; }
     if (s.phase === 'ready' && h.steps) {
       box.className = 'howto howto-card';
       box.innerHTML = '<p class="howto-title">📖 이렇게 해요</p><ol>' + pick(h.steps).map(t => `<li>${t}</li>`).join('') + '</ol>';
@@ -348,7 +422,7 @@ window.Games = window.Games || {};
   let flashTimer = null;
   function drawPhase(s) {
     const strip = $('phase-strip');
-    const plain = !s || s.program === 'end';
+    const plain = !s || s.program === 'end' || s.program === 'talk';
     const phase = plain ? '' : (s.program === 'lobby' ? 'ready' : s.phase);
     document.body.className = phase ? `ph-${phase}` : '';
     strip.classList.toggle('hidden', !phase);
@@ -360,7 +434,7 @@ window.Games = window.Games || {};
     const now = { program: s.program, step: s.step, phase: s.phase };
     const changed = lastSeen && (lastSeen.program !== now.program || lastSeen.step !== now.step || lastSeen.phase !== now.phase);
     lastSeen = now;
-    if (!changed || !FLASH[s.phase] || s.program === 'lobby' || s.program === 'end' || s.program === 'lucky') return;
+    if (!changed || !FLASH[s.phase] || s.program === 'lobby' || s.program === 'end' || s.program === 'lucky' || s.program === 'talk') return;
     // 카운트다운이 있으면 «시작!» 은 카운트다운이 끝날 때 띄운다
     if (s.phase === 'open' && countdownLeft(s) > 0) return;
     showFlash(s.phase, s.program);
@@ -390,8 +464,12 @@ window.Games = window.Games || {};
     if (cdKey === key && cdTimer) return; // 이미 세는 중
     cdKey = key;
     clearInterval(cdTimer);
-    main.innerHTML = `<div class="countdown"><p class="cd-title">${esc(names[s.program] || '')}</p>
-      <p class="cd-num" id="cd-num"></p><p class="cd-sub">다 같이 시작해요! 화면을 보고 기다려 주세요</p></div>`;
+    // 문제 · 보기 · 사진은 넣지 않는다. 게임이 countdownInfo 를 주면 그것만 (짝꿍 미션 카드)
+    const mod = window.Games[s.program];
+    const info = mod && mod.countdownInfo ? mod.countdownInfo(s, ctx) : '';
+    const cdTitle = s.program === 'fortune' ? (s.step === 1 ? '🚨 긴급 미션' : '운세 뽑기') : `${names[s.program] || ''}${s.step > 0 ? ` · 문제 ${s.step + 1}` : ''}`;
+    main.innerHTML = `<div class="countdown"><p class="cd-title">${esc(cdTitle)}</p>
+      <p class="cd-num" id="cd-num"></p><p class="cd-sub">다 같이 시작해요! 화면을 보고 기다려 주세요</p>${info ? `<div class="cd-info">${info}</div>` : ''}</div>`;
     const tick = () => {
       const left = countdownLeft(state);
       const numEl = document.getElementById('cd-num');
@@ -425,15 +503,19 @@ window.Games = window.Games || {};
   // github.io 는 다른 페이지와 저장 공간을 같이 쓰므로 우리 키 이름만 골라 지운다
   const ANSWER_KEY = {
     vote: 'ans_vote_', game_quiz: 'quiz_', game_zoom: 'zoom_', game_ten: 'ten_',
-    game_reaction: 'reaction_', game_shake: 'shake_', game_balance: 'balance_', game_price: 'price_'
+    game_reaction: 'reaction_', game_shake: 'shake_', game_balance: 'balance_', game_price: 'price_', fortune: 'match_'
   };
-  const OUR_KEYS = /^(ans_vote_|quiz_|zoom_|ten_|reaction_|shake_|balance_|price_|lucky_fx\||att\||fortune_id$|queue$)/;
+  const OUR_KEYS = /^(ans_vote_|quiz_|zoom_|ten_|reaction_|shake_|balance_|price_|match_|lucky_fx\||att\||fortune_id$|queue$|team$|nick$|joined$)/;
   function resetStoredAnswers(s) {
     const st = Api.store;
     const epoch = s.epoch || 0;
     const seenEpoch = st.get('epoch');
+    // 전체 리셋(2026-12-14): 답 · 운세 · 대기열에 더해 팀 · 이름도 지우고 팀 고르기 첫 화면으로
     if (seenEpoch !== null && seenEpoch !== epoch) {
       st.keys().filter(k => OUR_KEYS.test(k)).forEach(k => st.del(k));
+      team = null;
+      nick = null;
+      nickEdit = false;
       drawnRev = -1; // 화면도 새로 그린다
     }
     if (seenEpoch !== epoch) st.set('epoch', epoch);
@@ -478,6 +560,12 @@ window.Games = window.Games || {};
         closeFlush();
         closeFlush = null;
       }
+      // 이미 자동 마감으로 마감 화면을 그렸으면, 서버가 closed 로 바뀐 것만으로는 다시 그리지 않는다
+      if (state && drawnLocalClosed && s.phase === 'closed' && state.program === s.program && state.step === s.step &&
+          JSON.stringify(s.payload) === JSON.stringify(Object.assign({}, state.payload, { resultAt: s.payload.resultAt }))) {
+        state = s;
+        drawnRev = s.rev;
+      }
       const liveChanged = state && JSON.stringify(s.live) !== JSON.stringify(state.live);
       state = s;
       if (s.rev !== drawnRev) render();
@@ -487,7 +575,9 @@ window.Games = window.Games || {};
     }
     drawHead();
     if (pollAgain) { pollAgain = false; timer = setTimeout(poll, 0); return; }
-    timer = setTimeout(poll, pollMs + (Math.random() * 2 - 1) * jitter);
+    // 마감 뒤 결과를 기다리는 동안은 1.5초마다 (결과가 빨리 뜨게)
+    const waiting = state && viewOf(state).phase === 'closed';
+    timer = setTimeout(poll, waiting ? Math.min(1500, pollMs) : pollMs + (Math.random() * 2 - 1) * jitter);
   }
   // 화면이 다시 켜지면 기다리지 않고 바로 조회
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') poll(); });

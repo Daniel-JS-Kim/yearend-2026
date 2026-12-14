@@ -229,9 +229,11 @@ check('비밀번호 틀리면 거절', post({ a: 'agg', key: 'wrong', program: '
 check('비밀번호 없으면 거절', post({ a: 'reset', scope: 'all' }).reason, 'auth');
 admin('reset', { scope: 'all' });
 g = admin('agg', { program: 'game_quiz', step: 0 });
-check('전체 초기화: 점수 0 · 뽑기 0 · 기기 남음', [g.totals[1], g.drawCount, g.devicesByTeam[1]], [0, 0, 2]);
-check('전체 초기화: 상태 lobby', get('state').program, 'lobby');
-check('전체 초기화: epoch 증가', JSON.parse(cache.state).epoch, 1);
+check('전체 리셋: 점수 0 · 뽑기 0 · 참가자까지 지움', [g.totals[1], g.drawCount, JSON.stringify(g.devicesByTeam)], [0, 0, '{}']);
+check('전체 리셋: 상태 lobby', get('state').program, 'lobby');
+check('전체 리셋: epoch · devEpoch 둘 다 증가', [JSON.parse(cache.state).epoch, JSON.parse(cache.state).devEpoch], [1, 1]);
+['tabA', 'tabB'].forEach(d => post({ a: 'join', device_id: d, team: 1 }));
+post({ a: 'join', device_id: 'tabC', team: 3 });
 admin('admin_set', { program: 'game_quiz', step: 0, phase: 'open' });
 cache['r|0|game_quiz|0|tabA'] = JSON.stringify({ ts: 1, device_id: 'tabA', team: 1, program: 'game_quiz', step: 0, value: 1, extra: { choice: 1 } }); // 초기화 전 캐시 응답이 남은 경우
 check('초기화 전 캐시 응답은 무시', admin('agg', { program: 'game_quiz', step: 0 }).responses.length, 0);
@@ -240,13 +242,59 @@ admin('reset', { scope: 'load' });
 check('부하 시험 기기만 지움', admin('agg', { program: 'lobby', step: 0 }).devicesByTeam, { 1: 2, 3: 1 });
 admin('reset', { scope: 'devices' });
 check('접속 기기 목록 비우기', admin('agg', { program: 'lobby', step: 0 }).devicesByTeam, {});
-check('비우면 devEpoch 증가', get('state').devEpoch, 1);
+check('비우면 devEpoch 증가', get('state').devEpoch, 2);
 admin('admin_set', { program: 'vote', step: 0, phase: 'ready' });
-check('상태를 바꿔도 devEpoch 유지', get('state').devEpoch, 1);
+check('상태를 바꿔도 devEpoch 유지', get('state').devEpoch, 2);
 admin('reset', { scope: 'all' });
-check('전체 초기화해도 devEpoch 유지', get('state').devEpoch, 1);
+check('전체 리셋하면 devEpoch 증가', get('state').devEpoch, 3);
 delete cache.state;
-check('캐시 비어도 시트에서 devEpoch 복구', get('state').devEpoch, 1);
+check('캐시 비어도 시트에서 devEpoch 복구', get('state').devEpoch, 3);
+
+// ── 자동 진행 (2026-12-14): 시작 · 자동 마감 · 결과 자동 공개 시각 ──────────────
+console.log(`\n[8] 자동 진행 | ${now()}`);
+['tabA', 'tabB'].forEach(d => post({ a: 'join', device_id: d, team: 1 }));
+post({ a: 'join', device_id: 'tabC', team: 3 });
+admin('admin_set', { program: 'game_quiz', step: 0, phase: 'ready' });
+let t0 = Date.now();
+st = admin('admin_set', { program: 'game_quiz', step: 0, phase: 'open', countdownMs: 10000, openMs: 15000 });
+check('10초 카운트다운 허용 · closeAt = startAt + 15초', [Math.abs(st.payload.startAt - (t0 + 10000)) < 200, st.payload.closeAt - st.payload.startAt], [true, 15000]);
+const keepPl = Object.assign({}, st.payload);
+st = admin('admin_set', { program: 'game_quiz', step: 0, phase: 'open', payload: keepPl, countdownMs: 10000, openMs: 15000 });
+check('이미 열려 있으면 다시 안 정함', [st.payload.startAt, st.payload.closeAt], [keepPl.startAt, keepPl.closeAt]);
+admin('admin_set', { program: 'game_quiz', step: 1, phase: 'ready' });
+t0 = Date.now();
+st = admin('admin_set', { program: 'game_quiz', step: 1, phase: 'open', openMs: 15000 });
+check('카운트다운 없으면 지금부터 15초', [st.payload.startAt, Math.abs(st.payload.closeAt - (t0 + 15000)) < 200], [undefined, true]);
+let cs = JSON.parse(cache.state); cs.payload.closeAt = Date.now() - 11000; cache.state = JSON.stringify(cs);
+check('closeAt + 10초 뒤 제출 거절', sub('tabA', 1, 'game_quiz', 1, 2, { choice: 2 }).reason, 'closed');
+cs = JSON.parse(cache.state); cs.payload.closeAt = Date.now() - 5000; cache.state = JSON.stringify(cs);
+check('closeAt 직후(10초 안)는 받음', sub('tabA', 1, 'game_quiz', 1, 2, { choice: 2 }).ok, true);
+t0 = Date.now();
+st = admin('admin_set', { program: 'game_quiz', step: 1, phase: 'closed', payload: cs.payload, resultWaitMs: 3000 });
+check('resultAt = 마감 + 3초', Math.abs(st.payload.resultAt - (t0 + 3000)) < 200, true);
+admin('admin_set', { program: 'game_quiz', step: 2, phase: 'open' });
+check('결과 대기 20초 같은 큰 값은 무시', admin('admin_set', { program: 'game_quiz', step: 2, phase: 'closed', resultWaitMs: 20000 }).payload.resultAt, undefined);
+admin('admin_set', { program: 'fortune', step: 0, phase: 'open' });
+st = admin('admin_set', { program: 'fortune', step: 1, phase: 'open', countdownMs: 10000, openMs: 120000 });
+check('open → 다음 문제 open 에서도 시각을 정함', [typeof st.payload.startAt, st.payload.closeAt - st.payload.startAt], ['number', 120000]);
+check('talk 프로그램 허용', admin('admin_set', { program: 'talk', step: 2, phase: 'ready', payload: { order: [1, 0, 2] } }).payload.order, [1, 0, 2]);
+
+// ── 짝꿍 찾기 (2026-12-14): 명단의 운세 번호 · 이름 판정 ─────────────────
+console.log(`\n[9] 짝꿍 찾기 | ${now()}`);
+post({ a: 'join', device_id: 'tabA', team: 1, nick: '홍길동' });
+post({ a: 'join', device_id: 'tabB', team: 1, nick: '김철수' });
+post({ a: 'join', device_id: 'tabC', team: 3, nick: '이영희' });
+const fidA = post({ a: 'draw', device_id: 'tabA' }).fortune_id;
+const rost = admin('roster', {}).devices;
+check('명단에 뽑은 운세 번호(fid), 안 뽑았으면 null', [rost.find(d => d.device === 'tabA').fid, rost.find(d => d.device === 'tabB').fid], [fidA, null]);
+admin('admin_set', { program: 'fortune', step: 1, phase: 'open', payload: { pairs: { tabA: { p: 'tabB' }, tabB: { p: 'tabA' }, tabC: { p: 'tabA' } } } });
+sub('tabA', 1, 'fortune', 1, 12.3, { name: '김 철수' });
+sub('tabB', 1, 'fortune', 1, 8, { name: '아무개' });
+check('짝꿍: 이름 없으면 거절', sub('tabC', 3, 'fortune', 1, 5, {}).reason, 'invalid');
+check('짝꿍: 이름 21자 이상 거절', sub('tabC', 3, 'fortune', 1, 5, { name: '가'.repeat(21) }).reason, 'invalid');
+const gm = admin('agg', { program: 'fortune', step: 1 });
+check('짝꿍 판정: 띄어쓰기 달라도 정답 · 다른 사람은 오답', gm.responses.map(r => `${r.device}:${r.correct}`).sort(), ['tabA:true', 'tabB:false']);
+
 // ── 추첨 (2026-12-13): 명단 · lucky 프로그램 허용 ─────────────────
 console.log(`\n[추첨] | ${now()}`);
 post({ a: 'join', device_id: 'rost1', team: 2, nick: '명단' });

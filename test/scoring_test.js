@@ -195,4 +195,55 @@ const tb = S.tallyBalance([
 ], 3);
 check('밸런스 집계: 전체 · 조별', [tb.countA, tb.countB, tb.byTeam.map(r => `${r.team}:${r.a}/${r.b}`).join(' ')], [4, 2, '1:2/0 2:1/1 3:0/1']);
 
+// ── 2026-12-14: 팀 이름 · 소회 순서 · 이름 해시 · 짝꿍 · 짝꿍 찾기 순위 · 진행 단계 ─────────
+console.log(`\n[14] 팀 · 소회 순서 · 짝꿍 | ${now()}`);
+check('팀 이름: 목록에서 · 없으면 «n팀»', [S.teamName({ teams: ['가팀', '나팀'] }, 2), S.teamName({ teams: ['가팀'] }, 3), S.teamName({}, 4)], ['나팀', '3팀', '4팀']);
+const T4 = ['A', 'B', 'C', 'D'];
+check('소회 순서: 순열이면 그 순서', S.talkOrder(T4, [2, 0, 3, 1]), ['C', 'A', 'D', 'B']);
+check('소회 순서: order 없으면 그대로', S.talkOrder(T4, undefined), T4);
+check('소회 순서: 길이 다르면 그대로', S.talkOrder(T4, [0, 1, 2]), T4);
+check('소회 순서: 중복 번호면 그대로', S.talkOrder(T4, [0, 0, 1, 2]), T4);
+const sh = S.shuffledIndexes(8);
+check('섞기 결과는 0..n-1 순열', sh.slice().sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6, 7]);
+check('rand 고정(0)이면 [1,2,3,0]', S.shuffledIndexes(4, () => 0), [1, 2, 3, 0]);
+check('이름 해시: 띄어쓰기 · 대소문자 무시', [S.nameHash('홍 길동') === S.nameHash('홍길동'), S.nameHash('Kim Jae') === S.nameHash('kimjae'), S.nameHash('홍길동') === S.nameHash('홍길순')], [true, true, false]);
+check('이름 해시: 16진 8자리', /^[0-9a-f]{8}$/.test(S.nameHash('누구')), true);
+
+const people = n => Array.from({ length: n }, (_, i) => ({ device: 'p' + i, team: (i % 5) + 1, nick: '사람' + i, fid: i + 1 }));
+const sameLinks = (P, pairs) => P.filter(x => { const q = P.find(y => y.device === pairs[x.device].p); return q.team === x.team; }).length;
+const p10 = people(10), m10 = S.makePairs(p10);
+check('10명: 모두 서로 짝', p10.every(x => m10[m10[x.device].p].p === x.device && m10[x.device].p !== x.device), true);
+check('10명: 같은 팀 짝 0', sameLinks(p10, m10), 0);
+check('짝 정보: 상대 운세 번호 · 이름 해시', (() => { const q = p10.find(y => y.device === m10.p0.p); return [m10.p0.f === q.fid, m10.p0.h === S.nameHash(q.nick)]; })(), [true, true]);
+const p7 = people(7), m7 = S.makePairs(p7);
+const mutual = p7.filter(x => m7[m7[x.device].p].p === x.device).length;
+const inCycle = p7.filter(x => m7[m7[m7[x.device].p].p].p === x.device && m7[m7[x.device].p].p !== x.device).length;
+check('7명: 4명 서로 짝 + 3명 순환', [Object.keys(m7).length, mutual, inCycle], [7, 4, 3]);
+const m3 = S.makePairs(people(3));
+check('3명: 순환 A→B→C→A', ['p0', 'p1', 'p2'].every(d => m3[m3[m3[d].p].p].p === d && m3[d].p !== d), true);
+const m2 = S.makePairs(people(2));
+check('2명: 서로 짝', [m2.p0.p, m2.p1.p], ['p1', 'p0']);
+check('1명 · 0명: 짝 없음', [S.makePairs(people(1)), S.makePairs([])], [{}, {}]);
+// 한 팀이 절반을 넘으면(6명 중 4명이 1팀) 같은 팀 연결이 생길 수밖에 없다: 최소는 1팀끼리 한 쌍(2개)
+const skew = [1, 1, 1, 1, 2, 3].map((t, i) => ({ device: 's' + i, team: t, nick: 'x' + i, fid: null }));
+check('한 팀이 절반 넘을 때 같은 팀 연결 최소(2)', sameLinks(skew, S.makePairs(skew)), 2);
+
+// 짝꿍 찾기 결과: 팀 성공률 · 개인 순위(찾은 사람만, 빠른 순)
+const mr = [
+  { device: 'a', team: 1, nick: '가', value: 20.5, correct: true }, { device: 'b', team: 1, nick: '나', value: 0, correct: false },
+  { device: 'c', team: 2, nick: '다', value: 12.1, correct: true }, { device: 'd', team: 2, nick: '라', value: 30, correct: true }
+];
+check('짝꿍 찾기 팀 순위: 찾은 비율', brief(S.scoreGame('match', mr).ranks), ['2:100:1:10', '1:50:2:7']);
+check('짝꿍 찾기 개인 순위: 찾은 사람만 빠른 순', S.personalRanks('match', mr).top.map(r => `${r.rank}:${r.nick}:${r.record}`), ['1:다:12.1', '2:가:20.5', '3:라:30']);
+check('짝꿍 찾기: 개인 최고 기록 표시 없음', S.scoreGame('match', mr).best, null);
+
+check('진행 단계', [
+  S.flowStage({ phase: 'ready', payload: {} }, 0),
+  S.flowStage({ phase: 'open', payload: { startAt: 100, closeAt: 200 } }, 50),
+  S.flowStage({ phase: 'open', payload: { startAt: 100, closeAt: 200 } }, 150),
+  S.flowStage({ phase: 'open', payload: { startAt: 100, closeAt: 200 } }, 200),
+  S.flowStage({ phase: 'open', payload: {} }, 999),
+  S.flowStage({ phase: 'closed', payload: {} }, 0)
+], ['none', 'countdown', 'open', 'closed', 'open', 'closed']);
+
 console.log(`\n결과 | 일치 ${pass}건, 불일치 ${fail}건 | ${now()}`);

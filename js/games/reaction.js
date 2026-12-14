@@ -1,84 +1,82 @@
 // 반응 속도 (설계 문서 7-3)
-// «준비» 뒤 1.5~4초 무작위로 기다렸다 초록색. 초록이 그려진 다음 프레임부터 pointerdown 까지 잰다.
-// 초록 전에 누르면 «너무 빨랐습니다» 후 다시 (이 시도는 횟수에 안 셈).
-// 제대로 잰 기회는 두 번이고, 잴 때마다 지금까지의 좋은 기록을 보낸다(서버는 마지막 것만 집계).
+// 2026-12-14: 진행자가 응답을 열 때 payload.goMs(2~4.5초)를 정한다. 카운트다운 끝(startAt) + goMs 에
+// 모든 휴대폰이 동시에 빨강 → 초록. 초록이 그려진 다음 프레임부터 pointerdown 까지 잰다.
+// 초록 전에 누르면 «너무 빨라요!» 만 띄우고 계속 기다린다(기회 안 줄어듦). 기회는 한 번, 저장 { ms }.
+// 기록한 뒤엔 숨기고 «다 같이 공개», 마감(자동 마감 포함) 때 모두 같이 «종료!» + 내 기록.
 (function () {
   window.Games = window.Games || {};
   window.AdminGames = window.AdminGames || {};
-  const TRIES = 2;
-  let waitTimer = null;
+  let goTimer = null;
+
+  // 저장값 읽기: 새 형식 { ms }, 옛 형식 { tries: [...] } 도 읽는다
+  const msOf = saved => {
+    if (!saved) return null;
+    if (typeof saved.ms === 'number') return saved.ms;
+    if (Array.isArray(saved.tries) && saved.tries.length) return Math.min.apply(null, saved.tries);
+    return null;
+  };
 
   // ── 참석자 화면 ───────────────────────────────────────────
   window.Games.game_reaction = {
     render(el, s, ctx) {
-      clearTimeout(waitTimer);
+      clearTimeout(goTimer);
       const key = `reaction_${s.step}`;
-      const saved = ctx.Api.store.get(key) || { tries: [] }; // 잰 기록(ms) 목록
-      const best = () => saved.tries.length ? Math.min.apply(null, saved.tries) : null;
+      const mine = msOf(ctx.Api.store.get(key));
       const title = '<p class="p-title">반응 속도</p>';
-      const triesText = () => saved.tries.map((t, i) => `${i + 1}회: ${t}ms`).join(' · ');
 
       if (s.phase === 'result') {
-        el.innerHTML = title + (best() !== null ? `<p class="p-sub">내 기록: <b>${best()}ms</b></p>` : '') +
-          '<p class="p-sub">조 기록 = 평균(ms), 작을수록 좋음</p>' + ctx.resultTable(s.payload.result, 'ms');
+        el.innerHTML = title + (mine !== null ? `<p class="p-sub">내 기록: <b>${mine}ms</b></p>` : '') +
+          '<p class="p-sub">팀 기록 = 평균(ms), 작을수록 좋음</p>' + ctx.resultTable(s.payload.result, 'ms');
         return;
       }
-      if (s.phase !== 'open' || saved.tries.length >= TRIES) {
-        // 방법 설명은 위쪽 «이렇게 해요» 카드(js/howto.js)가 맡는다
-        let msg = s.phase === 'ready' ? '곧 시작합니다' : '마감되었습니다';
-        if (saved.tries.length >= TRIES) msg = `내 기록: <b>${best()}ms</b><br>${triesText()}`;
-        el.innerHTML = title + `<p class="p-sub">${msg}</p><div id="toast" class="hidden"></div>`;
+      if (s.phase === 'ready') {
+        el.innerHTML = title + (window.Demo ? Demo.html('game_reaction') : '') + '<p class="p-sub" style="text-align:center">곧 다 같이 시작합니다</p>';
+        return;
+      }
+      if (s.phase === 'closed') {
+        el.innerHTML = title + '<p class="p-big">종료!</p>' +
+          (mine !== null ? `<p class="p-big" style="font-size:24px">내 기록 ${mine}ms</p>` : '<p class="p-sub" style="text-align:center">기록이 없어요</p>');
+        return;
+      }
+      if (mine !== null) {
+        el.innerHTML = title + '<div class="wait-card">⏳ 기록했어요!<br>모두 끝나면 다 같이 공개해요</div>';
         return;
       }
 
-      // 응답 중: 패드 하나로 준비 → 대기 → 초록 → 기록
-      el.innerHTML = title + `<p class="p-sub" id="info">기회 ${TRIES - saved.tries.length}번 남음 ${saved.tries.length ? '· ' + triesText() : ''}</p>
-        <div class="pad" id="pad">준비</div><div id="toast" class="hidden"></div>`;
+      // 응답 중: 빨간 패드로 기다리다가 goAt(서버 시각)에 모두 같이 초록
+      el.innerHTML = title + '<p class="p-sub" id="info">초록색이 되는 순간 누르세요. 기회는 한 번!</p>' +
+        '<div class="pad waiting" id="pad">기다리세요…</div><div id="toast" class="hidden"></div>';
       const pad = el.querySelector('#pad');
-      let mode = 'idle'; // idle → waiting → green
+      const info = el.querySelector('#info');
+      const p = s.payload || {};
+      const goAt = (p.startAt || ctx.serverNow()) + (p.goMs || 2500);
+      let mode = 'waiting'; // waiting → green → done
       let t0 = 0;
+      goTimer = setTimeout(() => {
+        if (!pad.isConnected) return;
+        requestAnimationFrame(() => {
+          pad.className = 'pad green';
+          pad.textContent = '지금!';
+          // 초록이 화면에 그려진 다음 프레임부터 잰다
+          requestAnimationFrame(() => { t0 = performance.now(); mode = 'green'; });
+        });
+      }, Math.max(0, goAt - ctx.serverNow()));
 
       pad.addEventListener('pointerdown', e => {
         const now = performance.now();
         e.preventDefault();
-        if (mode === 'idle') {
-          mode = 'waiting';
-          pad.className = 'pad waiting';
-          pad.textContent = '초록색이 되면 누르세요';
-          waitTimer = setTimeout(() => {
-            requestAnimationFrame(() => {
-              pad.className = 'pad green';
-              pad.textContent = '지금!';
-              // 초록이 화면에 그려진 다음 프레임부터 잰다
-              requestAnimationFrame(() => { t0 = performance.now(); mode = 'green'; });
-            });
-          }, 1500 + Math.random() * 2500);
-          return;
-        }
         if (mode === 'waiting') {
-          clearTimeout(waitTimer);
-          mode = 'idle';
-          pad.className = 'pad early';
-          pad.textContent = '너무 빨랐습니다! 다시 준비';
+          info.innerHTML = '<b>너무 빨라요!</b> 초록이 될 때까지 기다려요';
+          pad.classList.add('early');
+          setTimeout(() => pad.classList.remove('early'), 400);
           return;
         }
-        if (mode === 'green') {
-          const ms = Math.round(now - t0);
-          saved.tries.push(ms);
-          ctx.Api.store.set(key, saved);
-          ctx.submit(best(), { tries: saved.tries });
-          if (saved.tries.length >= TRIES) {
-            el.querySelector('#info').innerHTML = `내 기록: <b>${best()}ms</b> · ${triesText()}`;
-            pad.className = 'pad';
-            pad.textContent = `${ms}ms · 끝`;
-            mode = 'done';
-            return;
-          }
-          mode = 'idle';
-          pad.className = 'pad';
-          pad.textContent = `${ms}ms · 한 번 더 (준비)`;
-          el.querySelector('#info').textContent = `기회 ${TRIES - saved.tries.length}번 남음 · ${triesText()}`;
-        }
+        if (mode !== 'green') return;
+        mode = 'done';
+        const ms = Math.round(now - t0);
+        ctx.Api.store.set(key, { ms });
+        ctx.submit(ms, {});
+        el.innerHTML = title + '<div class="wait-card">⏳ 기록했어요!<br>모두 끝나면 다 같이 공개해요</div><div id="toast" class="hidden"></div>';
       });
     }
   };
@@ -87,7 +85,8 @@
   window.AdminGames.game_reaction = {
     draw(s, agg) {
       const v = agg.responses.map(r => r.value).sort((a, b) => a - b);
-      return `<div class="panel"><h2>반응 속도</h2><p class="now">${v.length}명 기록</p>` +
+      const go = s.payload && s.payload.goMs ? ` · 초록은 시작 ${(s.payload.goMs / 1000).toFixed(1)}초 뒤` : '';
+      return `<div class="panel"><h2>반응 속도${go}</h2><p class="now">${v.length}명 기록</p>` +
         (v.length ? `<p class="now-sub">지금 최고 ${Number(v[0]) || 0}ms</p>` : '') + '</div>';
     }
   };

@@ -34,6 +34,10 @@
   async function loadData() {
     const get = p => fetch(p, { cache: 'no-cache' }).then(r => r.json());
     data.config = await get('data/config.json');
+    // 팀 목록 (2026-12-14): teams 가 있으면 팀 수는 그 길이, 팀별 소회 순서 목록(talkTeams)이 없으면 같은 목록
+    const c = data.config;
+    if (Array.isArray(c.teams) && c.teams.length) c.teamCount = c.teams.length;
+    if (!Array.isArray(c.talkTeams) || !c.talkTeams.length) c.talkTeams = c.teams || Array.from({ length: c.teamCount || 0 }, (_, i) => `${i + 1}팀`);
     data.games = await get('data/games.json');
     if (MOCK) {
       data.answers = await get('data/answers_mock.json');
@@ -65,7 +69,7 @@
     join(b) {
       const devices = M.read('devices') || {};
       const prev = devices[b.device_id];
-      const nick = typeof b.nick === 'string' ? Array.from(b.nick.trim()).slice(0, 10).join('') : '';
+      const nick = typeof b.nick === 'string' ? Array.from(b.nick.replace(/[\u0000-\u001f\u007f]/g, '').trim().replace(/^[=+\-@]+/, '').trim()).slice(0, 10).join('') : '';
       devices[b.device_id] = { team: b.team, nick, joined_at: prev ? prev.joined_at : Date.now(), last_join_at: Date.now() };
       M.write('devices', devices);
       return { ok: true };
@@ -75,6 +79,8 @@
       const same = s.program === b.program && s.step === b.step;
       const lateOk = s.phase === 'closed' && Date.now() - s.phaseAt <= data.config.lateAcceptMs;
       if (!same || !(s.phase === 'open' || lateOk)) return { ok: false, reason: 'closed' };
+      // 자동 마감 시각이 지나고 10초가 넘으면 거절 (실제 서버와 같게)
+      if (s.payload && s.payload.closeAt && Date.now() > s.payload.closeAt + data.config.lateAcceptMs) return { ok: false, reason: 'closed' };
       // 같은 기기 · 같은 문제는 마지막 것만 남긴다
       const resp = M.read('responses') || {};
       resp[`${b.program}|${b.step}|${b.device_id}`] = { ts: Date.now(), device_id: b.device_id, team: b.team, program: b.program, step: b.step, value: b.value, extra: b.extra || {} };
@@ -96,8 +102,16 @@
         cleared: Object.assign({}, s.cleared)
       };
       if (b.clearedKey) next.cleared[b.clearedKey] = Date.now();
-      const cd = Number(b.countdownMs || 0);
-      if (b.phase === 'open' && s.phase !== 'open' && cd > 0 && cd <= 10000) next.payload.startAt = Date.now() + cd;
+      // 시작 · 자동 마감 · 결과 자동 공개 시각 (실제 서버 adminSetLocked 와 같게)
+      const now = Date.now();
+      const cd = Number(b.countdownMs || 0), openMs = Number(b.openMs || 0), waitMs = Number(b.resultWaitMs || 0);
+      if (b.phase === 'open' && (s.phase !== 'open' || moved)) {
+        const useCd = cd > 0 && cd <= 10000;
+        const start = now + (useCd ? cd : 0);
+        if (useCd) next.payload.startAt = start;
+        if (openMs > 0 && openMs <= 600000) next.payload.closeAt = start + openMs;
+      }
+      if (b.phase === 'closed' && (s.phase !== 'closed' || moved) && waitMs > 0 && waitMs <= 15000) next.payload.resultAt = now + waitMs;
       // 결과 공개: 문제별 점수를 덮어쓰고(두 번 눌러도 한 번만 반영) 누적 점수를 붙인다
       if (b.phase === 'result' && next.payload.result) {
         if (next.payload.result.ranks) {
@@ -125,24 +139,33 @@
       let answerItems;
       if (Array.isArray(answer)) { answerItems = answer.map(Number); answer = answerItems.reduce((s, x) => s + x, 0); }
       // 실제 서버와 같게: 등록된 기기만, 다시 하기로 지운 시각 이후 응답만
-      const clearedAt = (mockServer.state().cleared || {})[`${b.program}|${b.step}`] || 0;
+      const cur = mockServer.state();
+      const clearedAt = (cur.cleared || {})[`${b.program}|${b.step}`] || 0;
+      // 짝꿍 찾기 판정 (실제 서버와 같게)
+      const pairs = (b.program === 'fortune' && Number(b.step) === 1 && cur.program === 'fortune' && cur.payload) ? cur.payload.pairs : null;
       const responses = Object.keys(resp).map(k => resp[k])
         .filter(r => r.program === b.program && r.step === b.step && devices[r.device_id] && r.ts >= clearedAt)
         .map(r => {
           const row = { device: r.device_id, team: r.team, nick: (devices[r.device_id] || {}).nick || '', ts: r.ts, value: r.value, extra: r.extra };
           if (answer !== undefined && b.program === 'game_price') row.error = Math.abs(r.value - answer);
           else if (answer !== undefined) row.correct = r.extra.choice === answer;
+          if (pairs) {
+            const k2 = Scoring.nameKey(r.extra && r.extra.name);
+            row.correct = !!pairs[r.device_id] && k2 !== '' && k2 === Scoring.nameKey((devices[pairs[r.device_id].p] || {}).nick);
+          }
           return row;
         });
       return { devicesByTeam, activeByTeam, responses, answer, answerItems, totals: mockTotals(), drawCount: Object.keys(M.read('draws') || {}).length };
     },
-    // 운세 뽑기: 같은 기기는 처음 문구, 아니면 아직 안 뽑힌 문구 중 하나(모두 뽑혔으면 전체에서)
-    // 추첨 명단 (실제 서버 roster 와 같게)
+    // 명단 (실제 서버 roster 와 같게): 팀 · 이름 · 접속 중 · 뽑은 운세 번호
     roster() {
       const devices = M.read('devices') || {};
       const hb = M.read('hb') || {};
-      return { ok: true, devices: Object.keys(devices).map(d => ({ device: d, team: devices[d].team, nick: devices[d].nick || '', active: Date.now() - (hb[d] || 0) <= 15000 })) };
+      const draws = M.read('draws') || {};
+      return { ok: true, devices: Object.keys(devices).map(d => ({ device: d, team: devices[d].team, nick: devices[d].nick || '',
+        active: Date.now() - (hb[d] || 0) <= 15000, fid: draws[d] ? draws[d].fortune_id : null })) };
     },
+    // 운세 뽑기: 같은 기기는 처음 문구, 아니면 아직 안 뽑힌 문구 중 하나(모두 뽑혔으면 전체에서)
     draw(b) {
       const draws = M.read('draws') || {};
       if (draws[b.device_id]) return { fortune_id: draws[b.device_id].fortune_id };
@@ -184,12 +207,12 @@
         M.write('state', st);
         return { ok: true };
       }
-      // 전체 초기화: 접속 기기 목록은 남긴다 (참석자 휴대폰은 조를 기억하고 있으므로)
-      ['responses', 'results', 'adjustments', 'draws', 'log'].forEach(k => localStorage.removeItem('mock_' + k));
+      // 전체 리셋 (실제 서버와 같게): 참가자까지 지우고 epoch · devEpoch 를 올린다
+      ['responses', 'results', 'adjustments', 'draws', 'log', 'devices'].forEach(k => localStorage.removeItem('mock_' + k));
       const s = mockDefaultState();
       const old = mockServer.state();
       s.rev = old.rev + 1;
-      s.devEpoch = old.devEpoch || 0;
+      s.devEpoch = (old.devEpoch || 0) + 1;
       s.epoch = (old.epoch || 0) + 1;
       M.write('state', s);
       return { ok: true };
