@@ -17,7 +17,7 @@
 
       if (s.phase === 'result') {
         el.innerHTML = title + (saved !== null ? `<p class="p-sub">내 기록: <b>${recText(saved)}</b></p>` : '') +
-          '<p class="p-sub">팀 기록 = 평균 오차(초), 작을수록 좋음</p>' + ctx.resultTable(s.payload.result, '초');
+          '<p class="p-sub">팀 기록 = 평균 오차(초), 작을수록 좋음</p>' + ctx.resultTable(s.payload.result, '초 차이');
         return;
       }
       if (s.phase === 'ready') {

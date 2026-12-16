@@ -39,7 +39,7 @@
     },
     fortune: {
       ready: () => '2027년 운세를 한 장씩 뽑아 볼게요. 카드를 잘 기억해 두세요!',
-      open: c => c.step === 2 ? '긴급 미션! 휴대폰에 나온 카드의 주인, 내 짝꿍을 찾아 이름을 적어 주세요. 짝꿍도 나를 찾고 있어요!'
+      open: c => c.step === 2 ? '긴급 미션! 휴대폰에 나온 카드의 주인, 내 짝꿍을 찾아 이름을 적어 주세요. 내 카드를 받은 사람도 나를 찾고 있어요!'
         : '«운세 뽑기» 를 눌러 카드를 뽑아 주세요. 다 뽑으면 긴급 미션이 시작됩니다!',
       closed: c => c.step === 2 ? '미션 종료! 몇 명이나 짝꿍을 찾았을까요?' : '모두 뽑으셨죠?',
       result: c => c.step === 2 ? `${c.missionText} ${c.top ? '팀별로는 ' + c.top + '!' : ''}` : '좋은 운세 많이 받으셨나요?'
@@ -126,6 +126,7 @@
     const tn = ctx.teamName || (t => `${t}팀`);
     const now = ctx.serverNow ? ctx.serverNow() : Date.now();
     const g = { phone: '', say: '', tip: TIP[p] || '', progress: null, next: null, where: '' };
+    if (p === 'fortune' && state.step === 1) g.tip = '짝을 못 찾는 사람이 있으면 같이 찾아 주세요. 120초가 지나면 자동 마감, 이름을 맞게 적어 두고 확인을 못 누른 사람도 찾은 것으로 쳐요.';
     const progNext = nextProg ? { label: `다음 프로그램: ${ctx.names[nextProg]} ▶`, kind: 'program', program: nextProg, enabled: true } : null;
 
     // 추첨: 순서표 밖. 끝나면 원래 순서로 돌아가는 버튼
@@ -222,8 +223,16 @@
     if (ctx.advancing) g.next = { label: '처리 중…', enabled: false };
     else if (p === 'lobby') g.next = progNext && Object.assign({}, progNext, { label: `첫 프로그램 시작: ${ctx.names[nextProg]} ▶` });
     else if (p === 'end') g.next = null;
-    // 운세: 뽑기를 연 뒤에는 긴급 미션으로
-    else if (p === 'fortune' && state.step === 0 && ph !== 'ready') g.next = { label: '🚨 긴급 미션 시작 · 짝꿍을 짓고 10초 카운트다운', kind: 'mission', enabled: true };
+    // 운세: 뽑기를 연 뒤에는 긴급 미션으로. 카운트다운 중엔 잠그고, 그 뒤엔 뽑은 수를 보이며 2명 미만이면 잠근다
+    else if (p === 'fortune' && state.step === 0 && ph === 'open' && startAt && startAt > now) {
+      g.next = { label: `⏳ 카운트다운 중 · ${Math.ceil((startAt - now) / 1000)}초 뒤 휴대폰에서 뽑기 시작`, kind: 'mission', enabled: false };
+    }
+    // 긴급 미션 준비 상태인데 짝이 없을 때(◀ ▶ · 추첨에서 돌아옴)도 같은 버튼
+    else if ((p === 'fortune' && state.step === 0 && ph !== 'ready') ||
+             (p === 'fortune' && state.step === 1 && ph === 'ready' && !(state.payload && state.payload.pairs))) {
+      const drawn = agg ? (agg.drawCount || 0) : 0;
+      g.next = { label: `🚨 긴급 미션 시작 · 운세 뽑은 ${drawn}명 / 접속 ${connected}명`, kind: 'mission', enabled: drawn >= 2 };
+    }
     else if (ph === 'ready') {
       g.next = { label: `▶ 시작 · ${cd ? `${cd}초 카운트다운 뒤 다 같이` : '바로'}${autoSec ? ` · ${autoSec}초 뒤 자동 마감` : ''}`, kind: 'stage', enabled: true };
     }
@@ -246,7 +255,9 @@
     }
     else if (ph === 'closed') {
       const rl = ctx.resultLeft ? ctx.resultLeft() : 0;
-      if (resultAt && ctx.auto) g.next = { label: rl > 0 ? `★ 결과 자동 공개까지 ${Math.ceil(rl / 1000)}초` : '★ 결과 공개 중…', kind: 'stage', enabled: false };
+      // 자동 공개가 2초 넘게 늦어지면 직접 누를 수 있게 켠다
+      if (resultAt && ctx.auto && now > resultAt + 2000) g.next = { label: '★ 결과 공개 · 자동 공개가 늦어져 직접 눌러 주세요', kind: 'stage', enabled: true };
+      else if (resultAt && ctx.auto) g.next = { label: rl > 0 ? `★ 결과 자동 공개까지 ${Math.ceil(rl / 1000)}초` : '★ 결과 공개 중…', kind: 'stage', enabled: false };
       else g.next = rl > 0
         ? { label: `★ 결과 공개 (${Math.ceil(rl / 1000)}초 뒤 · 늦게 온 답을 받는 중)`, kind: 'stage', enabled: false }
         : { label: '★ 결과 공개 · 휴대폰에 순위가 나와요', kind: 'stage', enabled: true };

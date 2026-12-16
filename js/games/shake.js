@@ -19,7 +19,7 @@
     if (onMotion) onMotion(e);
   });
 
-  // 센서 켜기: iOS 는 허용 창, 그 뒤 1초 안에 이벤트가 오는지 확인
+  // 센서 켜기: iOS 는 허용 창, 그 뒤 첫 이벤트가 오면 바로 (최대 1초 기다림)
   async function enableSensor() {
     if (typeof DeviceMotionEvent === 'undefined') return 'none';
     if (typeof DeviceMotionEvent.requestPermission === 'function') {
@@ -28,7 +28,11 @@
       if (res !== 'granted') return 'none';
     }
     const t = performance.now();
-    await new Promise(r => setTimeout(r, 1000));
+    await new Promise(r => {
+      const done = () => { window.removeEventListener('devicemotion', done); clearTimeout(limit); r(); };
+      const limit = setTimeout(done, 1000);
+      window.addEventListener('devicemotion', done);
+    });
     return lastMotion > t ? 'granted' : 'none';
   }
 

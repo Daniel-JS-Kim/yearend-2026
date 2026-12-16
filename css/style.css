@@ -68,6 +68,7 @@ button:disabled { opacity: .4; cursor: default; }
 .prog-list button.on { background: var(--ink); color: #fff; }
 .step-nav { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
 .step-nav button { min-height: 44px; flex: 0 0 auto; }
+#step-label { white-space: nowrap; font-size: 14px; text-align: center; }
 .now { font-size: 28px; font-weight: 800; margin: 0; }
 .now-sub { color: var(--muted); margin: 4px 0 16px; }
 .phase-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
@@ -324,10 +325,10 @@ body.presenting .a-app { display: none; }
 .pr-table tr:first-child td { font-weight: 900; }
 .pr-table td:first-child { font-weight: 800; width: 3.5em; }
 .pr-table tr.muted td { color: var(--muted); font-weight: 400; }
-.pr-podium { display: flex; justify-content: center; gap: 3vw; }
+.pr-podium { display: flex; flex-wrap: wrap; justify-content: center; gap: 3vw; }
 .pr-podium div { background: #fff6d6; border-radius: 20px; padding: 2vh 3vw; text-align: center; }
 .pr-podium span { display: block; font-size: clamp(18px, 2vw, 34px); font-weight: 800; color: var(--muted); }
-.pr-podium b { font-size: clamp(48px, 7vw, 120px); }
+.pr-podium b { font-size: clamp(36px, 5vw, 96px); word-break: keep-all; }
 .pr-codes { display: flex; justify-content: center; gap: 2vw; flex-wrap: wrap; }
 .pr-codes b { font-size: clamp(32px, 4vw, 70px); letter-spacing: .15em; background: #fff; border-radius: 14px; padding: .2em .6em; }
 

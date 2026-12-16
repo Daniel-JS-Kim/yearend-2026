@@ -50,9 +50,12 @@
     const f = list && list.find(x => x.id === pair.f);
     const mineId = ctx.Api.store.get('fortune_id');
     const mine = list && list.find(x => x.id === mineId);
+    // 홀수면 세 명이 A→B→C→A 로 묶인다. 내 짝꿍이 찾는 사람이 나일 때만 «짝꿍도 나를»
+    const back = s.payload.pairs[pair.p];
+    const who = back && back.p === ctx.device ? '짝꿍도 나를 찾고 있어요' : '세 명이 한 묶음이에요 · 다른 한 사람이 나를 찾고 있어요';
     return `<p class="mission-title">🚨 긴급 미션 · 나와 결이 잘 맞는 짝꿍을 찾아라!</p>
       <p class="p-sub">아래 카드를 뽑은 사람이 내 짝꿍이에요</p>${partnerCard(f, ctx.esc)}
-      <p class="p-sub" style="text-align:center">짝꿍도 나를 찾고 있어요 · 내 카드 ${mine ? `«${ctx.esc(mine.title)}»` : ''}</p>`;
+      <p class="p-sub" style="text-align:center">${who} · 내 카드 ${mine ? `«${ctx.esc(mine.title)}»` : ''}</p>`;
   }
 
   // ── 참석자 화면 ───────────────────────────────────────────
@@ -71,7 +74,16 @@
     async render(el, s, ctx) {
       // 기다리는 사이 다른 화면으로 넘어갔으면 그리지 않는다 (ctx.renderSeq 는 모든 프로그램 공통 화면 번호)
       const myRender = ctx.renderSeq;
-      const list = await loadFortunes();
+      // 운세 목록을 못 받으면 카운트다운 화면에 멈추지 않게 다시 불러오기 버튼을 보인다
+      let list;
+      try {
+        list = await loadFortunes();
+      } catch (e) {
+        if (myRender !== ctx.renderSeq) return;
+        el.innerHTML = '<p class="p-big">카드를 불러오지 못했어요</p><button class="primary submit-btn" id="f-reload">다시 불러오기</button>';
+        el.querySelector('#f-reload').addEventListener('click', () => location.reload());
+        return;
+      }
       if (myRender !== ctx.renderSeq) return;
       if (s.step === 1) return renderMission(el, s, ctx, list, myRender);
       const saved = ctx.Api.store.get('fortune_id');
@@ -164,8 +176,13 @@
       input.focus();
     });
     input.addEventListener('keydown', e => { if (e.key === 'Enter') el.querySelector('#pair-ok').click(); });
-    // 마감까지 못 찾으면 이름 없이 제출 (팀 성공률의 분모)
-    ctx.onClose(() => { if (!saved.done) finish(false, ''); });
+    // 마감: 이름을 맞게 적어 두고 «확인» 을 못 눌렀으면 찾은 것으로, 아니면 이름 없이 제출 (팀 성공률의 분모)
+    ctx.onClose(() => {
+      if (saved.done) return;
+      const name = Array.from(input.value.trim()).slice(0, 20).join('');
+      if (name && Scoring.nameHash(name) === pair.h) return finish(true, name);
+      finish(false, '');
+    });
   }
 
   // ── 관리자 화면 ──────────────────────────────────────────
@@ -173,8 +190,14 @@
     computeResult(s, agg, { config }) {
       if (s.step !== 1) return {};
       const found = agg.responses.filter(r => r.correct).length;
-      const of = Object.keys((s.payload && s.payload.pairs) || {}).length;
-      return Object.assign(Scoring.scoreGame('match', agg.responses, config.scoring), { found, of });
+      const pairs = (s.payload && s.payload.pairs) || {};
+      const of = Object.keys(pairs).length;
+      // 짝은 있는데 응답이 없는 기기(화면이 꺼짐 등)도 못 찾은 것으로 팀 성공률에 넣는다 (pairs[기기].t = 내 팀)
+      const answered = {};
+      agg.responses.forEach(r => { answered[r.device] = true; });
+      const missing = Object.keys(pairs).filter(d => !answered[d] && pairs[d].t !== undefined)
+        .map(d => ({ device: d, team: pairs[d].t, value: null, correct: false, extra: {} }));
+      return Object.assign(Scoring.scoreGame('match', agg.responses.concat(missing), config.scoring), { found, of });
     },
     draw(s, agg) {
       if (s.step !== 1) return `<div class="panel"><h2>운세 뽑기</h2><p class="now">${agg.drawCount || 0}대 뽑음</p><p class="now-sub">대부분 뽑았으면 «🚨 긴급 미션 시작»</p></div>`;

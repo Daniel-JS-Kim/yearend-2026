@@ -19,7 +19,7 @@
     if (!total) return html + '<p class="p-sub" style="text-align:center">아직 고른 사람이 없어요</p>';
     html += `<div class="bal-teams${big ? ' big' : ''}">` + t.byTeam.map(row => {
       const n = row.a + row.b;
-      const side = row.a === row.b ? '반반' : (row.a > row.b ? 'A파' : 'B파');
+      const side = !n ? '응답 없음' : (row.a === row.b ? '반반' : (row.a > row.b ? 'A파' : 'B파'));
       const mine = opts && opts.team === row.team ? ' mine' : '';
       const name = opts && opts.teamName ? opts.teamName(row.team) : `${row.team}팀`;
       return `<div class="bal-team${mine}"><p><b>${esc(name)}</b><em class="${side === 'A파' ? 'ta' : side === 'B파' ? 'tb' : ''}">${side}</em></p>

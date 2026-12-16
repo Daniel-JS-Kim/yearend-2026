@@ -67,7 +67,8 @@
       // 개인 최고 기록 (퀴즈 · 짝꿍 찾기는 맞음/틀림뿐이라 표시하지 않음)
       if (program !== 'game_quiz' && program !== 'match') {
         const better = !best || (g.higherBetter ? rec > best.record : rec < best.record);
-        if (better) best = { device: String(r.device).slice(0, 4), record: round(rec, g.decimals) };
+        // id: 전체 기기 번호 (휴대폰이 자기 기록인지 비교), device: 앞 4자리 (진행자 표시용)
+        if (better) best = { id: String(r.device), device: String(r.device).slice(0, 4), record: round(rec, g.decimals) };
       }
     });
 
@@ -232,7 +233,7 @@
 
   // 짝꿍 짓기: people = [{ device, team, nick, fid }]
   // 섞은 순서로 둘씩 서로 짝, 홀수면 마지막 세 명이 A→B→C→A. 같은 팀을 찾게 되는 연결(방향 있음) 수가
-  // 가장 적은 섞음을 tries 번 안에서 고른다(0이면 바로 멈춤). 돌려주는 것: { 기기: { p: 상대 기기, f: 상대 운세 번호, h: 상대 이름 해시 } }
+  // 가장 적은 섞음을 tries 번 안에서 고른다(0이면 바로 멈춤). 돌려주는 것: { 기기: { p: 상대 기기, f: 상대 운세 번호, h: 상대 이름 해시, t: 내 팀 } }
   function makePairs(people, rand, tries) {
     const n = people.length;
     if (n < 2) return {};
@@ -256,7 +257,7 @@
     const out = {};
     best.forEach(([x, y]) => {
       const q = people[y];
-      out[people[x].device] = { p: q.device, f: q.fid === undefined ? null : q.fid, h: nameHash(q.nick) };
+      out[people[x].device] = { p: q.device, f: q.fid === undefined ? null : q.fid, h: nameHash(q.nick), t: people[x].team };
     });
     return out;
   }

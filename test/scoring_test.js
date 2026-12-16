@@ -33,7 +33,7 @@ console.table(r1.ranks);
 check('순위 · 점수', brief(r1.ranks), ['3:220:1:10', '1:250:2:7', '2:250:2:7', '5:310:4:3', '6:350:5:1', '7:500:6:1']);
 check('제외 조', r1.excluded, [4]);
 // 개인 최고는 응답 부족으로 빠진 4조(150ms)도 개인 기록이라 포함된다
-check('개인 최고 기록', r1.best, { device: 'd401', record: 150 });
+check('개인 최고 기록', r1.best, { id: 'd401', device: 'd401', record: 150 });
 
 // ── 2. 10초 멈추기: 평균 오차, 부동소수점 반올림 ──────────────────────
 // 손 계산: 1조 오차 0.05, 0.10 → 평균 0.075 → 0.08 / 2조 0.00, 0.08 → 0.04 / 3조 0.30, 0.30 → 0.30
@@ -46,7 +46,7 @@ const r2 = S.scoreGame('game_ten', ten);
 console.log(`\n[2] 10초 멈추기 | 응답 ${ten.length}개 | ${now()}`);
 console.table(r2.ranks);
 check('순위 · 점수', brief(r2.ranks), ['2:0.04:1:10', '1:0.08:2:7', '3:0.3:3:5']);
-check('개인 최고 기록', r2.best, { device: 'e201', record: 0 });
+check('개인 최고 기록', r2.best, { id: 'e201', device: 'e201', record: 0 });
 
 // ── 3. 객관식 퀴즈: 정답률, 공동 1위 다음은 3위 ─────────────────────
 // 손 계산: 2조 2/2 100, 3조 2/2 100 → 공동 1위 / 1조 2/3 66.7 → 3위 5점 / 5조 0/2 → 4위 3점 / 4조 1개 → 제외
@@ -74,7 +74,7 @@ const r4 = S.scoreGame('game_zoom', zoom);
 console.log(`\n[4] 확대 사진 | 응답 ${zoom.length}개 | ${now()}`);
 console.table(r4.ranks);
 check('순위 · 점수', brief(r4.ranks), ['2:43.8:1:10', '1:40:2:7']);
-check('개인 최고 기록', r4.best, { device: 'z201', record: 87.5 });
+check('개인 최고 기록', r4.best, { id: 'z201', device: 'z201', record: 87.5 });
 
 // ── 5. 휴대폰 흔들기: 센서 없는 기기는 집계 제외 ─────────────────────
 // 손 계산: 1조 30, 40 → 35 / 3조 35, 35 → 35 (공동 1위) / 2조 유효 1개 → 제외
@@ -215,6 +215,7 @@ const p10 = people(10), m10 = S.makePairs(p10);
 check('10명: 모두 서로 짝', p10.every(x => m10[m10[x.device].p].p === x.device && m10[x.device].p !== x.device), true);
 check('10명: 같은 팀 짝 0', sameLinks(p10, m10), 0);
 check('짝 정보: 상대 운세 번호 · 이름 해시', (() => { const q = p10.find(y => y.device === m10.p0.p); return [m10.p0.f === q.fid, m10.p0.h === S.nameHash(q.nick)]; })(), [true, true]);
+check('짝 정보에 내 팀', p10.every(x => m10[x.device].t === x.team), true);
 const p7 = people(7), m7 = S.makePairs(p7);
 const mutual = p7.filter(x => m7[m7[x.device].p].p === x.device).length;
 const inCycle = p7.filter(x => m7[m7[m7[x.device].p].p].p === x.device && m7[m7[x.device].p].p !== x.device).length;

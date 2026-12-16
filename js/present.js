@@ -83,7 +83,7 @@
     const demo = () => (window.Demo ? Demo.html(p, { big: true }) : '');
 
     if (p === 'lucky') {
-      const f = LuckyView.frame(pl, Date.now());
+      const f = LuckyView.frame(pl, now);
       const w = pl.winners || [];
       main = f.spinning
         ? `<div class="pr-lucky"><p class="pr-title">🎁 추첨 중…</p><div class="lk-slot big">${esc(f.name)}</div><p class="pr-sub">${w.length}명을 뽑아요 · 대상 ${pl.pool || 0}명</p></div>`
@@ -109,7 +109,7 @@
       const left = pl.closeAt ? Math.max(0, Math.ceil((pl.closeAt - now) / 1000)) : null;
       const clock = p === 'game_ten' ? '<span class="pr-clock ten">⏱ 측정 중… 마음속으로 10초!</span>'
         : (left !== null ? `<span class="pr-clock${left <= 5 ? ' hurry' : ''}">⏱ ${left}초</span>` : '');
-      const q = mission ? '<p class="pr-big" style="text-align:center">휴대폰에 나온 카드의 주인, 내 짝꿍을 찾아 이름을 적어 주세요!<br>짝꿍도 나를 찾고 있어요</p>' : question(false);
+      const q = mission ? '<p class="pr-big" style="text-align:center">휴대폰에 나온 카드의 주인, 내 짝꿍을 찾아 이름을 적어 주세요!<br>내 카드를 받은 사람도 나를 찾고 있어요</p>' : question(false);
       const h = ctx.howto && ctx.howto[p];
       const tip = h && h.tip ? (typeof h.tip === 'function' ? h.tip(games) : h.tip) : '';
       main = `<p class="pr-hero pr-go"><span>🟢 지금 참여하세요!</span>${clock}</p>${q || (tip ? `<p class="pr-big" style="text-align:center">💡 ${tip}</p>` : '')}${progress()}`;

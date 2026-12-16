@@ -67,7 +67,7 @@ window.Games = window.Games || {};
 
   // ── 4. 팀 선택 화면 (팀 이름 버튼, 한 줄에 하나) ─────────────────────
   function drawTeamSelect() {
-    let html = `<p class="p-title">어느 팀인가요?</p><p class="p-sub">내 팀을 눌러 주세요.</p><div class="team-list">`;
+    let html = `<p class="p-title">어느 팀인가요?</p><p class="p-sub">내 팀을 눌러 주세요.</p><div class="team-list" id="team-select">`;
     for (let t = 1; t <= config.teamCount; t++) html += `<button data-team="${t}">${esc(teamName(t))}</button>`;
     main.innerHTML = html + '</div>';
     main.querySelectorAll('[data-team]').forEach(b => b.addEventListener('click', () => {
@@ -216,8 +216,9 @@ window.Games = window.Games || {};
     if (!result.ranks.length && !(result.excluded || []).length) return ((opts && opts.peopleFirst) ? drawPeople(result.people) : '') + '<p class="p-big">참여한 팀이 없어요</p>';
     let html = (opts && opts.peopleFirst) ? drawPeople(result.people) : '';
     if (!result.ranks.length) html += '<p class="p-sub">2명 이상 참여한 팀이 없어 이번에는 순위가 없어요.</p>';
-    // 개인 최고 기록이 이 기기면 크게 알린다 (best.device 는 기기 번호 앞 4자리)
-    if (result.best && String(Api.deviceId).slice(0, 4) === result.best.device) {
+    // 개인 최고 기록이 이 기기면 크게 알린다 (best.id 는 전체 기기 번호. 옛 결과에는 앞 4자리 best.device 뿐)
+    const bestMine = result.best && (result.best.id ? result.best.id === String(Api.deviceId) : String(Api.deviceId).slice(0, 4) === result.best.device);
+    if (bestMine) {
       html += `<div class="best-banner">🏆 최고 기록! ${esc(Scoring.fmt(result.best.record))}${unit || ''}</div>`;
     }
     // 점수 칸 · 누적 점수는 config.showScores 가 true 일 때만 (시상 방식이 정해지면 켬)
@@ -301,8 +302,9 @@ window.Games = window.Games || {};
   }
   let drawnLocalClosed = false;
   function render() {
-    if (!team) { drawPhase(null); drawHowTo(null); drawTimer(null); return drawTeamSelect(); }
-    if (!nick || nickEdit) { drawPhase(null); drawHowTo(null); drawTimer(null); return drawNickSelect(); }
+    // 팀 고르기 · 이름 적기 화면이 이미 떠 있으면 다시 그리지 않는다 (3초 조회마다 적던 이름이 지워지지 않게)
+    if (!team) { drawPhase(null); drawHowTo(null); drawTimer(null); if ($('team-select')) return drawHead(); return drawTeamSelect(); }
+    if (!nick || nickEdit) { drawPhase(null); drawHowTo(null); drawTimer(null); if ($('nick-in')) return drawHead(); return drawNickSelect(); }
     if (!state) { main.innerHTML = '<p class="p-big">불러오는 중…</p>'; drawHead(); return; }
     drawnRev = state.rev;
     closeFlush = null;
@@ -329,6 +331,20 @@ window.Games = window.Games || {};
   }
 
   // ── 7-a. 자동 마감: closeAt 이 되면 고르기만 한 답을 제출하고 마감 화면으로, 바로 조회 ──
+  // 자동 제출은 여기 한 곳에서 (closeTimer · 250ms 타이머 · poll). next: 마감을 알게 된 상태
+  // 서버(Code.gs submit)가 안 받을 때는 내지 않는다: 자동 마감 뒤 lateAcceptMs 가 지났거나, 이미 결과 공개거나, 마감된 지 lateAcceptMs 가 지났을 때
+  // (화면이 꺼졌다 늦게 켜진 휴대폰에 서버가 안 받은 답이 «제출함» 으로 보이지 않게)
+  function flushOnClose(next) {
+    const fn = closeFlush;
+    closeFlush = null;
+    if (!fn || !next) return;
+    const late = config.lateAcceptMs || 0;
+    const closeAt = next.payload && next.payload.closeAt;
+    if (closeAt && serverNow() > closeAt + late) return;
+    if (next.phase === 'result') return;
+    if (next.phase === 'closed' && serverNow() > next.phaseAt + late) return;
+    fn();
+  }
   let closeTimer = null, closeKey = '';
   function scheduleClose(s) {
     const at = s && s.phase === 'open' && s.payload && s.payload.closeAt;
@@ -341,7 +357,9 @@ window.Games = window.Games || {};
     if (left <= 0) return; // 이미 지났으면 render 가 마감 화면으로 그린다
     closeTimer = setTimeout(() => {
       if (!state || `${state.program}|${state.step}|${state.payload && state.payload.closeAt}` !== key) return;
-      if (closeFlush) { closeFlush(); closeFlush = null; }
+      // 시계 보정 뒤 타이머가 일찍 울렸으면 마감하지 않고 다시 예약만 한다
+      if (serverNow() < at) { closeKey = ''; scheduleClose(state); return; }
+      flushOnClose(state);
       drawnRev = -1;
       render();
       poll();
@@ -379,7 +397,7 @@ window.Games = window.Games || {};
     // 자동 마감 시각이 지났는데 아직 마감 화면을 안 그렸으면 (타이머가 밀린 경우) 지금 그린다
     const v = viewOf(state);
     if (v.localClosed && !drawnLocalClosed && countdownLeft(state) <= 0) {
-      if (closeFlush) { closeFlush(); closeFlush = null; }
+      flushOnClose(state);
       drawnRev = -1;
       render();
       return;
@@ -555,10 +573,13 @@ window.Games = window.Games || {};
     if (s && state && typeof s.rev === 'number' && s.rev < state.rev) s = null;
     if (s) {
       resetStoredAnswers(s);
-      // 응답 받는 중 → 마감: 화면을 바꾸기 전에 고르기만 한 답 · 입력값 · 진행 중 기록을 자동 제출
-      if (closeFlush && state && state.phase === 'open' && s.phase !== 'open' && state.program === s.program && state.step === s.step) {
-        closeFlush();
-        closeFlush = null;
+      // 응답 받는 중 → 마감 · 결과: 화면을 바꾸기 전에 고르기만 한 답 · 입력값 · 진행 중 기록을 자동 제출
+      // 같은 프로그램 · 문제 · 시도(attempt)일 때만. 다시 하기(ready)나 다른 문제로 가면 내지 않고 비운다
+      if (closeFlush && state) {
+        const att = x => (x.payload && x.payload.attempt) || 0;
+        const sameQ = state.program === s.program && state.step === s.step && att(state) === att(s);
+        if (!sameQ || s.phase === 'ready') closeFlush = null;
+        else if (state.phase === 'open' && (s.phase === 'closed' || s.phase === 'result')) flushOnClose(s);
       }
       // 이미 자동 마감으로 마감 화면을 그렸으면, 서버가 closed 로 바뀐 것만으로는 다시 그리지 않는다
       if (state && drawnLocalClosed && s.phase === 'closed' && state.program === s.program && state.step === s.step &&
