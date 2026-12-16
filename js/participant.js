@@ -79,7 +79,7 @@ window.Games = window.Games || {};
     }));
     drawHead();
   }
-  $('change-team').addEventListener('click', () => { team = null; nickEdit = true; Api.store.del('team'); drawTeamSelect(); });
+  $('change-team').addEventListener('click', () => { team = null; nickEdit = true; Api.store.del('team'); ensureJoined(); drawTeamSelect(); });
 
   // ── 4-1. 이름 적기 (실명, 10자까지) ─────────────────────────────
   function drawNickSelect() {
@@ -607,11 +607,16 @@ window.Games = window.Games || {};
   // joined 에 «조 번호|기기 목록 세대» 를 기억한다. 조를 바꾸거나 목록이 비워지면 다시 등록된다
   let joining = false;
   // 서버가 접속 기기 목록을 비우면(devEpoch 증가) 다시 등록한다
+  // 팀 · 이름을 아직 다 정하지 않았으면(팀 · 이름 바꾸는 중 포함) «팀 선택 대기 중» 번호(config.waitTeam)로 등록한다.
+  // 그래야 진행자 화면에서 예전 팀이나 아무 팀에도 잡히지 않고 대기 중으로 따로 세어진다
+  const WAIT_TEAM = config.waitTeam > config.teamCount ? config.waitTeam : 0;
   function ensureJoined() {
-    const want = `${team}|${(state && state.devEpoch) || 0}|${nick}`;
-    if (!team || !nick || nickEdit || joining || Api.store.get('joined') === want) return;
+    const ready = team && nick && !nickEdit;
+    if (!ready && !WAIT_TEAM) return;
+    const want = ready ? `${team}|${(state && state.devEpoch) || 0}|${nick}` : `wait|${(state && state.devEpoch) || 0}`;
+    if (joining || Api.store.get('joined') === want) return;
     joining = true;
-    Api.join(team, nick).then(res => {
+    Api.join(ready ? team : WAIT_TEAM, ready ? nick : '').then(res => {
       joining = false;
       if (res && res.ok) Api.store.set('joined', want);
     });

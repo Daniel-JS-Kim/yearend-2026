@@ -35,6 +35,15 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   // 단계 버튼(문제 표시 · 응답 열기 …)이 없는 프로그램
   const NO_PHASE = ['lobby', 'end', 'lucky', 'talk'];
   const teamName = t => Scoring.teamName(config, t);
+  // «팀 선택 대기 중» 번호: 팀 · 이름을 아직 안 정한 휴대폰이 이 번호로 등록된다. 집계에서 떼어 따로 센다
+  const WAIT_TEAM = config.waitTeam > config.teamCount ? config.waitTeam : 0;
+  function splitWaiting(a) {
+    if (!a || !WAIT_TEAM) return a;
+    a.waiting = (a.activeByTeam || {})[WAIT_TEAM] || 0;
+    if (a.activeByTeam) delete a.activeByTeam[WAIT_TEAM];
+    if (a.devicesByTeam) delete a.devicesByTeam[WAIT_TEAM];
+    return a;
+  }
   // 응답 시간(초): 운세 뽑기(문제 0)는 자동 마감 없음, 짝꿍 미션(문제 1)은 missionSec, 그 밖은 openSecBy 또는 openSec
   const openSecFor = (program, step) => {
     if (program === 'fortune') return step === 1 ? (config.missionSec || 120) : 0;
@@ -419,7 +428,9 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       total += n;
       html += `<div>${esc(teamName(t))}<b>${n}</b></div>`;
     }
-    c.innerHTML = html + `</div></div><p class="now-sub">지금 접속 중 <b>${total}명</b></p>`;
+    const waiting = agg ? (agg.waiting || 0) : 0;
+    if (WAIT_TEAM) html += `<div class="muted">팀 선택 대기 중<b>${waiting}</b></div>`;
+    c.innerHTML = html + `</div></div><p class="now-sub">지금 접속 중 <b>${total}명</b>${WAIT_TEAM ? ` · 팀 선택 대기 중 <b>${waiting}명</b>` : ''}</p>`;
   }
 
   // ── 6. 오른쪽: 조별 점수표 ───────────────────────────────────
@@ -467,7 +478,8 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     const byTeam = agg ? (agg.activeByTeam || {}) : {};
     const html = buildPresent(state, agg, {
       config, games, names, esc, stepsOf, howto: window.HowTo, qrSvg: presentQr, serverNow, teamName,
-      doneSet: doneSet(), byTeam, connected: Object.keys(byTeam).reduce((s, t) => s + byTeam[t], 0)
+      doneSet: doneSet(), byTeam, connected: Object.keys(byTeam).reduce((s, t) => s + byTeam[t], 0),
+      waiting: WAIT_TEAM && agg ? (agg.waiting || 0) : null
     });
     if (html !== lastPresentHtml) { $('present').innerHTML = html; lastPresentHtml = html; }
     // 구석의 진행자용 «다음» 버튼: 진행 안내 카드의 큰 버튼과 같은 동작
@@ -528,7 +540,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       if (!res || !Array.isArray(res.devices)) { notice('명단을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요'); return; }
       const won = new Set(luckyWon());
       const onlyActive = $('lucky-active').checked, excl = $('lucky-excl').checked;
-      const pool = res.devices.filter(d => (!onlyActive || d.active) && (!excl || !won.has(d.device)));
+      const pool = res.devices.filter(d => d.team !== WAIT_TEAM && (!onlyActive || d.active) && (!excl || !won.has(d.device)));
       if (!pool.length) { notice('추첨할 사람이 없어요. 대상 조건(접속 중만 · 당첨자 빼기)을 확인하세요'); return; }
       // 공정한 섞기 (Fisher–Yates, crypto 난수)
       const rnd = k => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % k; };
@@ -561,7 +573,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     try {
       const res = await Api.admin('roster', {});
       if (!res || !Array.isArray(res.devices)) { notice('명단을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요'); return; }
-      const people = res.devices.filter(d => d.active && d.fid !== null && d.fid !== undefined);
+      const people = res.devices.filter(d => d.team !== WAIT_TEAM && d.active && d.fid !== null && d.fid !== undefined);
       if (people.length < 2) { notice(`운세를 뽑고 접속 중인 사람이 ${people.length}명이라 짝을 지을 수 없어요`); return; }
       const pairs = Scoring.makePairs(people);
       // 미션을 다시 시작해도 휴대폰의 옛 답(match_1)과 서버의 옛 응답이 남지 않게, 새 시도 번호로 먼저 지운다
@@ -684,7 +696,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     }
     // 집계를 부른 뒤 문제가 바뀌었으면 그 집계는 버린다
     if (key !== `${state.program}|${state.step}`) return;
-    if (!skipAgg) { agg = a; lastAggAt = Date.now(); }
+    if (!skipAgg) { agg = splitWaiting(a); lastAggAt = Date.now(); }
     drawCenter();
     drawScores();
     drawPresent();

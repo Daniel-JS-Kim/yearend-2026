@@ -96,7 +96,8 @@
         <p class="pr-big">휴대폰 카메라로<br>QR을 찍어 참여하세요</p>
         <p class="pr-sub">팀을 고르고 이름을 적으면 끝!</p>
         <div class="pr-teams">` + Array.from({ length: config.teamCount }, (_, i) =>
-          `<div><span>${tn(i + 1)}</span><b>${ctx.byTeam[i + 1] || 0}</b></div>`).join('') + `</div></div></div>`;
+          `<div><span>${tn(i + 1)}</span><b>${ctx.byTeam[i + 1] || 0}</b></div>`).join('') +
+          (ctx.waiting !== null && ctx.waiting !== undefined ? `<div><span>팀 선택 대기 중</span><b>${ctx.waiting}</b></div>` : '') + `</div></div></div>`;
     } else if (p === 'end') {
       main = '<p class="pr-hero">함께해 주셔서 감사합니다 🎉</p>';
     } else if (ph === 'ready') {
