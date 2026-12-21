@@ -66,9 +66,12 @@
       (byTeam[r.team] = byTeam[r.team] || []).push(rec);
       // 개인 최고 기록 (퀴즈 · 짝꿍 찾기는 맞음/틀림뿐이라 표시하지 않음)
       if (program !== 'game_quiz' && program !== 'match') {
-        const better = !best || (g.higherBetter ? rec > best.record : rec < best.record);
+        const rr = round(rec, g.decimals);
+        const better = !best || (g.higherBetter ? rr > best.record : rr < best.record);
         // id: 전체 기기 번호 (휴대폰이 자기 기록인지 비교), device: 앞 4자리 (진행자 표시용)
-        if (better) best = { id: String(r.device), device: String(r.device).slice(0, 4), record: round(rec, g.decimals) };
+        // ids: 같은 최고 기록을 낸 기기 모두 (동점이면 모두에게 «최고 기록» 을 알린다)
+        if (better) best = { id: String(r.device), ids: [String(r.device)], device: String(r.device).slice(0, 4), record: rr };
+        else if (rr === best.record) best.ids.push(String(r.device));
       }
     });
 

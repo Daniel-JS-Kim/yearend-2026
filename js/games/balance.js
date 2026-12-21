@@ -24,7 +24,7 @@
       const name = opts && opts.teamName ? opts.teamName(row.team) : `${row.team}팀`;
       return `<div class="bal-team${mine}"><p><b>${esc(name)}</b><em class="${side === 'A파' ? 'ta' : side === 'B파' ? 'tb' : ''}">${side}</em></p>
         <div class="bal-mini"><div class="bal-a" style="flex:${row.a}"></div><div class="bal-b" style="flex:${row.b}"></div></div>
-        <p class="bal-n">A ${row.a} · B ${row.b}${n ? '' : ' (없음)'}</p></div>`;
+        ${n ? `<p class="bal-n">A ${row.a} · B ${row.b}</p>` : ''}</div>`;
     }).join('') + '</div>';
     return html;
   }

@@ -79,7 +79,10 @@ window.Games = window.Games || {};
     }));
     drawHead();
   }
-  $('change-team').addEventListener('click', () => { team = null; nickEdit = true; Api.store.del('team'); ensureJoined(); drawTeamSelect(); });
+  $('change-team').addEventListener('click', () => {
+    // 잘못 누르면 «팀 선택 대기 중» 으로 빠지므로 한 번 묻는다
+    if (!confirm('팀 · 이름을 다시 고를까요?')) return;
+    team = null; nickEdit = true; Api.store.del('team'); ensureJoined(); drawTeamSelect(); });
 
   // ── 4-1. 이름 적기 (실명, 10자까지) ─────────────────────────────
   function drawNickSelect() {
@@ -212,41 +215,44 @@ window.Games = window.Games || {};
   // opts.peopleFirst: 개인 순위를 조별 순위보다 먼저 (퀴즈)
   function drawResultTable(result, unit, opts) {
     if (!result || !result.ranks) return '';
+    // opts.fixed: 기록을 소수 몇째 자리로 맞춰 보일지 (10초 멈추기 2자리)
+    const f = v => ((opts && opts.fixed !== undefined && typeof v === 'number') ? v.toFixed(opts.fixed) : Scoring.fmt(v));
     // 순위를 매길 조가 없을 때: 아무도 안 했거나, 응답이 2명 미만인 조뿐일 때
-    if (!result.ranks.length && !(result.excluded || []).length) return ((opts && opts.peopleFirst) ? drawPeople(result.people) : '') + '<p class="p-big">참여한 팀이 없어요</p>';
-    let html = (opts && opts.peopleFirst) ? drawPeople(result.people) : '';
+    if (!result.ranks.length && !(result.excluded || []).length) return ((opts && opts.peopleFirst) ? drawPeople(result.people, f) : '') + '<p class="p-big">참여한 팀이 없어요</p>';
+    let html = (opts && opts.peopleFirst) ? drawPeople(result.people, f) : '';
     if (!result.ranks.length) html += '<p class="p-sub">2명 이상 참여한 팀이 없어 이번에는 순위가 없어요.</p>';
     // 개인 최고 기록이 이 기기면 크게 알린다 (best.id 는 전체 기기 번호. 옛 결과에는 앞 4자리 best.device 뿐)
-    const bestMine = result.best && (result.best.id ? result.best.id === String(Api.deviceId) : String(Api.deviceId).slice(0, 4) === result.best.device);
+    const bestMine = result.best && (result.best.ids ? result.best.ids.indexOf(String(Api.deviceId)) >= 0 : result.best.id ? result.best.id === String(Api.deviceId) : String(Api.deviceId).slice(0, 4) === result.best.device);
     if (bestMine) {
-      html += `<div class="best-banner">🏆 최고 기록! ${esc(Scoring.fmt(result.best.record))}${unit || ''}</div>`;
+      html += `<div class="best-banner">🏆 최고 기록! ${esc(f(result.best.record))}${unit || ''}</div>`;
     }
     // 점수 칸 · 누적 점수는 config.showScores 가 true 일 때만 (시상 방식이 정해지면 켬)
     const sc = config.showScores;
     html += `<table class="rank-table"><tr><th>순위</th><th>팀</th><th>기록</th>${sc ? '<th>점수</th>' : ''}</tr>`;
     result.ranks.forEach(r => {
-      html += `<tr class="${r.team === team ? 'mine' : ''}"><td>${r.rank}위</td><td>${esc(teamName(r.team))}</td><td>${esc(Scoring.fmt(r.record))}${unit || ''}</td>${sc ? `<td>+${r.points}</td>` : ''}</tr>`;
+      html += `<tr class="${r.team === team ? 'mine' : ''}"><td>${r.rank}위</td><td>${esc(teamName(r.team))}</td><td>${esc(f(r.record))}${unit || ''}</td>${sc ? `<td>+${r.points}</td>` : ''}</tr>`;
     });
     (result.excluded || []).forEach(t => {
       html += `<tr class="${t === team ? 'mine' : ''}"><td>-</td><td>${esc(teamName(t))}</td><td colspan="${sc ? 2 : 1}">참여 인원 부족</td></tr>`;
     });
     html += '</table>';
     if (sc && result.totals) html += `<p class="p-sub" style="margin-top:16px">우리 팀 누적 점수: <b>${result.totals[team] || 0}점</b></p>`;
-    if (!(opts && opts.peopleFirst)) html += drawPeople(result.people);
+    if (!(opts && opts.peopleFirst)) html += drawPeople(result.people, f);
     return html;
   }
   // 개인 TOP 5 · 내 순위 (scoring.personalRanks 결과)
-  function drawPeople(p) {
+  function drawPeople(p, fmtIn) {
+    const f = fmtIn || Scoring.fmt;
     if (!p || !p.top || !p.top.length) return '';
     const me = p.rankOf && p.rankOf[Api.deviceId];
     let html = `<div class="people-card"><p class="howto-title">🏅 개인 TOP 5 · ${esc(p.label)}</p><ol class="people">`;
     p.top.forEach(r => {
       html += `<li class="${r.device === Api.deviceId ? 'mine' : ''}"><span class="pr">${r.rank}위</span>
         <span class="pn">${esc(r.nick || '(이름 없음)')}</span><span class="pt">${esc(teamName(r.team))}</span>
-        <span class="pv">${esc(Scoring.fmt(r.record))}${esc(p.unit)}</span></li>`;
+        <span class="pv">${esc(f(r.record))}${esc(p.unit)}</span></li>`;
     });
     html += '</ol>';
-    html += me ? `<p class="my-rank">내 순위 <b>${me.rank}위</b> / ${p.total}명 · ${esc(Scoring.fmt(me.record))}${esc(p.unit)}</p>`
+    html += me ? `<p class="my-rank">내 순위 <b>${me.rank}위</b> / ${p.total}명 · ${esc(f(me.record))}${esc(p.unit)}</p>`
       : '<p class="my-rank muted">이번 게임 개인 순위에 기록이 없어요</p>';
     return html + '</div>';
   }
@@ -431,6 +437,7 @@ window.Games = window.Games || {};
     closed: '⏹ 마감되었습니다',
     result: '🏆 결과 발표!'
   };
+  const MISSION_DONE = '✅ 미션 완료 · 결과를 기다려 주세요';
   const FLASH = {
     open: { big: '시작!', vibrate: [150, 80, 150] },
     closed: { big: '마감!', vibrate: [120] },
@@ -444,7 +451,9 @@ window.Games = window.Games || {};
     const phase = plain ? '' : (s.program === 'lobby' ? 'ready' : s.phase);
     document.body.className = phase ? `ph-${phase}` : '';
     strip.classList.toggle('hidden', !phase);
-    strip.textContent = phase ? (s && s.program === 'lucky' ? '🎁 추첨!' : STRIP[phase]) : '';
+    // 짝꿍 찾기를 이미 끝낸 사람에게는 «지금 참여하세요!» 대신 끝났다고 알린다
+    const missionDone = s && s.program === 'fortune' && s.step === 1 && s.phase === 'open' && (Api.store.get('match_1') || {}).done;
+    strip.textContent = phase ? (s && s.program === 'lucky' ? '🎁 추첨!' : (missionDone ? MISSION_DONE : STRIP[phase])) : '';
     strip.className = `phase-strip${phase ? ' strip-' + phase : ' hidden'}`;
     if (!s) return;
 
@@ -610,9 +619,15 @@ window.Games = window.Games || {};
   // 팀 · 이름을 아직 다 정하지 않았으면(팀 · 이름 바꾸는 중 포함) «팀 선택 대기 중» 번호(config.waitTeam)로 등록한다.
   // 그래야 진행자 화면에서 예전 팀이나 아무 팀에도 잡히지 않고 대기 중으로 따로 세어진다
   const WAIT_TEAM = config.waitTeam > config.teamCount ? config.waitTeam : 0;
-  function ensureJoined() {
+  let waitTimer = null;
+  function ensureJoined(fromTimer) {
     const ready = team && nick && !nickEdit;
     if (!ready && !WAIT_TEAM) return;
+    // 대기 등록은 0~3초 사이로 흩는다 («새로 시작» 직후 모든 휴대폰이 한꺼번에 보내지 않게)
+    if (!ready && !fromTimer) {
+      if (!waitTimer) waitTimer = setTimeout(() => { waitTimer = null; ensureJoined(true); }, Math.random() * 3000);
+      return;
+    }
     const want = ready ? `${team}|${(state && state.devEpoch) || 0}|${nick}` : `wait|${(state && state.devEpoch) || 0}`;
     if (joining || Api.store.get('joined') === want) return;
     joining = true;

@@ -481,13 +481,15 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       doneSet: doneSet(), byTeam, connected: Object.keys(byTeam).reduce((s, t) => s + byTeam[t], 0),
       waiting: WAIT_TEAM && agg ? (agg.waiting || 0) : null
     });
-    if (html !== lastPresentHtml) { $('present').innerHTML = html; lastPresentHtml = html; }
+    if (html !== lastPresentHtml) { $('present').innerHTML = html; lastPresentHtml = html; fitPresent($('present')); }
     // 구석의 진행자용 «다음» 버튼: 진행 안내 카드의 큰 버튼과 같은 동작
     const b = $('present-next');
     // 발표 화면 새 창은 자동 진행이 꺼진 창이라 거기서 열면 closeAt 이 안 잡힌다. 그 창에서는 숨긴다
     b.classList.toggle('hidden', !guideNext || PRESENT_WINDOW);
     if (guideNext) { b.textContent = guideNext.label; b.disabled = !guideNext.enabled; }
   }
+  // 창 크기가 바뀌면 결과 화면을 다시 맞춘다
+  window.addEventListener('resize', () => { if (presenting) fitPresent($('present')); });
   // 추첨 중에는 별명이 돌아가도록 자주 다시 그린다
   let luckyFx = { key: '', shown: 0 };
   setInterval(() => {

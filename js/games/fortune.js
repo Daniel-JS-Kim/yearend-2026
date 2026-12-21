@@ -162,6 +162,8 @@
       saved.name = name;
       ctx.Api.store.set(key, saved);
       ctx.submit(saved.sec, { name: found ? name : '' });
+      const strip = document.getElementById('phase-strip');
+      if (strip) strip.textContent = '✅ 미션 완료 · 결과를 기다려 주세요';
       el.innerHTML = title + myResult() + '<p class="p-sub" style="text-align:center">결과는 미션이 끝나면 다 같이 공개해요</p><div id="toast" class="hidden"></div>';
     };
     el.querySelector('#pair-ok').addEventListener('click', () => {
