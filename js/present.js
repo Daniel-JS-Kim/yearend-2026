@@ -28,6 +28,7 @@
     const phaseText = { ready: '곧 시작', open: cdLeft > 0 ? '카운트다운' : '참여하세요!', closed: '마감', result: '결과 발표' }[ph];
     let top = `<div class="pr-top"><div class="pr-where"><span class="pr-prog">${esc(names[p] || p)}</span>`;
     if (p === 'fortune') top += `<span class="pr-step">${mission ? '긴급 미션' : '운세 뽑기'}</span>`;
+    else if (p === 'game_quiz' && item) top += `<span class="pr-step">${esc(item.cat || `문제 ${state.step + 1}`)}</span>`;
     else if (total > 1 && p !== 'talk') top += `<span class="pr-step">문제 ${state.step + 1} / ${total}</span>`;
     if (p !== 'lobby' && p !== 'end' && p !== 'talk') top += `<span class="pr-phase pr-ph-${ph}">${phaseText}</span>`;
     top += `</div><div class="pr-count">📱 지금 접속 <b>${ctx.connected}</b>명</div></div>`;
@@ -93,37 +94,44 @@
       main = TalkView.view(state, config, esc, true);
     } else if (p === 'lobby') {
       main = `<div class="pr-lobby"><div class="pr-qr">${ctx.qrSvg}</div><div>
+        <p class="pr-kicker">✨ ${esc(config.eventTitle || '연말 행사')} ✨</p>
         <p class="pr-big">휴대폰 카메라로<br>QR을 찍어 참여하세요</p>
         <p class="pr-sub">팀을 고르고 이름을 적으면 끝!</p>
         <div class="pr-teams">` + Array.from({ length: config.teamCount }, (_, i) =>
           `<div><span>${tn(i + 1)}</span><b>${ctx.byTeam[i + 1] || 0}</b></div>`).join('') +
           (ctx.waiting !== null && ctx.waiting !== undefined ? `<div class="pr-wait"><span>팀 선택 대기 중</span><b>${ctx.waiting}</b></div>` : '') + `</div></div></div>`;
     } else if (p === 'end') {
-      main = '<p class="pr-hero">함께해 주셔서 감사합니다 🎉</p>';
+      main = `<div class="pr-end"><p class="pr-kicker">✨ ${esc(config.eventTitle || '연말 행사')} ✨</p>
+        <p class="hero-emoji pr-end-emoji">🎉</p><p class="pr-end-title">함께해 주셔서<br>감사합니다</p>
+        <p class="pr-end-sub">올 한 해 정말 수고 많으셨어요 · 2027년에도 잘 부탁드려요!</p></div>`;
+    } else if (ph === 'ready' && p === 'game_quiz') {
+      // 퀴즈 문제판: 고른 칸이 반짝, 끝난 칸은 흐리게. 문제 내용은 카운트다운 뒤에
+      main = `<p class="pr-title">🧩 ${esc(names[p] || p)} · 문제판</p>${QuizBoard.html(games.quiz, state.step, ctx.quizDone || new Set(), esc, { big: true })}` +
+        `<p class="pr-sub" style="text-align:center">이번 문제: <b>${esc((item && item.cat) || '')}</b> · 카운트다운 뒤에 공개돼요</p>`;
     } else if (ph === 'ready') {
       // 문제는 숨기고 방법 · 예시 화면만 (카운트다운 뒤 다 같이 공개)
       main = `<p class="pr-title">${esc(names[p] || p)}${total > 1 && p !== 'fortune' ? ` · 문제 ${state.step + 1}` : ''}</p>${demo()}<div class="pr-card"><p class="pr-card-title">📖 이렇게 해요</p>${howto()}</div>`;
     } else if (ph === 'open' && cdLeft > 0) {
-      main = `<div class="pr-countdown"><p>${mission ? '🚨 긴급 미션 · 짝꿍을 찾아라!' : esc(names[p] || p)}${total > 1 && !mission && p !== 'fortune' ? ` · 문제 ${state.step + 1}` : ''}</p><b>${Math.ceil(cdLeft / 1000)}</b><p>다 같이 시작해요!</p></div>`;
+      main = `<div class="pr-countdown"><p>${mission ? '🚨 긴급 미션 · 짝꿍을 찾아라!' : esc(names[p] || p)}${p === 'game_quiz' && item ? ` · ${esc(item.cat || '')}` : (total > 1 && !mission && p !== 'fortune' ? ` · 문제 ${state.step + 1}` : '')}</p><b>${Math.ceil(cdLeft / 1000)}</b><p>다 같이 시작해요!</p></div>`;
     } else if (ph === 'open') {
       // 응답 중: «지금 참여하세요!» 옆에 큰 남은 시간 (10초 멈추기는 시간을 숨김)
       const left = pl.closeAt ? Math.max(0, Math.ceil((pl.closeAt - now) / 1000)) : null;
-      const clock = p === 'game_ten' ? '<span class="pr-clock ten">⏱ 측정 중… 마음속으로 10초!</span>'
+      const clock = p === 'game_ten' ? '<span class="pr-clock ten">▶ 시작 누르고 마음속으로 10초!</span>'
         : (left !== null ? `<span class="pr-clock${left <= 5 ? ' hurry' : ''}">⏱ ${left}초</span>` : '');
       const q = mission ? '<p class="pr-big" style="text-align:center">휴대폰에 나온 카드의 주인, 내 짝꿍을 찾아 이름을 적어 주세요!<br>내 카드를 받은 사람도 나를 찾고 있어요</p>' : question(false);
       const h = ctx.howto && ctx.howto[p];
       const tip = h && h.tip ? (typeof h.tip === 'function' ? h.tip(games) : h.tip) : '';
       main = `<p class="pr-hero pr-go"><span>🟢 지금 참여하세요!</span>${clock}</p>${q || (tip ? `<p class="pr-big" style="text-align:center">💡 ${tip}</p>` : '')}${progress()}`;
     } else if (ph === 'closed') {
-      const rl = pl.resultAt ? Math.ceil((pl.resultAt - now) / 1000) : 0;
       main = `<p class="pr-hero">⏹ ${mission ? '미션 종료!' : (['game_ten', 'game_reaction', 'game_shake'].includes(p) ? '종료!' : '마감!')}</p>${progress()}` +
-        `<p class="pr-sub" style="text-align:center">${rl > 0 ? `🏆 결과 공개까지 ${rl}초` : '곧 결과를 발표합니다'}</p>`;
+        '<p class="pr-sub" style="text-align:center">🏆 결과 집계 중<i class="dots"><b>.</b><b>.</b><b>.</b></i></p>';
     } else if (ph === 'result') {
       const head = mission && r && typeof r.found === 'number' ? `<p class="pr-big" style="text-align:center">${r.of}명 중 ${r.found}명 성공!</p>` : '';
       main = `<div class="pr-result"><p class="pr-title">🏆 ${mission ? '긴급 미션' : esc(names[p] || p)} 결과</p>${question(true)}${head}` + resultHtml(r, mission ? 'match' : p, esc, item, tn, rawTn) + '</div>';
     }
 
-    return `<div class="pr-wrap">${top}<div class="pr-body"><div class="pr-main">${main}</div>${side}</div></div>`;
+    // 시작(대기) · 마무리 화면은 축제 배경 (2026-12-24)
+    return `<div class="pr-wrap${p === 'lobby' || p === 'end' ? ' pr-festive' : ''}">${top}<div class="pr-body"><div class="pr-main">${main}</div>${side}</div></div>`;
   };
 
   // 결과 화면이 가운데 칸 높이를 넘으면 넘치지 않을 때까지 통째로 줄인다 (발표 화면은 스크롤이 없어 넘친 줄은 안 보인다)
@@ -142,7 +150,7 @@
 
   // 결과: 투표 1·2위 / 팀별 순위 / 개인 TOP 5 / 밸런스 집계판
   // 팀별 순위 기록 단위 (휴대폰 결과 표와 같게)
-  const UNIT = { game_quiz: '%', game_zoom: '점', game_price: '원 차이', game_ten: '초 차이', game_reaction: 'ms', game_shake: '회', match: '%' };
+  const UNIT = { game_quiz: '%', game_zoom: '점', game_price: '원 차이', game_ten: '초 차이', game_reaction: 'ms', game_shake: '회', match: '%', game_balance: '% 일치' };
   function resultHtml(r, p, esc, item, tn, rawTn) {
     if (!r) return '<p class="pr-sub">결과를 계산하는 중…</p>';
     const f = v => (p === 'game_ten' && typeof v === 'number' ? v.toFixed(2) : Scoring.fmt(v));
@@ -164,7 +172,7 @@
       cols.push(`<div class="pr-card"><p class="pr-card-title">🏅 개인 TOP 5 · ${esc(r.people.label)}</p><table class="pr-table">` +
         r.people.top.map(x => `<tr><td>${x.rank}위</td><td>${esc(x.nick || '(이름 없음)')}</td><td>${tn(x.team)}</td><td>${esc(f(x.record))}${esc(r.people.unit)}</td></tr>`).join('') + '</table></div>');
     }
-    if (p === 'game_quiz' || p === 'game_price' || p === 'match') cols.reverse();  // 퀴즈 · 가격 · 짝꿍은 개인 순위가 먼저
+    cols.reverse();  // 2026-12-24: 모든 게임 개인 순위 왼쪽 · 팀 순위 오른쪽으로 통일
     if (cols.length) html += `<div class="pr-cols">${cols.join('')}</div>`;
     if (!html) html = '<p class="pr-big" style="text-align:center">참여한 팀이 없어요</p>';
     return html;

@@ -517,3 +517,79 @@ body.presenting .a-app { display: none; }
 /* 진행자 화면: 도움말 · 자동 진행 줄 글씨 */
 .guide-tip { font-size: 16px; }
 .auto-row { font-size: 15px; }
+
+/* 2026-12-24 «결과 집계 중…» 점 세 개가 차례로 깜빡임 */
+.dots b { animation: dots 1.2s infinite; opacity: .2; }
+.dots b:nth-child(2) { animation-delay: .2s; }
+.dots b:nth-child(3) { animation-delay: .4s; }
+@keyframes dots { 0%, 60%, 100% { opacity: .2; } 30% { opacity: 1; } }
+
+/* 2026-12-24 10초 멈추기 «시작» 패드 */
+.pad.ready { background: #0f8a4a; border-color: #0f8a4a; color: #fff; }
+
+/* 2026-12-24 반응 속도 파랑 함정 · 예시 화면 파랑 */
+.pad.blue { background: #1f5fd6; border-color: #1f5fd6; color: #fff; font-size: 48px; }
+
+/* 2026-12-24 퀴즈 문제판 */
+.qb { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 6px 0; }
+.qb-col { display: flex; flex-direction: column; gap: 8px; }
+.qb-cat { margin: 0 0 2px; padding: 8px 6px; border-radius: 10px; background: #1f3b73; color: #fff; font-weight: 800; text-align: center; word-break: keep-all; }
+.qb-cell { display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 10px; border: 2px solid #c9d6ea;
+  background: #f4f8ff; font-size: 22px; font-weight: 900; color: #1f3b73; }
+button.qb-cell { width: 100%; cursor: pointer; }
+.qb-cell.done { opacity: .35; text-decoration: line-through; }
+.qb-cell.now { background: #ffd84d; border-color: #e0a800; color: #3a2a00; animation: qb-glow 1.2s infinite; }
+@keyframes qb-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(224, 168, 0, .55); } 50% { box-shadow: 0 0 0 10px rgba(224, 168, 0, 0); } }
+.qb.big { gap: 1.6vw; margin: 2vh 0; }
+.qb.big .qb-col { gap: 1.4vh; }
+.qb.big .qb-cat { font-size: clamp(18px, 2vw, 36px); padding: 1.4vh 1vw; }
+.qb.big .qb-cell { min-height: 10vh; font-size: clamp(26px, 3.4vw, 64px); }
+
+/* ── 2026-12-24 시작 · 마무리 화면 꾸미기 ───────────────────── */
+.hero { position: relative; overflow: hidden; margin: 14px 0 4px; padding: 26px 18px 22px; border-radius: 20px; text-align: center; color: #fff;
+  background: radial-gradient(120% 90% at 50% 0%, #3a4fa8 0%, #1b2559 55%, #0f1636 100%); box-shadow: 0 8px 24px rgba(15, 22, 54, .25); }
+.hero::before, .pr-festive::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background-image: radial-gradient(2px 2px at 12% 22%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 78% 14%, #ffe9a8 50%, transparent 51%),
+    radial-gradient(2px 2px at 34% 70%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 88% 64%, #fff 50%, transparent 51%),
+    radial-gradient(2.5px 2.5px at 58% 38%, #ffe9a8 50%, transparent 51%), radial-gradient(1.5px 1.5px at 22% 88%, #ffe9a8 50%, transparent 51%),
+    radial-gradient(2px 2px at 66% 86%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 6% 52%, #fff 50%, transparent 51%);
+  animation: twinkle 3s ease-in-out infinite alternate; }
+@keyframes twinkle { from { opacity: .35; } to { opacity: 1; } }
+.hero > * { position: relative; }
+.hero-kicker { margin: 0; font-size: 14px; font-weight: 800; letter-spacing: .08em; color: #ffd76a; }
+.hero-title { margin: 6px 0 8px; font-size: 30px; font-weight: 900; line-height: 1.25; word-break: keep-all;
+  background: linear-gradient(90deg, #fff 0%, #ffe08a 50%, #fff 100%); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: shine 4s linear infinite; }
+@keyframes shine { to { background-position: 200% center; } }
+.hero-sub { margin: 0; font-size: 16px; color: #dfe5ff; line-height: 1.6; }
+.hero-sub b { color: #fff; }
+.hero-end { padding: 34px 18px 30px; margin-top: 28px; }
+.hero-emoji { margin: 8px 0 0; font-size: 56px; line-height: 1; animation: bob 2s ease-in-out infinite; }
+@keyframes bob { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-8px) rotate(6deg); } }
+.score-card ol { font-size: 16px; }
+.score-pts { display: inline-block; margin-top: 2px; font-weight: 800; color: #1b2559; }
+.score-table { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 15px; }
+.score-table th { text-align: left; white-space: nowrap; padding: 6px 8px 6px 0; vertical-align: top; color: #1b2559; }
+.score-table td { padding: 6px 0; line-height: 1.45; }
+.score-table tr + tr th, .score-table tr + tr td { border-top: 1px solid #e6eaf2; }
+/* 발표 화면 축제 배경 (대기 · 마무리) */
+.pr-wrap.pr-festive { position: relative; color: #fff; background: radial-gradient(120% 100% at 50% 0%, #3a4fa8 0%, #1b2559 55%, #0f1636 100%); }
+.pr-festive > * { position: relative; }
+.pr-festive .pr-count, .pr-festive .pr-sub { color: #dfe5ff; }
+.pr-festive .pr-count b { color: #fff; }
+.pr-festive .pr-teams div, .pr-festive .pr-side { color: var(--ink); }
+.pr-kicker { margin: 0 0 1.5vh; font-size: clamp(18px, 2vw, 36px); font-weight: 800; letter-spacing: .08em; color: #ffd76a; }
+.pr-end { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.pr-end-title { margin: 1vh 0 3vh; font-size: clamp(48px, 8vw, 150px); font-weight: 900; line-height: 1.15; word-break: keep-all;
+  background: linear-gradient(90deg, #fff 0%, #ffe08a 50%, #fff 100%); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: shine 4s linear infinite; }
+.pr-end-sub { margin: 0; font-size: clamp(20px, 2.4vw, 42px); color: #dfe5ff; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .hero::before, .pr-festive::before, .hero-title, .pr-end-title, .hero-emoji { animation: none; } }
+/* 2026-12-24 팀별 소회: 순서 없이 팀 이름만 → 발표 화면에서 크게 가운데 */
+.talk.big { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.talk.big .talk-title { font-size: clamp(28px, 3.6vw, 64px); margin-bottom: 4vh; }
+.talk-list.big { grid-template-columns: repeat(4, 1fr); gap: 2vw; }
+.talk-list.big li { font-size: clamp(26px, 3.2vw, 60px); padding: 4vh 1vw; text-align: center; border-radius: 18px; border-width: 3px; font-weight: 900; }
+.talk-list:not(.big) li { text-align: center; }
+.talk-list:not(.big) { grid-template-columns: 1fr 1fr; }
+.pr-end-emoji { font-size: clamp(60px, 9vh, 120px); margin: 0; }

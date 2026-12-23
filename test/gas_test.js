@@ -30,6 +30,9 @@ function makeSheet() {
     data,
     getDataRange: () => ({ getValues: () => data.slice(0, Math.max(1, lastRow())).map(r => r.slice()) }),
     getRange: (row, col, nr, nc) => ({
+      getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => {
+        const r = data[row - 1 + i]; return r && r[col - 1 + j] !== undefined ? r[col - 1 + j] : '';
+      })),
       setValues: vals => {
         for (let i = 0; i < nr; i++) {
           while (data.length < row + i) data.push([]);
@@ -106,11 +109,13 @@ check('다른 문제 번호 제출 거절', sub('tabA', 1, 'game_quiz', 1, 2, { 
 admin('admin_set', { program: 'game_quiz', step: 0, phase: 'closed' });
 check('마감 직후 늦은 응답 받음', sub('tabB', 1, 'game_quiz', 0, 2, { choice: 2 }).ok, true);
 sub('ghost', 2, 'game_quiz', 0, 2, { choice: 2 }); // 참가 등록 안 한 기기 (마감 직후라 받아는 줌)
-g = admin('agg', { program: 'game_quiz', step: 0 });
+admin('agg', { program: 'game_quiz', step: 0 });
+check('2초 집계(save 없음)는 시트에 안 씀', sheets.responses.data.slice(1).filter(r => r[3] === 'game_quiz' && r.some(c => c !== '')).length, 0);
+g = admin('agg', { program: 'game_quiz', step: 0, save: true });
 check('기기별 마지막 응답 · 정답 판정', g.responses.map(r => `${r.device}:${r.value}:${r.correct}`).sort(), ['tabA:2:true', 'tabB:2:true', 'tabC:2:true']);
 check('정답 번호', g.answer, 2);
 check('집계 때 시트로 옮겨 적음(기기당 한 줄)', sheets.responses.data.slice(1).filter(r => r[3] === 'game_quiz' && r.some(c => c !== '')).length, 3);
-admin('agg', { program: 'game_quiz', step: 0 });
+admin('agg', { program: 'game_quiz', step: 0, save: true });
 check('다시 집계해도 시트 줄 늘지 않음', sheets.responses.data.slice(1).filter(r => r[3] === 'game_quiz').length, 3);
 Object.keys(cache).filter(k => k.startsWith('r|')).forEach(k => delete cache[k]); // 캐시가 통째로 지워진 경우
 g = admin('agg', { program: 'game_quiz', step: 0 });
@@ -180,7 +185,7 @@ check('지운 시각 기록', typeof clearedAt, 'number');
 admin('admin_set', { program: 'game_price', step: 2, phase: 'open' });
 cache['r|0|game_price|2|tabB'] = JSON.stringify({ ts: clearedAt - 1000, device_id: 'tabB', team: 1, program: 'game_price', step: 2, value: 7000, extra: {} });
 sub('tabC', 3, 'game_price', 2, 8000, {});
-g = admin('agg', { program: 'game_price', step: 2 });
+g = admin('agg', { program: 'game_price', step: 2, save: true });
 check('지운 시각 이전 응답은 버리고 이후 것만', g.responses.map(r => r.device).sort(), ['tabC']);
 check('시트에도 되살아나지 않음', sheets.responses.data.slice(1).filter(r => r[3] === 'game_price' && Number(r[4]) === 2).map(r => r[1]), ['tabC']);
 // 관리자가 본 rev 가 서버와 다르면 거절하고 서버 상태를 돌려줌 (관리자 탭 두 개 · 옛 화면)

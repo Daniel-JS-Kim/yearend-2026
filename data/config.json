@@ -22,10 +22,11 @@
   "openSecBy": {
     "vote": 20,
     "game_shake": 12,
+    "game_ten": 25,
     "fortune": 0
   },
-  "missionSec": 120,
-  "resultWaitSec": 3,
+  "missionSec": 60,
+  "resultWaitSec": 2,
   "scoring": {
     "rankPoints": [
       10,
@@ -55,7 +56,7 @@
     "lobby": "대기",
     "talk": "팀별 소회 · 다짐",
     "vote": "우수 팀 투표",
-    "fortune": "운세 · 짝꿍 찾기",
+    "fortune": "AI 운세",
     "game_reaction": "반응 속도",
     "game_ten": "10초 멈추기",
     "game_shake": "휴대폰 흔들기",
@@ -66,5 +67,6 @@
     "end": "마무리",
     "lucky": "추첨"
   },
+  "eventTitle": "2026 연말 워크샵",
   "talkTitle": "팀별 '26년 소회 · '27년 다짐"
 }

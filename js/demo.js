@@ -4,14 +4,14 @@
 (function () {
   const SCENES = {
     game_ten: [
-      { bg: 'go', text: '3 · 2 · 1<br>시작!' },
+      { bg: 'go', text: '▶ 시작<br><small>내가 누르는 순간부터</small>' },
       { bg: 'dark', text: '⏱ 측정 중…<br><small>숫자는 안 보여요</small>' },
       { bg: 'blue', text: '👆 멈춤!<br><small>10초라고 생각할 때</small>' },
       { bg: 'gold', text: '9.87초<br><small>다 같이 끝나면 공개</small>' }
     ],
     game_reaction: [
       { bg: 'red', text: '기다리세요…<br><small>빨간 화면</small>' },
-      { bg: 'red', text: '아직…<br><small>먼저 누르면 «너무 빨라요!»</small>' },
+      { bg: 'blue', text: '?!<br><small>파랑은 함정! 누르면 실격</small>' },
       { bg: 'green', text: '지금!<br><small>초록이 되는 순간 터치</small>' },
       { bg: 'gold', text: '0.28초<br><small>모두 같은 순간 초록</small>' }
     ],

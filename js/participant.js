@@ -87,7 +87,7 @@ window.Games = window.Games || {};
   // ── 4-1. 이름 적기 (실명, 10자까지) ─────────────────────────────
   function drawNickSelect() {
     main.innerHTML = `<p class="p-title">이름을 적어 주세요</p>
-      <p class="p-sub"><b>${esc(teamName(team))}</b> · 게임 순위와 짝꿍 찾기에 이름이 보여요 (10자까지)</p>
+      <p class="p-sub"><b>${esc(teamName(team))}</b> · 게임 순위에 이름이 보여요 (10자까지)</p>
       <div class="nick-row"><input id="nick-in" maxlength="20" autocomplete="name" placeholder="예: 홍길동" value="${esc(nick || '')}"></div>
       <button class="primary submit-btn" id="nick-ok" style="margin-top:14px">이 이름으로 시작</button>`;
     const input = $('nick-in');
@@ -212,8 +212,9 @@ window.Games = window.Games || {};
   // ── 6. 기본 화면 (게임 모듈이 없을 때) ─────────────────────────
   const PHASE_TEXT = { ready: '곧 시작합니다', open: '응답을 받고 있습니다', closed: '마감되었습니다', result: '결과 발표' };
   // unit: 기록 뒤에 붙일 단위 (예: 'ms', '초', '%')
-  // opts.peopleFirst: 개인 순위를 조별 순위보다 먼저 (퀴즈)
-  function drawResultTable(result, unit, opts) {
+  // 2026-12-24: 모든 게임 개인 순위를 먼저(위), 팀 순위를 아래로 통일 (발표 화면의 개인 왼쪽 · 팀 오른쪽과 같은 순서)
+  function drawResultTable(result, unit, optsIn) {
+    const opts = Object.assign({}, optsIn, { peopleFirst: true });
     if (!result || !result.ranks) return '';
     // opts.fixed: 기록을 소수 몇째 자리로 맞춰 보일지 (10초 멈추기 2자리)
     const f = v => ((opts && opts.fixed !== undefined && typeof v === 'number') ? v.toFixed(opts.fixed) : Scoring.fmt(v));
@@ -262,8 +263,10 @@ window.Games = window.Games || {};
       // 맨 앞 대기 화면: 오늘 참여하는 방법 + 순서 (처음 들어온 사람이 이것만 읽으면 되게)
       const order = config.programs.filter(p => p !== 'lobby' && p !== 'end')
         .map(p => `<li>${esc(names[p] || p)}</li>`).join('');
-      main.innerHTML = `<p class="p-big" style="margin-top:28px">잠시 후 시작합니다</p>
-        <p class="p-sub" style="text-align:center"><b>${esc(teamName(team))}</b> · <b>${esc(nick)}</b> 님으로 참여 중이에요</p>
+      // 2026-12-24: 맨 위 축제 느낌 배너 + 채점 기준 카드
+      main.innerHTML = `<div class="hero"><p class="hero-kicker">✨ ${esc(config.eventTitle || '연말 행사')} ✨</p>
+          <p class="hero-title">잠시 후 시작합니다</p>
+          <p class="hero-sub"><b>${esc(teamName(team))}</b> · <b>${esc(nick)}</b> 님, 환영해요!</p></div>
         <div class="lobby-card">
           <p class="howto-title">📱 이렇게 참여해요</p>
           <ol>
@@ -280,14 +283,20 @@ window.Games = window.Games || {};
           <ol class="lobby-order">${order}</ol>
           <p class="p-sub" style="margin:8px 0 0">게임마다 시작 전에 방법을 화면에 안내해 드려요.</p>
         </div>
-        <p class="lobby-note">이름은 순위 · 짝꿍 찾기에만 쓰고, 행사가 끝나면 기록과 함께 모두 지워요.<br>화면이 멈춘 것 같으면 새로고침해 주세요.</p>`;
+        ${window.ScoreGuide ? ScoreGuide(config, esc) : ''}
+        <p class="lobby-note">이름은 게임 순위에만 쓰고, 행사가 끝나면 기록과 함께 모두 지워요.<br>화면이 멈춘 것 같으면 새로고침해 주세요.</p>`;
       // 대기 중에 게임 사진을 미리 받아 둔다 (6-1)
       (games.zoom || []).forEach(q => { if (q.img) new Image().src = q.img; });
       (games.price || []).forEach(q => (q.items || []).forEach(it => { if (it.img) new Image().src = it.img; }));
       return;
     }
     if (s.program === 'end') {
-      main.innerHTML = `<p class="p-big">함께해 주셔서 감사합니다</p>`;
+      main.innerHTML = `<div class="hero hero-end"><p class="hero-kicker">✨ ${esc(config.eventTitle || '연말 행사')} ✨</p>
+          <p class="hero-emoji">🎉</p><p class="hero-title">함께해 주셔서<br>감사합니다</p>
+          <p class="hero-sub">올 한 해 정말 수고 많으셨어요<br>2027년에도 잘 부탁드려요!</p></div>
+        <p class="lobby-note">운세 카드는 저장해 두셨나요? 오늘 기록은 행사가 끝나면 모두 지워요.</p>`;
+      // 처음 한 번만 꽃가루 (전체 초기화하면 다시)
+      if (window.LuckyView && !Api.store.get('lucky_fx|end')) { Api.store.set('lucky_fx|end', 1); LuckyView.confetti({ count: 200, ms: 5000 }); }
       return;
     }
     main.innerHTML = `<p class="p-title">${esc(names[s.program] || s.program)}</p>
@@ -391,9 +400,9 @@ window.Games = window.Games || {};
       return;
     }
     if (v.phase === 'closed') {
-      const left = p.resultAt ? p.resultAt - now : 0;
+      // 2026-12-24: 초를 세면 실제 공개 시각(서버 처리 시간 포함)과 어긋나서 숫자 없이 «집계 중» 만
       el.className = 'timer wait';
-      el.innerHTML = left > 0 ? `<span>🏆 결과 공개까지 <b>${Math.ceil(left / 1000)}</b>초</span>` : '<span>🏆 결과를 모으는 중…</span>';
+      el.innerHTML = '<span>🏆 결과 집계 중<i class="dots"><b>.</b><b>.</b><b>.</b></i></span>';
       return;
     }
     hide();
@@ -494,7 +503,8 @@ window.Games = window.Games || {};
     // 문제 · 보기 · 사진은 넣지 않는다. 게임이 countdownInfo 를 주면 그것만 (짝꿍 미션 카드)
     const mod = window.Games[s.program];
     const info = mod && mod.countdownInfo ? mod.countdownInfo(s, ctx) : '';
-    const cdTitle = s.program === 'fortune' ? (s.step === 1 ? '🚨 긴급 미션' : '운세 뽑기') : `${names[s.program] || ''}${s.step > 0 ? ` · 문제 ${s.step + 1}` : ''}`;
+    const qcat = s.program === 'game_quiz' && games.quiz[s.step] ? games.quiz[s.step].cat : '';
+    const cdTitle = s.program === 'fortune' ? (s.step === 1 ? '🚨 긴급 미션' : 'AI 운세') : `${names[s.program] || ''}${qcat ? ` · ${qcat}` : (s.step > 0 ? ` · 문제 ${s.step + 1}` : '')}`;
     main.innerHTML = `<div class="countdown"><p class="cd-title">${esc(cdTitle)}</p>
       <p class="cd-num" id="cd-num"></p><p class="cd-sub">다 같이 시작해요! 화면을 보고 기다려 주세요</p>${info ? `<div class="cd-info">${info}</div>` : ''}</div>`;
     const tick = () => {
@@ -529,7 +539,7 @@ window.Games = window.Games || {};
   // 이 문제 다시 하기(payload.attempt 증가): 그 문제의 저장된 답만 지운다
   // github.io 는 다른 페이지와 저장 공간을 같이 쓰므로 우리 키 이름만 골라 지운다
   const ANSWER_KEY = {
-    vote: 'ans_vote_', game_quiz: 'quiz_', game_zoom: 'zoom_', game_ten: 'ten_',
+    vote: 'ans_vote_', game_quiz: 'quiz_', game_zoom: 'zoom_', game_ten: 'ten_',  // ten_start_ 는 아래에서 같이 지움
     game_reaction: 'reaction_', game_shake: 'shake_', game_balance: 'balance_', game_price: 'price_', fortune: 'match_'
   };
   const OUR_KEYS = /^(ans_vote_|quiz_|zoom_|ten_|reaction_|shake_|balance_|price_|match_|lucky_fx\||att\||fortune_id$|queue$|team$|nick$|joined$)/;
@@ -554,6 +564,7 @@ window.Games = window.Games || {};
     const seenAtt = st.get(attKey) || 0;
     if (attempt > seenAtt) {
       st.del(prefix + s.step);
+      if (s.program === 'game_ten') st.del(`ten_start_${s.step}`);
       const q = st.get('queue') || {};
       delete q[`${s.program}|${s.step}`];
       st.set('queue', q);

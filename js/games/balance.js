@@ -1,6 +1,7 @@
 // 밸런스 게임 (설계 문서 7-6)
 // 2026-12-13 변경: 탈락 없이 문제마다 모두가 A · B 중 하나를 고르고(익명), 결과로 전체 비율과 팀별 집계판을 보인다.
-// 2026-12-14: 한 번 제출하면 바꿀 수 없다. 팀 점수에는 더하지 않는다.
+// 2026-12-14: 한 번 제출하면 바꿀 수 없다.
+// 2026-12-24: 조별 일치율(팀원 중 많은 쪽을 고른 비율)로 순위 · 점수를 준다 (문제마다).
 (function () {
   window.Games = window.Games || {};
   window.AdminGames = window.AdminGames || {};
@@ -52,7 +53,9 @@
           const pct = total ? Math.round((same / total) * 100) : 0;
           html += `<div class="best-banner" style="font-size:18px">나는 ${mine.toUpperCase()}! 나와 같은 선택 ${pct}% (${same}명)</div>`;
         }
-        el.innerHTML = html + tallyHtml(t, q, ctx.esc, { team: ctx.team, teamName: ctx.teamName });
+        el.innerHTML = html + tallyHtml(t, q, ctx.esc, { team: ctx.team, teamName: ctx.teamName }) +
+          '<p class="p-sub" style="margin-top:14px">팀 기록 = 조별 일치율(팀원이 같은 쪽을 고른 비율), 높을수록 좋음</p>' +
+          ctx.resultTable(s.payload.result, '% 일치');
         return;
       }
       // 문제 표시 단계: 질문은 숨긴다 (카운트다운 뒤 다 같이 공개)
@@ -79,7 +82,8 @@
   // ── 관리자 화면 ──────────────────────────────────────────
   window.AdminGames.game_balance = {
     computeResult(s, agg, { config }) {
-      return { tally: Scoring.tallyBalance(agg.responses, config.teamCount) };
+      return Object.assign({ tally: Scoring.tallyBalance(agg.responses, config.teamCount) },
+        Scoring.scoreBalanceTeams(agg.responses, config.scoring));
     },
     draw(s, agg, { games, esc, config }) {
       const q = games.balance[s.step];

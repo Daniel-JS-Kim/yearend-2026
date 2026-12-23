@@ -198,6 +198,27 @@
     return { countA, countB, byTeam };
   }
 
+  // 밸런스 게임 조별 일치율 (2026-12-24): 팀원 중 많은 쪽(A 또는 B)을 고른 비율(%). 높을수록 좋음
+  // 응답이 minResponses 명 미만인 팀은 순위에서 빠진다. 돌려주는 것: { ranks, excluded } (scoreGame 과 같은 모양)
+  function scoreBalanceTeams(responses, rulesIn) {
+    const rules = Object.assign({}, DEFAULT_RULES, rulesIn || {});
+    const cnt = {};
+    responses.forEach(r => {
+      if (r.value !== 'a' && r.value !== 'b') return;
+      const c = (cnt[r.team] = cnt[r.team] || { a: 0, b: 0 });
+      c[r.value]++;
+    });
+    const records = {};
+    const excluded = [];
+    Object.keys(cnt).forEach(t => {
+      const n = cnt[t].a + cnt[t].b;
+      if (n < rules.minResponses) { excluded.push(Number(t)); return; }
+      records[t] = round(Math.max(cnt[t].a, cnt[t].b) / n * 100, 1);
+    });
+    excluded.sort((a, b) => a - b);
+    return { ranks: rankTeams(records, true, rules), excluded };
+  }
+
   // 기록 표시: 1,000 이상은 세 자리마다 쉼표 (가격 차이 · 반응 ms)
   function fmt(v) {
     return (typeof v === 'number' && Math.abs(v) >= 1000) ? v.toLocaleString('ko-KR', { maximumFractionDigits: 2 }) : v;
@@ -274,7 +295,7 @@
     return 'open';
   }
 
-  const api = { fmt, DEFAULT_RULES, GAME_RULES, round, rankTeams, scoreGame, scoreVote, scoreBalance, tallyBalance, confirmCode, totals, personalRanks,
+  const api = { fmt, DEFAULT_RULES, GAME_RULES, round, rankTeams, scoreGame, scoreVote, scoreBalance, scoreBalanceTeams, tallyBalance, confirmCode, totals, personalRanks,
                 teamName, shuffledIndexes, talkOrder, nameKey, nameHash, makePairs, flowStage };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Scoring = api;

@@ -6,13 +6,37 @@
   window.AdminGames = window.AdminGames || {};
   const LABEL = ['A', 'B', 'C', 'D'];
 
+  // ── 문제판 (2026-12-24): 순서대로 진행하지 않고, 카테고리별 칸에서 진행자가 문제를 골라 연다 ──
+  // 카테고리는 games.json 의 quiz[].cat. 같은 카테고리끼리 한 줄(열)로 모은다
+  function cats(list) {
+    const out = [];
+    list.forEach((q, i) => {
+      const name = q.cat || '문제';
+      let g = out.find(x => x.name === name);
+      if (!g) { g = { name, items: [] }; out.push(g); }
+      g.items.push(i);
+    });
+    return out;
+  }
+  // cur: 지금 고른 문제 번호, done: 결과까지 끝난 문제 번호 Set, opts: { admin: 칸을 버튼으로, big: 발표 화면, disabled }
+  function boardHtml(list, cur, done, esc, opts) {
+    opts = opts || {};
+    return `<div class="qb${opts.big ? ' big' : ''}">` + cats(list).map(c => `<div class="qb-col"><p class="qb-cat">${esc(c.name)}</p>` +
+      c.items.map((i, k) => {
+        const cls = ['qb-cell', i === cur ? 'now' : '', done.has(i) ? 'done' : ''].filter(Boolean).join(' ');
+        const label = done.has(i) ? `✓ ${k + 1}` : `${k + 1}`;
+        return opts.admin ? `<button class="${cls}" data-qs="${i}"${opts.disabled ? ' disabled' : ''}>${label}</button>` : `<div class="${cls}">${label}</div>`;
+      }).join('') + '</div>').join('') + '</div>';
+  }
+  window.QuizBoard = { cats, html: boardHtml, cat: (list, i) => (list[i] && list[i].cat) || '' };
+
   // ── 참석자 화면 ───────────────────────────────────────────
   window.Games.game_quiz = {
     render(el, s, ctx) {
       const q = ctx.games.quiz[s.step];
       const key = `quiz_${s.step}`;
       const saved = ctx.Api.store.get(key) || {};  // { start, choice }
-      const head = `<p class="p-sub">문제 ${s.step + 1} / ${ctx.games.quiz.length}</p><p class="p-title">${ctx.esc(q.q)}</p>` +
+      const head = `<p class="p-sub">${ctx.esc(q.cat || `문제 ${s.step + 1}`)}</p><p class="p-title">${ctx.esc(q.q)}</p>` +
         (q.hint ? `<p class="q-hint">${ctx.esc(q.hint)}</p>` : '');
       const optHtml = (dis, mark) => '<div class="opt-list">' + q.options.map((o, i) =>
         `<button data-i="${i}" class="${mark(i)}" ${dis ? 'disabled' : ''}>${LABEL[i]}. ${ctx.esc(o)}</button>`).join('') + '</div>';
@@ -35,7 +59,7 @@
       }
       // 문제 표시 단계: 내용은 숨긴다 (카운트다운 뒤 다 같이 공개, 2026-12-14)
       if (s.phase === 'ready') {
-        el.innerHTML = `<p class="p-sub">문제 ${s.step + 1} / ${ctx.games.quiz.length}</p><p class="p-big">곧 문제가 나와요</p>`;
+        el.innerHTML = `<p class="p-sub" style="text-align:center">${ctx.esc(q.cat || '')}</p><p class="p-big">곧 문제가 나와요</p>`;
         return;
       }
       // 마감
@@ -84,7 +108,7 @@
       const q = games.quiz[s.step];
       const cnt = [0, 0, 0, 0];
       agg.responses.forEach(r => { cnt[r.extra.choice] = (cnt[r.extra.choice] || 0) + 1; });
-      return `<div class="panel"><h2>문제 ${s.step + 1}</h2><p style="font-size:22px;font-weight:700;margin:0 0 8px">${esc(q.q)}</p>` +
+      return `<div class="panel"><h2>${esc(q.cat || '')} · 문제 ${s.step + 1}</h2><p style="font-size:22px;font-weight:700;margin:0 0 8px">${esc(q.q)}</p>` +
         (q.hint ? `<p class="q-hint">${esc(q.hint)}</p>` : '') +
         '<table class="agg-table">' + q.options.map((o, i) =>
           `<tr><td>${LABEL[i]}. ${esc(o)}${i === agg.answer ? ' ✅' : ''}</td><td style="text-align:right">${cnt[i]}명</td></tr>`).join('') +

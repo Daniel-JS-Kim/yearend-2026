@@ -257,8 +257,15 @@ function adminSetLocked(b) {
       if (next.payload.result.ranks) {
         var key = b.program + '|' + b.step;
         var points = next.payload.result.ranks.map(function (r) { return { team: r.team, points: r.points }; });
-        removeRows('results', function (r) { return r[0] !== key; });
-        sheet('results').appendRow([key, b.program, b.step, JSON.stringify(points), new Date()]);
+        // 2026-12-24 속도: 시트 전체를 지우고 다시 쓰지 않고, 같은 키 줄만 그 자리에서 고친다 (없으면 한 줄 추가)
+        var rsh = sheet('results');
+        var nRes = rsh.getLastRow() - 1;
+        var keys = nRes > 0 ? rsh.getRange(2, 1, nRes, 1).getValues() : [];
+        var at = -1;
+        for (var ki = 0; ki < keys.length; ki++) if (keys[ki][0] === key) { at = ki; break; }
+        var line = [key, b.program, b.step, JSON.stringify(points), new Date()];
+        if (at >= 0) rsh.getRange(at + 2, 1, 1, 5).setValues([line]);
+        else rsh.appendRow(line);
       }
       next.payload.result.totals = totals();
     }
@@ -310,10 +317,11 @@ function agg(b) {
     answer = answerItems.reduce(function (s, x) { return s + x; }, 0);
   }
 
-  // 잠금을 먼저 잡는다. 다시 하기 · 전체 초기화가 응답을 지우는 사이에 옛 캐시를 읽어 시트에 되살리지 않도록
-  // 읽기(1)도 잠금 안에서 한다. 잠금을 못 얻으면 읽기만 하고 옮겨 적기는 건너뛴다 (2초 뒤 다음 집계에서 다시)
-  var lock = LockService.getScriptLock();
-  var locked = lock.tryLock(LOCK_MS);
+  // 2026-12-24 속도: 2초마다 부르는 집계는 읽기만 한다 (잠금 · 시트 쓰기 없음 → 결과 공개 · 참가 등록과 잠금 다툼이 없다)
+  // 결과 공개 직전 집계(b.save)만 잠금을 잡고 캐시 응답을 시트로 옮겨 적는다.
+  // 잠금 안에서 읽어야 다시 하기 · 전체 초기화가 응답을 지우는 사이에 옛 캐시를 시트에 되살리지 않는다
+  var lock = b.save ? LockService.getScriptLock() : null;
+  var locked = lock ? lock.tryLock(LOCK_MS) : false;
   var fromCache = {};
   var fromSheet = {};
   try {
@@ -321,7 +329,7 @@ function agg(b) {
     var st = readState();
     var epoch = st.epoch || 0;
     var clearedAt = (st.cleared || {})[b.program + '|' + Number(b.step)] || 0;
-    var cached = cacheGetAll(deviceIds().map(function (d) { return respKey(epoch, b.program, b.step, d); }));
+    var cached = cacheGetAll(devRows.map(function (r) { return String(r[0]); }).map(function (d) { return respKey(epoch, b.program, b.step, d); }));
     Object.keys(cached).forEach(function (k) {
       var r = JSON.parse(cached[k]);
       if (r.ts >= clearedAt) fromCache[r.device_id] = r;
@@ -367,7 +375,9 @@ function agg(b) {
     }
     return row;
   });
-  return { devicesByTeam: devicesByTeam, activeByTeam: activeByTeam, responses: responses, answer: answer, answerItems: answerItems, totals: totals(), drawCount: rows('fortune_draws').length };
+  // 운세 뽑은 수는 운세 때만, 누적 점수는 light(결과 공개 직전 집계)가 아닐 때만 읽는다 (시트 읽기 줄이기)
+  return { devicesByTeam: devicesByTeam, activeByTeam: activeByTeam, responses: responses, answer: answer, answerItems: answerItems,
+           totals: b.light ? {} : totals(), drawCount: b.program === 'fortune' ? rows('fortune_draws').length : 0 };
 }
 
 function score(b) {

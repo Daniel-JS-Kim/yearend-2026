@@ -249,4 +249,16 @@ check('진행 단계', [
   S.flowStage({ phase: 'closed', payload: {} }, 0)
 ], ['none', 'countdown', 'open', 'closed', 'open', 'closed']);
 
+// ── 2026-12-24: 밸런스 게임 조별 일치율 ─────────────────────────
+console.log(`\n[15] 밸런스 조별 일치율 | ${now()}`);
+const bal = S.scoreBalanceTeams([
+  { team: 1, value: 'a' }, { team: 1, value: 'a' }, { team: 1, value: 'a' }, { team: 1, value: 'b' }, // 3/4 = 75%
+  { team: 2, value: 'b' }, { team: 2, value: 'b' },                                                 // 2/2 = 100%
+  { team: 3, value: 'a' }, { team: 3, value: 'b' },                                                 // 1/2 = 50%
+  { team: 4, value: 'a' }                                                                           // 1명 → 빠짐
+]);
+check('일치율 순위 · 점수', bal.ranks.map(r => [r.team, r.record, r.rank, r.points]), [[2, 100, 1, 10], [1, 75, 2, 7], [3, 50, 3, 5]]);
+check('응답 1명 팀은 빠짐', bal.excluded, [4]);
+check('일치율 3명 중 2명 = 66.7%', S.scoreBalanceTeams([{ team: 1, value: 'a' }, { team: 1, value: 'a' }, { team: 1, value: 'b' }]).ranks[0].record, 66.7);
+
 console.log(`\n결과 | 일치 ${pass}건, 불일치 ${fail}건 | ${now()}`);

@@ -18,9 +18,8 @@
   // 타로 카드(js/tarot.js)로 보여 준다. 먼저 SVG 를 바로 그리고, PNG 로 바꿔 «저장» · 길게 눌러 저장이 되게 한다
   function showCard(el, f, ctx, myRender, animate) {
     const card = Tarot.front(f);
-    el.innerHTML = `<p class="p-title">2027년 나의 운세</p>
+    el.innerHTML = `<p class="p-title">🔮 AI 운세 · 2027년 나의 카드</p>
       <div class="f-tarot${animate ? ' f-reveal' : ''}">${card.svg.replace('<svg ', '<svg class="f-svg" ')}</div>
-      <div class="mission-note">🚨 곧 긴급 미션이 시작돼요. 이 카드를 잘 기억해 두세요!</div>
       <a class="f-save hidden" download="2027-운세카드.png">📥 카드 이미지 저장</a>
       <p class="p-sub f-save-tip hidden" style="text-align:center">저장이 안 되면 카드를 길게 눌러 «사진에 저장» 을 고르세요</p>`;
     Tarot.toPng(card, 2).then(png => {
@@ -96,11 +95,11 @@
       }
       if (s.phase !== 'open') {
         const msg = s.phase === 'ready' ? '곧 운세 뽑기가 시작됩니다' : '운세 뽑기가 끝났습니다';
-        el.innerHTML = `<p class="p-title">운세 뽑기</p><p class="p-big">${msg}</p>`;
+        el.innerHTML = `<p class="p-title">🔮 AI 운세</p><p class="p-big">${msg}</p>`;
         return;
       }
 
-      el.innerHTML = `<p class="p-title">운세 뽑기</p><p class="p-sub">2027년을 비춰 줄 타로 카드를 한 장 뽑아 보세요.</p>
+      el.innerHTML = `<p class="p-title">🔮 AI 운세</p><p class="p-sub">AI가 2027년을 비춰 줄 카드를 한 장 골라 드려요.</p>
         <div class="f-flip"><div class="f-back">${Tarot.back()}</div></div>
         <button class="primary" id="f-draw" style="width:100%;margin-top:20px">운세 뽑기</button>`;
 
