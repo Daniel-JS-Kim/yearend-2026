@@ -133,12 +133,21 @@
     if (p === 'lucky') {
       const w = (state.payload && state.payload.winners) || [];
       const back = ctx.luckyBack;
-      g.where = `🎁 추첨 · ${w.length}명 (대상 ${(state.payload && state.payload.pool) || 0}명)`;
+      const drawn = !!(state.payload && state.payload.revealAt);
+      g.where = drawn ? `🎁 추첨 · ${w.length}명 (대상 ${(state.payload && state.payload.pool) || 0}명)` : `진행 순서 ${idx + 1}/${order.length} · 🎁 추첨 (아직 안 뽑음)`;
       g.phone = '이름이 돌다가 당첨자를 한 명씩 공개 · 당첨자 휴대폰엔 «🎉 당첨!»';
       g.say = '두구두구두구… 당첨자를 발표합니다!';
       g.tip = '다시 뽑으려면 위 «🎁 추첨하기» 를 한 번 더. 당첨자는 휴대폰의 «당첨!» 화면으로 확인하세요.';
+      // 아직 안 뽑았으면 큰 버튼 = 추첨 창 열기. 뽑은 뒤엔 끼워 넣은 추첨이면 원래 순서로, 순서표의 추첨이면 다음 프로그램
+      if (!drawn) {
+        g.phone = '«곧 추첨을 시작해요» 대기 화면';
+        g.say = '행운의 추첨 시간입니다! 휴대폰 화면을 켜 두세요. 당첨되면 휴대폰에 «당첨!» 이 떠요.';
+        g.tip = '큰 버튼(또는 위 «🎁 추첨하기»)으로 인원 · 대상을 고르고 «추첨 시작». 여러 번 뽑아도 돼요.';
+      }
       g.next = ctx.advancing ? { label: '처리 중…', enabled: false }
-        : { label: `↩ 원래 순서로 돌아가기${back ? ': ' + (ctx.names[back.program] || back.program) : ''}`, kind: 'back', enabled: true };
+        : !drawn ? { label: '🎁 추첨하기 열기 · 인원 고르고 뽑기', kind: 'luckyOpen', enabled: true }
+        : back ? { label: `↩ 원래 순서로 돌아가기: ${ctx.names[back.program] || back.program}`, kind: 'back', enabled: true }
+        : progNext;
       return g;
     }
 

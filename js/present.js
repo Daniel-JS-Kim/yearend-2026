@@ -86,7 +86,9 @@
     if (p === 'lucky') {
       const f = LuckyView.frame(pl, now);
       const w = pl.winners || [];
-      main = f.spinning
+      // 순서표로 들어와 아직 안 뽑았으면 대기 화면 (2026-12-24)
+      if (!pl.revealAt) main = '<div class="pr-lucky"><p class="pr-title">🎁 행운의 추첨</p><p class="pr-big">곧 추첨을 시작합니다!</p><p class="pr-sub">휴대폰 화면을 켜 두세요 · 당첨되면 휴대폰에 «🎉 당첨!»</p></div>';
+      else main = f.spinning
         ? `<div class="pr-lucky"><p class="pr-title">🎁 추첨 중…</p><div class="lk-slot big">${esc(f.name)}</div><p class="pr-sub">${w.length}명을 뽑아요 · 대상 ${pl.pool || 0}명</p></div>`
         : `<div class="pr-lucky"><p class="pr-title">🎉 당첨을 축하합니다!</p><ol class="lk-list big">` +
           w.slice(0, f.shown).map((x, i) => `<li><b>${i + 1}</b>${LuckyView.label(x, esc, ctx.teamName)}</li>`).join('') + '</ol></div>';

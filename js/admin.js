@@ -103,6 +103,8 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   // rev 를 함께 보내, 그사이 다른 곳에서 바뀌었으면 서버가 거절하게 한다
   async function setState(program, step, phase, payload) {
     payload = Object.assign({}, payload || {});
+    // 추첨을 순서표로(아직 안 뽑고) 들어가면 «원래 순서로 돌아가기» 대상이 없다 → 끝나면 다음 프로그램으로 (2026-12-24)
+    if (program === 'lucky' && state.program !== 'lucky' && !payload.winners) localStorage.removeItem('lucky_back');
     // 문제 표시로 가거나 응답을 새로 열 때는 지난 시각을 지운다 (자동 진행을 끈 채 다시 열면 옛 closeAt 으로 바로 마감되던 것)
     if (phase === 'ready' || (phase === 'open' && (state.phase !== 'open' || state.program !== program || state.step !== step))) {
       delete payload.startAt;
@@ -223,7 +225,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     drawGuide();
     // ✓ 표시는 setState 가 성공해 프로그램이 바뀐 뒤에
     Promise.resolve(setState(prog, 0, 'ready'))
-      .then(() => { if (state.program === prog && prev !== prog) { markDone(prev); drawLeft(); } })
+      .then(() => { if (state.program === prog && prev !== prog) { markDone(prev, true); drawLeft(); } })
       .finally(() => { advancing = false; drawGuide(); });
   }
 
@@ -245,8 +247,9 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     const saved = JSON.parse(localStorage.getItem('admin_done') || 'null');
     return new Set(saved && saved.epoch === (state.epoch || 0) && Array.isArray(saved.list) ? saved.list : []);
   };
-  function markDone(prog) {
-    if (prog === 'lobby' || prog === 'end' || prog === 'lucky' || prog === 'talk') return;
+  // force: 순서표의 추첨을 마치고 다음 프로그램으로 넘어갈 때만 추첨도 ✓ (중간에 끼워 넣은 추첨은 표시 안 함)
+  function markDone(prog, force) {
+    if (prog === 'lobby' || prog === 'end' || prog === 'talk' || (prog === 'lucky' && !force)) return;
     const d = doneSet();
     d.add(prog);
     localStorage.setItem('admin_done', JSON.stringify({ epoch: state.epoch || 0, list: [...d] }));
@@ -288,6 +291,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   $('next-btn').addEventListener('click', () => {
     if (!guideNext || !guideNext.enabled) return;
     if (guideNext.kind === 'back') return goBackFromLucky();
+    if (guideNext.kind === 'luckyOpen') { $('lucky-panel').classList.remove('hidden'); $('lucky-info').textContent = `지금까지 당첨 ${luckyWon().length}명`; if (presenting) setPresent(false); return; }
     if (guideNext.kind === 'mission') return startMission();
     if (guideNext.kind === 'program') goProgram(guideNext.program);
     else nextStage();
