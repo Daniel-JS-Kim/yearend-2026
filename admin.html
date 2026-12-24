@@ -37,6 +37,8 @@
       <!-- 등수 추첨: 3등 → 2등 → 1등 순서로. 화면에는 등수만 크게 (경품 이름은 쓰지 않는다) -->
       <p class="muted" style="margin:0 0 6px">등수 추첨 · 3등 → 2등 → 1등 순서로 눌러요 (아래 대상 조건이 같이 적용돼요)</p>
       <div class="lucky-tiers" id="lucky-tiers"></div>
+      <!-- 접속 중인 사람만 뽑으니, 접속 수가 등록 수에 가까워질 때까지 기다렸다 뽑는다 (2초마다 집계 값으로 갱신) -->
+      <p class="lucky-count" id="lucky-count"></p>
       <p class="muted" style="margin:10px 0 6px">인원을 직접 넣어 뽑기</p>
       <div class="lucky-row">
         <label>뽑을 인원 <input id="lucky-n" type="number" min="1" max="50" value="3"> 명</label>

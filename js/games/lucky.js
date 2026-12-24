@@ -7,6 +7,8 @@
   window.Games = window.Games || {};
   window.AdminGames = window.AdminGames || {};
   const GAP_MS = 900; // 당첨자를 한 명씩 공개하는 간격
+  // 접속 중인 사람만 뽑으므로(최근 15초 안에 화면이 켜져 있던 휴대폰) 추첨 전 · 추첨 사이에 알려 준다
+  const KEEP = '📱 휴대폰 화면을 켜 두세요. 화면이 꺼진 휴대폰은 추첨에서 빠져요';
 
   // 지금 보여 줄 상태: { spinning, name, shown(공개된 당첨자 수), done }
   function frame(p, now) {
@@ -76,7 +78,8 @@
       // 2026-12-24: 순서표의 «추첨» 으로 들어와 아직 안 뽑았으면 대기 화면
       if (!p.revealAt) {
         el.innerHTML = `<div class="lk"><p class="lk-title">🎁 행운의 추첨</p><p class="p-big">곧 추첨을 시작해요</p>
-          <p class="p-sub" style="text-align:center">화면을 켜 둔 채로 기다려 주세요.<br>당첨되면 이 화면에 «🎉 당첨!» 이 떠요</p></div>`;
+          <p class="lk-keep">${KEEP}</p>
+          <p class="p-sub" style="text-align:center">당첨되면 이 화면에 «🎉 당첨!» 이 떠요</p></div>`;
         return;
       }
       const mine = winners.find(w => w.device === ctx.device);
@@ -105,7 +108,8 @@
         } else if (f.done) {
           top = '<p class="lk-title">아쉽지만 다음 기회에! 🙏</p>';
         }
-        put(box, tier + top + `<ol class="lk-list">${list}</ol>`);
+        // 다 공개한 뒤에는 다음 추첨(2등 · 1등 …)을 위해 한 줄 안내를 남긴다
+        put(box, tier + top + `<ol class="lk-list">${list}</ol>` + (f.done ? `<p class="lk-keep small">${KEEP}</p>` : ''));
         if (f.done) clearInterval(timer);
       };
       el.innerHTML = '<div class="lk"></div>';

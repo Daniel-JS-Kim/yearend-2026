@@ -310,7 +310,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   $('next-btn').addEventListener('click', () => {
     if (!guideNext || !guideNext.enabled) return;
     if (guideNext.kind === 'back') return goBackFromLucky();
-    if (guideNext.kind === 'luckyOpen') { $('lucky-panel').classList.remove('hidden'); $('lucky-info').textContent = `지금까지 당첨 ${luckyWon().length}명`; drawTiers(); if (presenting) setPresent(false); return; }
+    if (guideNext.kind === 'luckyOpen') { $('lucky-panel').classList.remove('hidden'); $('lucky-info').textContent = `지금까지 당첨 ${luckyWon().length}명`; drawTiers(); drawLuckyCount(); if (presenting) setPresent(false); return; }
     if (guideNext.kind === 'mission') return startMission();
     if (guideNext.kind === 'program') goProgram(guideNext.program);
     else nextStage();
@@ -761,8 +761,16 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   }
   $('lucky-open').addEventListener('click', () => {
     $('lucky-panel').classList.toggle('hidden');
-    $('lucky-info').textContent = `지금까지 당첨 ${luckyWon().length}명`; drawTiers();
+    $('lucky-info').textContent = `지금까지 당첨 ${luckyWon().length}명`; drawTiers(); drawLuckyCount();
   });
+  // 추첨 창의 «지금 접속 중 n명 / 등록 m명»: 2초마다 새로 읽는 집계 값 (팀 선택 대기 중은 뺀 값)
+  function drawLuckyCount() {
+    if (PRESENT_WINDOW) return;
+    const sum = o => Object.keys(o || {}).reduce((s, t) => s + (Number(o[t]) || 0), 0);
+    $('lucky-count').innerHTML = agg
+      ? `📱 지금 접속 중 <b>${sum(agg.activeByTeam)}</b>명 / 등록 <b>${sum(agg.devicesByTeam)}</b>명 <span>· 화면이 꺼진 휴대폰은 추첨에서 빠져요. 두 숫자가 비슷해질 때까지 기다렸다 뽑으세요</span>`
+      : '접속 수를 불러오는 중…';
+  }
   // 등수 추첨 (2026-12-24): config.luckyTiers 의 «3등 3명» … 버튼. 화면에는 등수만 크게 (경품 이름은 쓰지 않는다)
   function drawTiers() {
     const done = new Set(tiersDone.get() || []);
@@ -948,6 +956,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     if (!skipAgg) { agg = splitWaiting(a); lastAggAt = Date.now(); }
     drawCenter();
     drawSetup();
+    drawLuckyCount();
     drawScores();
     drawPresent();
   }
