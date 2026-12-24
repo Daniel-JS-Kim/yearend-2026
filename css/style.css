@@ -593,3 +593,85 @@ button.qb-cell { width: 100%; cursor: pointer; }
 .talk-list:not(.big) li { text-align: center; }
 .talk-list:not(.big) { grid-template-columns: 1fr 1fr; }
 .pr-end-emoji { font-size: clamp(60px, 9vh, 120px); margin: 0; }
+
+/* ── 2026-12-24 (2): 13 테이블 · 소속팀과 한마디 · 드레스코드 투표 · 시상 · 등수 추첨 ─────────────── */
+/* 팀이 8개를 넘으면 팀 고르기 버튼을 두 줄로 */
+.team-list.cols2 { grid-template-columns: 1fr 1fr; }
+.team-list.cols2 button { text-align: center; min-height: 56px; padding: 10px 8px; }
+/* 이름 화면: 소속팀 · 한마디 */
+.nick-label { margin: 16px 0 6px; font-size: 16px; font-weight: 800; }
+.nick-label b { color: var(--bad); font-weight: 700; font-size: 14px; }
+.nick-label span { color: var(--muted); font-weight: 400; font-size: 14px; }
+.dept-in { width: 100%; font: inherit; font-size: 20px; font-weight: 800; padding: 12px 14px; border: 2px solid var(--ink); border-radius: 12px; background: #fff; color: var(--ink); }
+#word-in { font-size: 17px; font-weight: 600; }
+/* 발표 화면 대기: 테이블이 많을 때 칸을 다섯 줄로 */
+.pr-teams.many { grid-template-columns: repeat(5, 1fr); margin-top: 2vh; }
+.pr-teams.many div { padding: .8vh .4vw; }
+.pr-teams.many b { font-size: clamp(22px, 2.4vw, 44px); }
+/* 진행자: 글을 적는 칸 */
+.setup-panel h2 { margin-top: 0; }
+.in-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.in-grid input { min-width: 0; font: inherit; font-size: 18px; font-weight: 700; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 10px; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.chip-row button { min-height: 38px; font-size: 14px; padding: 0 12px; border-width: 1.5px; }
+.chip-row button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 800; }
+.tw-admin td:nth-child(3) { word-break: keep-all; }
+.tw-admin button { min-height: 32px; font-size: 13px; padding: 0 10px; border-width: 1.5px; white-space: nowrap; }
+.tw-admin tr.tw-hidden td { color: var(--muted); text-decoration: line-through; }
+.tw-admin tr.tw-hidden td:last-child { text-decoration: none; }
+.lucky-tiers { display: flex; flex-wrap: wrap; gap: 8px; }
+.lucky-tiers button { flex: 1; min-height: 52px; font-size: 18px; font-weight: 800; background: #fff3d6; border-color: #e0b44a; }
+.lucky-tiers button.done { opacity: .55; }
+/* 추첨: 등수 */
+.lk-tier { display: inline-block; margin: 10px 0 0; padding: 4px 22px; border-radius: 999px; background: #ffd36b; color: #3a1a00; font-size: 30px; font-weight: 900; }
+.lk-tier.big { font-size: clamp(40px, 6vw, 110px); padding: .1em .7em; margin: 0 0 1vh; }
+/* 팀별 소회: 한마디 카드 */
+.talk-list.slim { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.talk-list.slim li { padding: 6px 4px; font-size: 13px; word-break: keep-all; }
+.talk-list.big.slim { grid-template-columns: repeat(6, 1fr); gap: 1vw; margin: 0 0 2vh; }
+.talk-list.big.slim li { font-size: clamp(14px, 1.5vw, 26px); padding: 1.2vh .4vw; border-width: 2px; border-radius: 12px; font-weight: 800; }
+.talk-list.big li.talk-now, .talk-list li.talk-now { border-color: var(--accent); background: var(--accent); color: #fff; }
+.talk.big .talk-title { margin-bottom: 2vh; }
+.tw-head { margin: 14px 0 6px; font-weight: 800; text-align: left; }
+.tw-empty { margin: 4vh 0; font-size: clamp(18px, 2.4vw, 44px); color: var(--muted); font-weight: 700; }
+.tw-grid { display: grid; gap: 8px; text-align: left; }
+.tw-card { background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.tw-word { margin: 0 0 6px; font-size: 17px; font-weight: 800; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+.tw-word::before { content: '“'; color: var(--accent); } .tw-word::after { content: '”'; color: var(--accent); }
+.tw-name { margin: 0; font-size: 14px; font-weight: 700; color: var(--muted); }
+.tw-name span { margin-left: 8px; font-weight: 400; font-size: 12px; }
+.tw-grid.big { flex: 1; min-height: 0; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: 1.4vw; animation: tw-in .8s ease; }
+.tw-grid.big .tw-card { display: flex; flex-direction: column; justify-content: center; padding: 2vh 1.6vw; border-radius: 20px; border-width: 2px; box-shadow: 0 6px 18px rgba(15, 22, 54, .08); }
+.tw-grid.big .tw-word { font-size: clamp(20px, 2.5vw, 46px); margin-bottom: 1.4vh; }
+.tw-grid.big .tw-name { font-size: clamp(16px, 1.8vw, 32px); color: var(--ink); }
+.tw-grid.big .tw-name span { font-size: .7em; color: var(--muted); }
+@keyframes tw-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.tw-dots { margin: 1.4vh 0 0; text-align: center; }
+.tw-dots i { display: inline-block; width: 10px; height: 10px; margin: 0 4px; border-radius: 50%; background: #cfd5e2; }
+.tw-dots i.on { background: var(--accent); }
+/* 시상 */
+.aw { margin: 14px 0; padding: 26px 16px; border-radius: 20px; text-align: center; color: #fff;
+  background: radial-gradient(120% 90% at 50% 0%, #3a4fa8 0%, #1b2559 55%, #0f1636 100%); }
+.aw-kicker { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: .06em; color: #ffd76a; }
+.aw-name { margin: 8px 0 14px; font-size: 28px; font-weight: 900; line-height: 1.25; word-break: keep-all; }
+.aw-wait { margin: 18px 0 6px; font-size: 18px; color: #dfe5ff; }
+.aw-list { display: grid; gap: 10px; margin: 6px 0 12px; }
+.aw-who { padding: 14px 10px; border-radius: 14px; background: linear-gradient(135deg, #ffd36b, #ff8a65); color: #3a1a00; font-size: 30px; font-weight: 900; word-break: keep-all; animation: tw-in .7s ease both; }
+.aw-who:nth-child(2) { animation-delay: .25s; } .aw-who:nth-child(3) { animation-delay: .5s; } .aw-who:nth-child(4) { animation-delay: .75s; }
+.aw-cheer { margin: 0; font-size: 18px; font-weight: 800; color: #ffe9a8; }
+.aw.big { flex: 1; margin: 0; padding: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.aw.big .aw-kicker { font-size: clamp(18px, 2vw, 36px); }
+.aw.big .aw-name { font-size: clamp(40px, 6vw, 110px); margin: 1vh 0 4vh; }
+.aw.big .aw-wait { font-size: clamp(22px, 2.8vw, 50px); }
+.aw.big .aw-list { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2vw; width: 92%; margin-bottom: 4vh; }
+.aw.big .aw-list.n4 { grid-auto-flow: row; grid-template-columns: repeat(2, 1fr); }
+.aw.big .aw-who { padding: 4vh 1vw; border-radius: 24px; font-size: clamp(36px, 5vw, 96px); }
+.aw.big .aw-list.n1 .aw-who { font-size: clamp(48px, 8vw, 150px); }
+.aw.big .aw-cheer { font-size: clamp(22px, 2.6vw, 48px); }
+@media (prefers-reduced-motion: reduce) { .aw-who, .tw-grid.big { animation: none; } }
+/* 발표 화면 한마디 카드: 두 줄(6장)이 화면 안에 들어오게 높이를 정해 둔다 */
+.talk.big { justify-content: flex-start; }
+.tw-grid.big { flex: none; height: 60vh; grid-template-rows: repeat(2, minmax(0, 1fr)); grid-auto-rows: 0; }
+.tw-grid.big .tw-card { min-height: 0; overflow: hidden; }
+.tw-grid.big .tw-word { font-size: clamp(18px, 2.3vw, 42px); line-height: 1.3; }
+.p-title { word-break: keep-all; }

@@ -34,10 +34,12 @@
   async function loadData() {
     const get = p => fetch(p, { cache: 'no-cache' }).then(r => r.json());
     data.config = await get('data/config.json');
-    // 팀 목록 (2026-12-14): teams 가 있으면 팀 수는 그 길이, 팀별 소회 순서 목록(talkTeams)이 없으면 같은 목록
+    // 팀 목록 (2026-12-14): teams 가 있으면 팀 수는 그 길이
+    // 2026-12-24: 게임 팀(teams)은 식당 테이블, 팀별 소회(talkTeams)는 소속팀(depts)이다. talkTeams 가 없으면 depts 를 쓴다(테이블 이름은 쓰지 않는다)
     const c = data.config;
     if (Array.isArray(c.teams) && c.teams.length) c.teamCount = c.teams.length;
-    if (!Array.isArray(c.talkTeams) || !c.talkTeams.length) c.talkTeams = c.teams || Array.from({ length: c.teamCount || 0 }, (_, i) => `${i + 1}팀`);
+    if (!Array.isArray(c.depts)) c.depts = [];
+    if (!Array.isArray(c.talkTeams) || !c.talkTeams.length) c.talkTeams = c.depts.slice();
     data.games = await get('data/games.json');
     if (MOCK) {
       data.answers = await get('data/answers_mock.json');
@@ -69,8 +71,12 @@
     join(b) {
       const devices = M.read('devices') || {};
       const prev = devices[b.device_id];
-      const nick = typeof b.nick === 'string' ? Array.from(b.nick.replace(/[\u0000-\u001f\u007f]/g, '').trim().replace(/^[=+\-@]+/, '').trim()).slice(0, 10).join('') : '';
-      devices[b.device_id] = { team: b.team, nick, joined_at: prev ? prev.joined_at : Date.now(), last_join_at: Date.now() };
+      // 이름 10자 · 한마디 40자 같은 정리 규칙, 소속팀은 0..목록 길이 (실제 서버와 같게)
+      const clean = (v, max) => (typeof v === 'string' ? Array.from(v.replace(/[\u0000-\u001f\u007f]/g, '').trim().replace(/^[=+\-@]+/, '').trim()).slice(0, max).join('') : '');
+      const dept = b.dept === undefined || b.dept === null ? 0 : Number(b.dept);
+      if (!(dept === Math.floor(dept) && dept >= 0 && dept <= (data.config.depts || []).length)) return { ok: false, reason: 'invalid' };
+      const nick = clean(b.nick, 10);
+      devices[b.device_id] = { team: b.team, nick, dept, word: clean(b.word, 40), joined_at: prev ? prev.joined_at : Date.now(), last_join_at: Date.now() };
       M.write('devices', devices);
       return { ok: true };
     },
@@ -81,6 +87,8 @@
       if (!same || !(s.phase === 'open' || lateOk)) return { ok: false, reason: 'closed' };
       // 자동 마감 시각이 지나고 10초가 넘으면 거절 (실제 서버와 같게)
       if (s.payload && s.payload.closeAt && Date.now() > s.payload.closeAt + data.config.lateAcceptMs) return { ok: false, reason: 'closed' };
+      // 드레스코드 투표: 후보가 있으면 후보 번호(1..후보 수)만 (실제 서버와 같게)
+      if (b.program === 'vote' && s.payload && Array.isArray(s.payload.candidates) && !(b.value >= 1 && b.value <= s.payload.candidates.length)) return { ok: false, reason: 'invalid' };
       // 같은 기기 · 같은 문제는 마지막 것만 남긴다
       const resp = M.read('responses') || {};
       resp[`${b.program}|${b.step}|${b.device_id}`] = { ts: Date.now(), device_id: b.device_id, team: b.team, program: b.program, step: b.step, value: b.value, extra: b.extra || {} };
@@ -163,7 +171,8 @@
       const hb = M.read('hb') || {};
       const draws = M.read('draws') || {};
       return { ok: true, devices: Object.keys(devices).map(d => ({ device: d, team: devices[d].team, nick: devices[d].nick || '',
-        active: Date.now() - (hb[d] || 0) <= 15000, fid: draws[d] ? draws[d].fortune_id : null })) };
+        active: Date.now() - (hb[d] || 0) <= 15000, fid: draws[d] ? draws[d].fortune_id : null,
+        dept: devices[d].dept || 0, word: devices[d].word || '' })) };
     },
     // 운세 뽑기: 같은 기기는 처음 문구, 아니면 아직 안 뽑힌 문구 중 하나(모두 뽑혔으면 전체에서)
     draw(b) {
@@ -300,7 +309,7 @@
     MOCK, deviceId, store, data, loadData,
     // 상태 조회 때 기기 번호를 함께 보내 «지금 접속 중» 으로 잡히게 한다
     getState: () => call('state', { d: deviceId }),
-    join: (team, nick) => callRetry('join', { device_id: deviceId, team, nick: nick || '' }).catch(() => null),
+    join: (team, nick, dept, word) => callRetry('join', { device_id: deviceId, team, nick: nick || '', dept: dept || 0, word: word || '' }).catch(() => null),
     submit, flush,
     pendingCount: () => Object.keys(queue()).length,
     onQueue: fn => listeners.push(fn),

@@ -261,4 +261,15 @@ check('일치율 순위 · 점수', bal.ranks.map(r => [r.team, r.record, r.rank
 check('응답 1명 팀은 빠짐', bal.excluded, [4]);
 check('일치율 3명 중 2명 = 66.7%', S.scoreBalanceTeams([{ team: 1, value: 'a' }, { team: 1, value: 'a' }, { team: 1, value: 'b' }]).ranks[0].record, 66.7);
 
+// ── 2026-12-24: 드레스코드 투표(후보) · 시상으로 넘기기 · 누적 점수 순위 ─────────
+console.log(`\n[16] 후보 투표 · 시상 | ${now()}`);
+const cv = S.scoreCandidates([{ value: 2 }, { value: 2 }, { value: 2 }, { value: 1 }, { value: 1 }, { value: 4 }, { value: 9 }], ['가', '나', '다', '라']);
+check('후보 득표 순 · 0표 후보 포함 · 없는 번호는 버림', cv.votes.map(v => `${v.name}:${v.votes}:${v.rank}`), ['나:3:1', '가:2:2', '라:1:3', '다:0:4']);
+check('표를 받은 3위 안', cv.top.map(v => v.name), ['나', '가', '라']);
+check('시상 3명: 동점 없으면 그대로', S.pickTop(cv.votes, 3), { sure: ['나', '가', '라'], tied: [] });
+const tie = S.scoreCandidates([{ value: 1 }, { value: 1 }, { value: 2 }, { value: 3 }, { value: 4 }], ['가', '나', '다', '라', '마']);
+check('시상 3명: 마지막 자리 동점이면 확실한 사람만 · 나머지는 진행자가 고름', S.pickTop(tie.votes, 3), { sure: ['가'], tied: ['나', '다', '라'] });
+check('시상 3명: 표 받은 사람이 3명보다 적으면 있는 만큼', S.pickTop(S.scoreCandidates([{ value: 2 }], ['가', '나']).votes, 3), { sure: ['나'], tied: [] });
+check('누적 점수 순위 · 공동 순위', S.rankTotals({ 1: 10, 2: 25, 3: 10, 4: 0 }, 4).map(r => `${r.team}:${r.points}:${r.rank}`), ['2:25:1', '1:10:2', '3:10:2', '4:0:4']);
+
 console.log(`\n결과 | 일치 ${pass}건, 불일치 ${fail}건 | ${now()}`);

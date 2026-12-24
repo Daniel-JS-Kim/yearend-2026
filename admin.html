@@ -34,6 +34,10 @@
     <!-- 추첨: 인원 · 대상을 고르고 시작. 순서표 밖에서 언제든 끼워 넣고, 끝나면 원래 순서로 돌아간다 -->
     <div class="panel lucky-panel hidden" id="lucky-panel">
       <h2>🎁 추첨하기</h2>
+      <!-- 등수 추첨: 3등 → 2등 → 1등 순서로. 화면에는 등수만 크게 (경품 이름은 쓰지 않는다) -->
+      <p class="muted" style="margin:0 0 6px">등수 추첨 · 3등 → 2등 → 1등 순서로 눌러요 (아래 대상 조건이 같이 적용돼요)</p>
+      <div class="lucky-tiers" id="lucky-tiers"></div>
+      <p class="muted" style="margin:10px 0 6px">인원을 직접 넣어 뽑기</p>
       <div class="lucky-row">
         <label>뽑을 인원 <input id="lucky-n" type="number" min="1" max="50" value="3"> 명</label>
         <label><input id="lucky-active" type="checkbox" checked> 지금 접속 중인 사람만 (끄면 등록된 전체)</label>
@@ -58,6 +62,8 @@
       <p class="muted">리허설 · 지난 기록을 모두 지우고 처음부터: 응답 · 점수 · 운세 · <b>참가자(팀 · 이름)</b>까지. 휴대폰은 팀 고르기 화면으로 돌아가요.</p>
       <button class="danger" id="fresh-go">🔄 새로 시작</button>
     </div>
+    <!-- 투표 후보 · 시상 받는 사람 · 한마디 카드: 글을 적는 칸이라 #center 밖에 둔다 -->
+    <div class="panel setup-panel hidden" id="setup-panel"></div>
     <div id="center"></div>
     <details class="manual" id="manual">
       <summary>세부 조작 (단계 직접 고르기 · 다시 하기 · 전체 초기화)</summary>
@@ -97,6 +103,7 @@
 <script src="js/games/shake.js"></script>
 <script src="js/games/lucky.js"></script>
 <script src="js/games/talk.js"></script>
+<script src="js/games/award.js"></script>
 <script src="js/demo.js"></script>
 <script src="js/howto.js"></script>
 <script src="js/present.js"></script>

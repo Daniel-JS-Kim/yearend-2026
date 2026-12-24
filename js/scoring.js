@@ -98,6 +98,36 @@
     return { votes: list, top: list.filter(row => row.rank <= 2) };
   }
 
+  // 후보 투표 (2026-12-24 드레스코드): 후보마다 득표 수 · 순위. 표가 없는 후보도 0표로 넣는다
+  // value = 후보 번호(1부터). top = 표를 받은 3위 안 (공동이면 함께)
+  function scoreCandidates(responses, candidates) {
+    const list = (candidates || []).map((name, i) => ({ idx: i + 1, name: name, votes: 0 }));
+    responses.forEach(r => { const row = list[Number(r.value) - 1]; if (row) row.votes++; });
+    list.sort((a, b) => b.votes - a.votes || a.idx - b.idx);
+    list.forEach((row, i) => {
+      row.rank = (i > 0 && row.votes === list[i - 1].votes) ? list[i - 1].rank : i + 1;
+    });
+    return { votes: list, top: list.filter(row => row.rank <= 3 && row.votes > 0) };
+  }
+  // 시상으로 넘길 n명: 득표 순으로 확실한 사람(sure)과, 마지막 자리를 두고 동점인 사람(tied, 진행자가 고른다)
+  function pickTop(votes, n) {
+    const got = (votes || []).filter(v => v.votes > 0);
+    if (got.length <= n) return { sure: got.map(v => v.name), tied: [] };
+    const cut = got[n - 1].votes;
+    if (got[n].votes !== cut) return { sure: got.slice(0, n).map(v => v.name), tied: [] };
+    return { sure: got.filter(v => v.votes > cut).map(v => v.name), tied: got.filter(v => v.votes === cut).map(v => v.name) };
+  }
+  // 누적 점수 → 팀 순위 (점수 높은 순, 같으면 같은 순위). 시상의 레크레이션 1 · 2 · 3위
+  function rankTotals(totalsByTeam, teamCount) {
+    const list = [];
+    for (let t = 1; t <= teamCount; t++) list.push({ team: t, points: Number((totalsByTeam || {})[t] || 0) });
+    list.sort((a, b) => b.points - a.points || a.team - b.team);
+    list.forEach((row, i) => {
+      row.rank = (i > 0 && row.points === list[i - 1].points) ? list[i - 1].rank : i + 1;
+    });
+    return list;
+  }
+
   // 밸런스 게임 한 문제 판정 (7-6)
   // prevSurvivors: 직전 생존 기기 목록. 첫 문제(step 0)면 null → 응답한 기기 전체가 참가 대상
   function scoreBalance(prevSurvivors, responses, isLastStep) {
@@ -295,7 +325,7 @@
     return 'open';
   }
 
-  const api = { fmt, DEFAULT_RULES, GAME_RULES, round, rankTeams, scoreGame, scoreVote, scoreBalance, scoreBalanceTeams, tallyBalance, confirmCode, totals, personalRanks,
+  const api = { fmt, DEFAULT_RULES, GAME_RULES, round, rankTeams, scoreGame, scoreVote, scoreCandidates, pickTop, rankTotals, scoreBalance, scoreBalanceTeams, tallyBalance, confirmCode, totals, personalRanks,
                 teamName, shuffledIndexes, talkOrder, nameKey, nameHash, makePairs, flowStage };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Scoring = api;

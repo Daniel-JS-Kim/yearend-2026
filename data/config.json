@@ -1,13 +1,34 @@
 {
   "teams": [
-    "팀 1",
-    "팀 2",
-    "팀 3",
-    "팀 4",
-    "팀 5",
-    "팀 6",
-    "팀 7",
-    "팀 8"
+    "A 테이블",
+    "B 테이블",
+    "C 테이블",
+    "E 테이블",
+    "F 테이블",
+    "G 테이블",
+    "H 테이블",
+    "I 테이블",
+    "J 테이블",
+    "K 테이블",
+    "L 테이블",
+    "M 테이블",
+    "N 테이블"
+  ],
+  "depts": [
+    "전략기획팀",
+    "미래전략팀",
+    "데이터인텔리전스팀",
+    "정책지원팀",
+    "신성장투자팀",
+    "특별 게스트"
+  ],
+  "talkTeams": [
+    "전략기획팀",
+    "미래전략팀",
+    "데이터인텔리전스팀",
+    "정책지원팀",
+    "신성장투자팀",
+    "특별 게스트"
   ],
   "waitTeam": 30,
   "webAppUrl": "https://script.google.com/macros/s/AKfycbyfVZry91pEahGDmPBFJf8QCxzgapdWkWAaP4gDh94NNl1fD8u_F64gXul6Be5hT2Sw/exec",
@@ -50,13 +71,14 @@
     "game_ten",
     "game_reaction",
     "game_shake",
+    "award",
     "lucky",
     "end"
   ],
   "programNames": {
     "lobby": "대기",
     "talk": "팀별 소회 · 다짐",
-    "vote": "우수 팀 투표",
+    "vote": "드레스코드 투표",
     "fortune": "AI 운세",
     "game_reaction": "반응 속도",
     "game_ten": "10초 멈추기",
@@ -66,8 +88,68 @@
     "game_quiz": "객관식 퀴즈",
     "game_zoom": "확대 사진 퀴즈",
     "end": "마무리",
-    "lucky": "추첨"
+    "lucky": "추첨",
+    "award": "시상"
   },
   "eventTitle": "2026 연말 워크샵",
-  "talkTitle": "팀별 '26년 소회 · '27년 다짐"
+  "talkTitle": "팀별 '26년 소회 · '27년 다짐",
+  "voteTitle": "드레스코드 투표 · 귀여운 양말",
+  "awards": [
+    {
+      "name": "밍글링 우수 조",
+      "count": 2,
+      "unit": "개 조"
+    },
+    {
+      "name": "시장동향 기여 우수자",
+      "count": 3,
+      "unit": "명"
+    },
+    {
+      "name": "드레스코드 우수자",
+      "count": 3,
+      "from": "vote",
+      "unit": "명"
+    },
+    {
+      "name": "장기자랑 우수자",
+      "count": 3,
+      "unit": "명"
+    },
+    {
+      "name": "레크레이션 3위 테이블",
+      "count": 1,
+      "from": "rank",
+      "rank": 3,
+      "unit": "팀"
+    },
+    {
+      "name": "레크레이션 2위 테이블",
+      "count": 1,
+      "from": "rank",
+      "rank": 2,
+      "unit": "팀"
+    },
+    {
+      "name": "레크레이션 1위 테이블",
+      "count": 1,
+      "from": "rank",
+      "rank": 1,
+      "unit": "팀"
+    }
+  ],
+  "luckyTiers": [
+    {
+      "label": "3등",
+      "count": 3
+    },
+    {
+      "label": "2등",
+      "count": 2
+    },
+    {
+      "label": "1등",
+      "count": 1
+    }
+  ]
 }

@@ -1,6 +1,6 @@
 // 추첨하기 (2026-12-13)
 // 관리자 화면에서 인원 수 · 대상을 골라 «추첨 시작» 을 누르면, 관리자 화면이 당첨자를 뽑아 상태(payload)로 보낸다.
-//   payload: { winners: [{ device, team, nick }], names: [이름 · 팀 문자열], spinMs, revealAt, count, pool }
+//   payload: { winners: [{ device, team, nick }], names: [이름 · 팀 문자열], spinMs, revealAt, count, pool, label(등수 이름, 2026-12-24) }
 // 휴대폰 · 발표 화면은 revealAt 전까지 별명을 빠르게 → 점점 느리게 돌리다가, 그 뒤 당첨자를 한 명씩 공개한다.
 // 당첨자 휴대폰에는 큰 «당첨!» 화면이 떠서 이름이 겹쳐도 그 화면으로 확인할 수 있다.
 (function () {
@@ -80,6 +80,8 @@
         return;
       }
       const mine = winners.find(w => w.device === ctx.device);
+      // 등수 추첨이면 «3등» 처럼 등수를 크게 (경품 이름은 쓰지 않는다)
+      const tier = p.label ? `<p class="lk-tier">${ctx.esc(p.label)}</p>` : '';
       // 내용이 바뀔 때만 다시 그린다 (매번 그리면 나타나기 효과가 계속 처음부터 재생돼 깜빡임)
       let last = '';
       const put = (box, html) => { if (html !== last) { box.innerHTML = html; last = html; } };
@@ -88,7 +90,7 @@
         const f = frame(p, ctx.serverNow());
         const box = el.querySelector('.lk');
         if (f.spinning) {
-          put(box, `<p class="lk-title">🎁 추첨 중…</p><div class="lk-slot">${ctx.esc(f.name)}</div>
+          put(box, `${tier}<p class="lk-title">🎁 추첨 중…</p><div class="lk-slot">${ctx.esc(f.name)}</div>
             <p class="p-sub" style="text-align:center">${winners.length}명을 뽑아요 · 대상 ${p.pool || 0}명</p>`);
           return;
         }
@@ -99,11 +101,11 @@
           // 이 추첨에서 한 번만 (다시 그려도 또 뿌리지 않게 기기에 기억)
           const key = `lucky_fx|${s.step}|${p.revealAt}`;
           if (!ctx.Api.store.get(key)) { ctx.Api.store.set(key, 1); confetti({ count: 220, ms: 5000 }); }
-          top = `<div class="lk-win">🎉 당첨! 🎉<p>${ctx.esc(mine.nick || '')} · ${ctx.esc(ctx.teamName(mine.team))}</p><small>진행자에게 이 화면을 보여 주세요</small></div>`;
+          top = `<div class="lk-win">🎉 ${p.label ? ctx.esc(p.label) + ' ' : ''}당첨! 🎉<p>${ctx.esc(mine.nick || '')} · ${ctx.esc(ctx.teamName(mine.team))}</p><small>진행자에게 이 화면을 보여 주세요</small></div>`;
         } else if (f.done) {
           top = '<p class="lk-title">아쉽지만 다음 기회에! 🙏</p>';
         }
-        put(box, top + `<ol class="lk-list">${list}</ol>`);
+        put(box, tier + top + `<ol class="lk-list">${list}</ol>`);
         if (f.done) clearInterval(timer);
       };
       el.innerHTML = '<div class="lk"></div>';
@@ -118,7 +120,7 @@
       const p = s.payload || {};
       const w = p.winners || [];
       if (!p.revealAt) return '<div class="panel"><h2>🎁 추첨</h2><p class="now">아직 안 뽑았어요</p><p class="now-sub">위 «🎁 추첨하기» (또는 큰 버튼)로 인원 · 대상을 고르고 뽑으세요</p></div>';
-      return `<div class="panel"><h2>🎁 추첨 결과 · ${w.length}명 (대상 ${p.pool || 0}명)</h2><ol class="lk-list lk-admin">` +
+      return `<div class="panel"><h2>🎁 추첨 결과${p.label ? ' · ' + esc(p.label) : ''} · ${w.length}명 (대상 ${p.pool || 0}명)</h2><ol class="lk-list lk-admin">` +
         w.map((x, i) => `<li><b>${i + 1}</b>${label(x, esc, t => Scoring.teamName(config, t))}</li>`).join('') +
         '</ol><p class="muted">당첨자 휴대폰에는 «🎉 당첨!» 화면이 떠요. 이름이 겹치면 그 화면으로 확인하세요.</p></div>';
     }

@@ -14,8 +14,8 @@
   const PHONE_BY_GAME = {
     lobby: { ready: '«잠시 후 시작합니다» 와 팀 · 이름' },
     end: { ready: '«함께해 주셔서 감사합니다»' },
-    talk: { ready: '팀 이름 목록 · «누를 것은 없어요»' },
-    vote: { ready: '팀 이름 버튼(우리 팀 빼고) · 아직 누를 수 없어요', open: '팀을 고르고 «제출하기» (한 번 제출하면 바꿀 수 없음)', result: '득표 1 · 2위 팀이 크게 보여요' },
+    talk: { ready: '소속팀 이름 · 한마디 목록 · «누를 것은 없어요»' },
+    vote: { ready: '후보 이름 버튼 · 아직 누를 수 없어요 (후보를 넣기 전에는 «곧 후보가 나와요»)', open: '후보 한 명을 고르고 «제출하기» (한 번 제출하면 바꿀 수 없음)', result: '득표 3위 안이 크게 보여요' },
     fortune: { ready: '«곧 운세 뽑기가 시작됩니다»', open: '«운세 뽑기» → AI 운세 카드', closed: '자기 운세 카드', result: '자기 운세 카드' },
     game_quiz: { ready: '«곧 문제가 나와요» (문제는 카운트다운 뒤에)', open: '문제 · 보기를 고르고 «제출하기» (한 번 제출하면 끝)', result: '정답(초록) · 내 답 O/X · 정답자 빠른 순 TOP 5 · 팀별 정답률' },
     game_zoom: { ready: '«곧 사진이 나옵니다» (사진은 아직 숨김)', open: '확대된 사진이 15초 동안 작아지는 중 · 보기를 고르고 «제출하기»', result: '원래 사진 · 정답 · 내 점수 · 팀 순위' },
@@ -29,13 +29,13 @@
   // ── 2. 진행 멘트 (그대로 읽으면 되는 말) ──────────────────────────
   // c: { q(문제), answerText, step, total, top, balanceText, cd, sec, … } 를 받아 문장을 만든다
   const SAY = {
-    lobby: { ready: c => `휴대폰 카메라로 QR을 찍고, 내 팀을 고른 뒤 이름을 적어 주세요. 지금 ${c.connected}명 들어왔어요.` },
+    lobby: { ready: c => `휴대폰 카메라로 테이블의 QR을 찍고, 이름과 소속팀, 올해 소감 한마디를 적어 주세요. 지금 ${c.connected}명 들어왔어요.` },
     end: { ready: () => '오늘 함께해 주셔서 감사합니다! 즐거운 연말 보내세요.' },
     vote: {
-      ready: () => '올해 가장 멋졌던 팀에 투표해 볼게요. 우리 팀은 고를 수 없고, 한 번 제출하면 바꿀 수 없어요.',
-      open: c => `팀을 고르고 «제출하기» 를 눌러 주세요! ${c.sec}초 뒤 자동 마감이에요.`,
+      ready: () => '오늘의 드레스코드는 귀여운 양말! 후보 중에 가장 멋진 한 명에게 투표해 볼게요. 한 번 제출하면 바꿀 수 없어요.',
+      open: c => `한 명을 고르고 «제출하기» 를 눌러 주세요! ${c.sec}초 뒤 자동 마감이에요.`,
       closed: () => '투표를 마감했습니다. 결과를 공개할게요!',
-      result: c => `우수 팀은… ${c.top || '화면을 확인해 주세요'}! 축하합니다!`
+      result: c => `드레스코드 투표 결과는… ${c.top || '화면을 확인해 주세요'}! 시상은 조금 뒤 시상 시간에 할게요.`
     },
     fortune: {
       ready: () => 'AI가 골라 주는 2027년 운세! 한 장씩 뽑아 볼게요.',
@@ -93,8 +93,8 @@
   // ── 3. 게임별 주의점 ─────────────────────────────────────────
   const TIP = {
     lobby: '모두 들어오면 위 초록 버튼으로 첫 프로그램을 시작하세요. 시작 전에 아래 «🔄 새로 시작» 으로 리허설 기록을 지워 두세요.',
-    talk: '순서 없이 팀 이름만 보여요. 소회가 다 끝나면 다음 프로그램 버튼을 누르세요.',
-    vote: '투표 중에는 참석자가 팀을 바꿀 수 없어요. 자동 마감까지 기다리면 결과가 자동으로 나와요.',
+    talk: '아래 «한마디 카드» 에서 발표하는 소속팀을 누르면 그 팀 카드만 돌아요(순번은 안 보여요). 부적절한 글은 «숨기기». 소회가 다 끝나면 다음 프로그램 버튼을 누르세요.',
+    vote: '먼저 아래 칸에 후보 5~6명 이름을 넣고 «후보 저장». 투표 중에는 참석자가 답을 바꿀 수 없어요. 득표 3위 안은 시상의 «드레스코드 우수자» 칸에 채워져요(동점이면 직접 고르기).',
     fortune: '운세는 자동 마감이 없어요. 대부분 뽑았으면 «🚨 긴급 미션 시작». 운세를 뽑고 접속 중인 사람끼리 짝을 지어요.',
     game_quiz: '가운데 문제판에서 칸을 눌러 문제를 고른 뒤 «▶ 시작». 결과가 나오면 다시 문제판에서 다음 칸을 고르세요. 끝난 칸은 ✓ 로 흐려져요. 다 냈으면 «지금 마감» 으로 앞당겨도 돼요.',
     game_zoom: '사진이 15초 동안 작아져요. 응답 시간도 15초예요.',
@@ -108,7 +108,7 @@
   // 결과 순위를 «1위 팀 3, 2위 팀 1» 처럼
   function topText(result, tn) {
     if (!result) return '';
-    if (result.top) return result.top.map(x => `${tn(x.team)}(${x.votes}표)`).join(', ');
+    if (result.top) return result.top.map(x => `${x.name || tn(x.team)}(${x.votes}표)`).join(', ');
     if (result.ranks && result.ranks.length) {
       return result.ranks.filter(r => r.rank <= 3).map(r => `${r.rank}위 ${tn(r.team)}`).join(', ');
     }
@@ -134,15 +134,15 @@
       const w = (state.payload && state.payload.winners) || [];
       const back = ctx.luckyBack;
       const drawn = !!(state.payload && state.payload.revealAt);
-      g.where = drawn ? `🎁 추첨 · ${w.length}명 (대상 ${(state.payload && state.payload.pool) || 0}명)` : `진행 순서 ${idx + 1}/${order.length} · 🎁 추첨 (아직 안 뽑음)`;
+      g.where = drawn ? `🎁 추첨${state.payload.label ? ' ' + state.payload.label : ''} · ${w.length}명 (대상 ${(state.payload && state.payload.pool) || 0}명)` : `진행 순서 ${idx + 1}/${order.length} · 🎁 추첨 (아직 안 뽑음)`;
       g.phone = '이름이 돌다가 당첨자를 한 명씩 공개 · 당첨자 휴대폰엔 «🎉 당첨!»';
       g.say = '두구두구두구… 당첨자를 발표합니다!';
-      g.tip = '다시 뽑으려면 위 «🎁 추첨하기» 를 한 번 더. 당첨자는 휴대폰의 «당첨!» 화면으로 확인하세요.';
+      g.tip = '다음 등수는 위 «🎁 추첨하기» 를 열어 누르세요(3등 → 2등 → 1등). 당첨자는 휴대폰의 «당첨!» 화면으로 확인하세요.';
       // 아직 안 뽑았으면 큰 버튼 = 추첨 창 열기. 뽑은 뒤엔 끼워 넣은 추첨이면 원래 순서로, 순서표의 추첨이면 다음 프로그램
       if (!drawn) {
         g.phone = '«곧 추첨을 시작해요» 대기 화면';
         g.say = '행운의 추첨 시간입니다! 휴대폰 화면을 켜 두세요. 당첨되면 휴대폰에 «당첨!» 이 떠요.';
-        g.tip = '큰 버튼(또는 위 «🎁 추첨하기»)으로 인원 · 대상을 고르고 «추첨 시작». 여러 번 뽑아도 돼요.';
+        g.tip = '큰 버튼(또는 위 «🎁 추첨하기»)을 열고 «3등 3명» → «2등 2명» → «1등 1명» 순서로 눌러요. 이미 당첨된 사람은 다음 추첨에서 빠져요. 인원을 직접 넣어 뽑을 수도 있어요.';
       }
       g.next = ctx.advancing ? { label: '처리 중…', enabled: false }
         : !drawn ? { label: '🎁 추첨하기 열기 · 인원 고르고 뽑기', kind: 'luckyOpen', enabled: true }
@@ -157,6 +157,24 @@
       g.phone = PHONE_BY_GAME.talk.ready;
       g.say = `${ctx.config.talkTitle || '팀별 소회 · 다짐'} 시간입니다! 팀장님들 한 분씩 올해 소회와 내년 다짐 부탁드려요.`;
       g.next = ctx.advancing ? { label: '처리 중…', enabled: false } : progNext;
+      return g;
+    }
+
+    // 시상: 시상 하나씩. 받는 사람을 넣고 발표 → 다음 시상 (2026-12-24)
+    if (p === 'award') {
+      const list = ctx.config.awards || [];
+      const a = list[state.step] || { name: '시상' };
+      const shown = ph === 'result';
+      const names = (state.payload && state.payload.names) || [];
+      g.where = `진행 순서 ${idx + 1}/${order.length} · 시상 ${state.step + 1}/${list.length} · ${a.name}${shown ? ' · 발표함' : ' · 발표 전'}`;
+      g.phone = shown ? '시상 이름 · 받는 사람이 크게 + 꽃가루' : '시상 이름 · «두구두구… 곧 발표합니다»';
+      g.say = shown ? `«${a.name}», ${names.join(', ')}! 축하합니다!` : `다음 시상은 «${a.name}» 입니다. 과연 누구일까요?`;
+      g.tip = '아래 칸에 받는 사람(또는 팀)을 넣고 큰 버튼 · 스페이스로 발표해요. 경품 이름은 화면에 나오지 않아요. ◀ ▶ 로 시상을 건너뛰거나 되돌아갈 수 있어요.';
+      const more = list[state.step + 1];
+      g.next = ctx.advancing ? { label: '처리 중…', enabled: false }
+        : !shown ? { label: `🏆 발표 · ${a.name}`, kind: 'stage', enabled: true }
+        : more ? { label: `다음 시상 (${state.step + 2}/${list.length}): ${more.name} ▶`, kind: 'stage', enabled: true }
+        : progNext;
       return g;
     }
 
@@ -235,6 +253,10 @@
              (p === 'fortune' && state.step === 1 && ph === 'ready' && !(state.payload && state.payload.pairs))) {
       const drawn = agg ? (agg.drawCount || 0) : 0;
       g.next = { label: `🚨 긴급 미션 시작 · 운세 뽑은 ${drawn}명 / 접속 ${connected}명`, kind: 'mission', enabled: drawn >= 2 };
+    }
+    // 드레스코드 투표: 후보를 2명 이상 넣어야 시작
+    else if (p === 'vote' && ph === 'ready' && ((state.payload && state.payload.candidates) || []).length < 2) {
+      g.next = { label: '▶ 시작 · 아래 칸에 후보를 2명 이상 넣고 «후보 저장» 부터', kind: 'stage', enabled: false };
     }
     else if (ph === 'ready') {
       g.next = { label: `▶ 시작 · ${cd ? `${cd}초 카운트다운 뒤 다 같이` : '바로'}${autoSec ? ` · ${autoSec}초 뒤 자동 마감` : ''}`, kind: 'stage', enabled: true };

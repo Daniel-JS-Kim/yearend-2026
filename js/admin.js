@@ -29,10 +29,11 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   // 문제(단계) 수: 운세는 뽑기 + 짝꿍 미션 두 단계, 팀별 소회는 팀 수만큼
   const stepsOf = p => {
     if (p === 'fortune') return 2;
+    if (p === 'award') return Math.max(1, (config.awards || []).length);
     return GAME_KEY[p] ? Math.max(1, (games[GAME_KEY[p]] || []).length) : 1;
   };
   // 단계 버튼(문제 표시 · 응답 열기 …)이 없는 프로그램
-  const NO_PHASE = ['lobby', 'end', 'lucky', 'talk'];
+  const NO_PHASE = ['lobby', 'end', 'lucky', 'talk', 'award'];
   const teamName = t => Scoring.teamName(config, t);
   // «팀 선택 대기 중» 번호: 팀 · 이름을 아직 안 정한 휴대폰이 이 번호로 등록된다. 집계에서 떼어 따로 센다
   const WAIT_TEAM = config.waitTeam > config.teamCount ? config.waitTeam : 0;
@@ -65,6 +66,17 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
 
   let state = await getStateTimed();
   let agg = null;
+
+  // 이 노트북 브라우저에만 두는 값 (서버 초기화 번호 epoch 와 함께 저장해, 전체 초기화하면 비워진다)
+  const epochStore = k => ({
+    get: () => { const s = JSON.parse(localStorage.getItem(k) || 'null'); return s && s.epoch === (state.epoch || 0) ? s.v : null; },
+    set: v => localStorage.setItem(k, JSON.stringify({ epoch: state.epoch || 0, v }))
+  });
+  const voteCands = epochStore('vote_cands');     // 드레스코드 투표 후보 이름
+  const voteResult = epochStore('vote_result');   // 투표 결과(득표 순) → 시상의 드레스코드 우수자
+  const awardDrafts = epochStore('award_draft');  // 시상마다 넣어 둔 받는 사람 { 시상 번호: [이름] }
+  const talkHidden = epochStore('talk_hidden');   // 숨긴 한마디(기기 번호)
+  const tiersDone = epochStore('lucky_tiers');    // 이미 뽑은 등수 추첨
 
   // 단계가 바뀐 것을 이 노트북이 본 시각 (결과 공개 잠금 계산용, 서버 시계와 어긋나지 않게)
   let seenKey = '';
@@ -105,6 +117,8 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     payload = Object.assign({}, payload || {});
     // 추첨을 순서표로(아직 안 뽑고) 들어가면 «원래 순서로 돌아가기» 대상이 없다 → 끝나면 다음 프로그램으로 (2026-12-24)
     if (program === 'lucky' && state.program !== 'lucky' && !payload.winners) localStorage.removeItem('lucky_back');
+    // 드레스코드 투표: 순서표로 다시 들어와도 넣어 둔 후보가 남게 한다
+    if (program === 'vote' && !payload.candidates && (voteCands.get() || []).length) payload.candidates = voteCands.get();
     // 문제 표시로 가거나 응답을 새로 열 때는 지난 시각을 지운다 (자동 진행을 끈 채 다시 열면 옛 closeAt 으로 바로 마감되던 것)
     if (phase === 'ready' || (phase === 'open' && (state.phase !== 'open' || state.program !== program || state.step !== step))) {
       delete payload.startAt;
@@ -139,7 +153,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     return r;
   }
   function computeTeamResult(a) {
-    if (state.program === 'vote') return Scoring.scoreVote(a.responses);
+    if (state.program === 'vote') return Scoring.scoreCandidates(a.responses, (state.payload || {}).candidates || []);
     if (AdminGames[state.program] && AdminGames[state.program].computeResult) {
       return AdminGames[state.program].computeResult(state, a, { config, games });
     }
@@ -157,7 +171,10 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     if (phase === 'result') {
       // 결과는 방금 집계한 최신 응답으로 계산한다. 이 한 번만 응답을 시트로 옮겨 적고(save), 누적 점수는 읽지 않는다(light)
       const a = await Api.admin('agg', { program: state.program, step: state.step, save: true, light: true });
-      return setState(state.program, state.step, 'result', Object.assign(basePayload(), { result: computeResult(a) }));
+      const result = computeResult(a);
+      // 드레스코드 투표 결과는 시상 화면에서 쓰게 이 노트북에 남긴다
+      if (state.program === 'vote' && result.votes) voteResult.set(result.votes);
+      return setState(state.program, state.step, 'result', Object.assign(basePayload(), { result }));
     }
     return setState(state.program, state.step, phase, basePayload());
   }
@@ -200,6 +217,8 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     if (state.program === 'lobby' || state.program === 'end' || state.program === 'lucky') return;
     // 팀별 소회: 넘길 단계 없음 (다음 프로그램 버튼으로)
     if (state.program === 'talk') return;
+    // 시상: 발표 → 다음 시상
+    if (state.program === 'award') return awardNext();
     // 운세: 문제 0 은 뽑기만 (마감 · 결과 없음), 다음은 긴급 미션
     if (state.program === 'fortune' && state.step === 0 && state.phase !== 'ready') return startMission();
     // 긴급 미션 준비 상태인데 짝이 없으면 (◀ ▶ · 추첨에서 돌아옴) 짝부터 짓는다
@@ -249,7 +268,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   };
   // force: 순서표의 추첨을 마치고 다음 프로그램으로 넘어갈 때만 추첨도 ✓ (중간에 끼워 넣은 추첨은 표시 안 함)
   function markDone(prog, force) {
-    if (prog === 'lobby' || prog === 'end' || prog === 'talk' || (prog === 'lucky' && !force)) return;
+    if (prog === 'lobby' || prog === 'end' || prog === 'talk' || ((prog === 'lucky' || prog === 'award') && !force)) return;
     const d = doneSet();
     d.add(prog);
     localStorage.setItem('admin_done', JSON.stringify({ epoch: state.epoch || 0, list: [...d] }));
@@ -291,7 +310,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   $('next-btn').addEventListener('click', () => {
     if (!guideNext || !guideNext.enabled) return;
     if (guideNext.kind === 'back') return goBackFromLucky();
-    if (guideNext.kind === 'luckyOpen') { $('lucky-panel').classList.remove('hidden'); $('lucky-info').textContent = `지금까지 당첨 ${luckyWon().length}명`; if (presenting) setPresent(false); return; }
+    if (guideNext.kind === 'luckyOpen') { $('lucky-panel').classList.remove('hidden'); $('lucky-info').textContent = `지금까지 당첨 ${luckyWon().length}명`; drawTiers(); if (presenting) setPresent(false); return; }
     if (guideNext.kind === 'mission') return startMission();
     if (guideNext.kind === 'program') goProgram(guideNext.program);
     else nextStage();
@@ -343,7 +362,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       b.addEventListener('click', () => setState(b.dataset.p, 0, 'ready')));
     const n = stepsOf(state.program);
     $('step-nav').classList.toggle('hidden', n <= 1);
-    $('step-label').textContent = (state.program === 'fortune' ? (state.step === 0 ? '운세 뽑기' : '긴급 미션') : `문제 ${state.step + 1} / ${n}`);
+    $('step-label').textContent = (state.program === 'fortune' ? (state.step === 0 ? '운세 뽑기' : '긴급 미션') : `${state.program === 'award' ? '시상' : '문제'} ${state.step + 1} / ${n}`);
   }
   $('step-prev').addEventListener('click', () => goStep(state.step - 1));
   $('step-next').addEventListener('click', () => goStep(state.step + 1));
@@ -366,6 +385,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     $('fresh-panel').classList.toggle('hidden', state.program !== 'lobby');
     if (state.program === 'lobby') return drawLobby(c);
     if (state.program === 'talk') return drawTalk(c);
+    if (state.program === 'award') { c.innerHTML = drawTotalsPanel(); return; }
     if (!agg) { c.innerHTML = '<p class="muted">집계 불러오는 중…</p>'; return; }
 
     // 게임별 관리자 표시가 있으면 그것을, 없으면 조별 응답 수
@@ -416,15 +436,204 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       return html + '</table></div>';
     }
     if (result.votes) {
-      return `<div class="panel"><h2>투표 결과</h2><table class="agg-table"><tr><th>순위</th><th>팀</th><th>득표</th></tr>` +
-        result.votes.map(r => `<tr><td>${r.rank}</td><td>${esc(teamName(r.team))}</td><td>${r.votes}</td></tr>`).join('') + '</table></div>';
+      return `<div class="panel"><h2>투표 결과 · 3위 안은 시상 «드레스코드 우수자» 칸에 채워져요</h2><table class="agg-table"><tr><th>순위</th><th>후보</th><th>득표</th></tr>` +
+        result.votes.map(r => `<tr><td>${r.rank}</td><td>${esc(r.name || teamName(r.team))}</td><td>${r.votes}</td></tr>`).join('') + '</table></div>';
     }
     return '';
   }
 
-  // 팀별 소회: 팀 이름 목록만 (2026-12-24, 순서 없음)
+  // 팀별 소회: 휴대폰에 보이는 그림 그대로 (소속팀 이름 + 한마디 목록). 조작은 위 «한마디 카드» 칸에서
   function drawTalk(c) {
-    c.innerHTML = `<div class="panel">${TalkView.view(state, config, esc, false)}</div>`;
+    c.innerHTML = `<div class="panel"><h2>📱 휴대폰에 보이는 화면</h2>${TalkView.view(state, config, esc, false)}</div>`;
+  }
+
+  // 시상: 누적 점수 순위 (레크레이션 1 · 2 · 3위 테이블을 넣을 때 보라고)
+  function drawTotalsPanel() {
+    if (!agg || !agg.totals) return '<p class="muted">집계 불러오는 중…</p>';
+    const rt = Scoring.rankTotals(agg.totals, config.teamCount);
+    return '<div class="panel"><h2>레크레이션 누적 점수 순위</h2><table class="agg-table"><tr><th>순위</th><th>팀</th><th>점수</th></tr>' +
+      rt.map(r => `<tr><td>${r.rank}</td><td>${esc(teamName(r.team))}</td><td>${r.points}</td></tr>`).join('') + '</table></div>';
+  }
+
+  // ── 5-1. 입력 칸: 투표 후보 · 시상 받는 사람 · 한마디 카드 (2026-12-24) ─────────────
+  // #center 는 2초마다 다시 그려져 적던 글이 지워지므로 그 밖(#setup-panel)에 두고, 내용이 바뀔 때만 다시 그린다
+  let setupKey = null;
+  function drawSetup() {
+    if (PRESENT_WINDOW) return;
+    const el = $('setup-panel');
+    let key = '', build = null;
+    if (state.program === 'vote' && state.phase === 'ready') {
+      key = 'vote|' + JSON.stringify(state.payload.candidates || []);
+      build = buildVoteSetup;
+    } else if (state.program === 'award') {
+      const a = (config.awards || [])[state.step] || {};
+      const help = a.from === 'vote' ? JSON.stringify(voteResult.get() || []) : (a.from === 'rank' ? JSON.stringify(agg && agg.totals ? agg.totals : null) : '');
+      key = ['award', state.step, state.phase, JSON.stringify(state.payload.names || []), help].join('|');
+      build = buildAwardSetup;
+    } else if (state.program === 'talk') {
+      key = ['talk', state.rev, talkVer].join('|');
+      build = buildTalkSetup;
+      // 처음 들어오면 한마디를 한 번 불러온다
+      if (!Array.isArray(state.payload.words) && talkAutoRev !== state.rev) { talkAutoRev = state.rev; pushTalk(0, true); }
+    }
+    el.classList.toggle('hidden', !build);
+    if (!build) { setupKey = null; el.innerHTML = ''; return; }
+    if (key === setupKey) return;
+    setupKey = key;
+    build(el);
+  }
+  // 입력 글 정리: 앞뒤 공백 · 제어문자를 빼고 20자까지
+  const cleanName = s => Array.from(String(s || '').replace(/[\u0000-\u001f\u007f]/g, '').trim()).slice(0, 20).join('');
+
+  // 드레스코드 투표: 후보 5~6명 이름 넣기
+  function buildVoteSetup(el) {
+    const cur = state.payload.candidates || voteCands.get() || [];
+    el.innerHTML = '<h2>👟 드레스코드 투표 후보 넣기 (5~6명)</h2><div class="in-grid">' +
+      Array.from({ length: 6 }, (_, i) => `<input class="cand-in" maxlength="20" placeholder="후보 ${i + 1}" value="${esc(cur[i] || '')}">`).join('') + '</div>' +
+      '<button class="primary" id="cand-save">후보 저장 · 휴대폰에 후보가 보여요</button>' +
+      `<p class="muted">${cur.length >= 2 ? `지금 후보 ${cur.length}명. 저장한 뒤 위 «▶ 시작» 으로 투표를 엽니다.` : '후보를 2명 이상 넣고 저장해야 «▶ 시작» 이 켜져요.'} 이름은 저장소가 아니라 서버 상태에만 남아요.</p>`;
+    $('cand-save').addEventListener('click', async () => {
+      const list = [...el.querySelectorAll('.cand-in')].map(i => cleanName(i.value)).filter(Boolean);
+      if (list.length < 2) { notice('후보를 2명 이상 넣어 주세요'); return; }
+      voteCands.set(list);
+      await setState('vote', 0, 'ready', { candidates: list });
+    });
+  }
+
+  // 시상: 받는 사람(또는 팀) 넣기. 드레스코드 우수자는 투표 결과에서, 레크레이션은 누적 점수에서 채운다
+  function awardDraft(step) {
+    const by = awardDrafts.get() || {};
+    return Array.isArray(by[step]) ? by[step] : null;
+  }
+  function saveAwardDraft(step, list) {
+    const by = awardDrafts.get() || {};
+    by[step] = list;
+    awardDrafts.set(by);
+  }
+  function buildAwardSetup(el) {
+    const list = config.awards || [];
+    const a = list[state.step] || { name: '시상', count: 1 };
+    const shown = state.phase === 'result';
+    // 도움 줄: 투표 결과 · 누적 점수 순위에서 누르면 빈칸에 들어간다
+    let chips = [], note = '', auto = null;
+    if (a.from === 'vote') {
+      const votes = voteResult.get();
+      if (!votes) note = '드레스코드 투표 결과가 아직 없어요. 투표를 먼저 하거나 직접 적어 주세요.';
+      else {
+        const pick = Scoring.pickTop(votes, a.count || 3);
+        auto = pick.sure;
+        chips = votes.filter(v => v.votes > 0).map(v => ({ name: v.name, text: `${v.rank}위 ${v.name} ${v.votes}표` }));
+        if (pick.tied.length) note = `동점: ${pick.tied.join(', ')} 중에서 ${(a.count || 3) - pick.sure.length}명을 골라 눌러 주세요.`;
+      }
+    }
+    if (a.from === 'rank') {
+      if (!agg || !agg.totals) note = '누적 점수를 불러오는 중…';
+      else {
+        const rt = Scoring.rankTotals(agg.totals, config.teamCount);
+        const any = rt.some(r => r.points > 0);
+        // 그 순위의 팀. 위쪽이 공동 순위라 그 순위가 비면(예: 공동 2위 두 팀 → 3위 없음) 점수 순서로 그 자리의 팀을 넣고 알려 준다
+        const same = rt.filter(r => r.rank === a.rank && r.points > 0);
+        const at = rt[a.rank - 1];
+        if (any) auto = same.length ? same.map(r => teamName(r.team)) : (at && at.points > 0 ? [teamName(at.team)] : []);
+        chips = any ? rt.filter(r => r.rank <= 5 && r.points > 0).map(r => ({ name: teamName(r.team), text: `${r.rank}위 ${teamName(r.team)} ${r.points}점` })) : [];
+        note = !any ? '아직 누적 점수가 없어요. 직접 적어 주세요.'
+          : same.length > 1 ? `공동 ${a.rank}위가 ${same.length}팀이에요. 그대로 같이 발표하거나 칸을 고쳐 주세요.`
+          : !same.length ? `위 순위에 동점이 있어 ${a.rank}위가 따로 없어요. 점수 순서로 ${a.rank}번째 팀을 넣었으니 아래 순위를 보고 정해 주세요.` : '';
+      }
+    }
+    // 처음 열 때만 자동으로 채운다 (그 뒤로는 진행자가 적은 것을 그대로 둔다)
+    let draft = awardDraft(state.step);
+    if (!draft && shown && (state.payload.names || []).length) draft = state.payload.names.slice();
+    if (!draft && auto) { draft = auto.slice(); saveAwardDraft(state.step, draft); }
+    draft = draft || [];
+    const n = Math.max(a.count || 1, draft.length);
+    el.innerHTML = `<h2>🏆 시상 ${state.step + 1} / ${list.length} · ${esc(a.name)} (${a.count || 1}${esc(a.unit || '명')})</h2><div class="in-grid">` +
+      Array.from({ length: n }, (_, i) => `<input class="aw-in" maxlength="20" placeholder="받는 ${a.from === 'rank' ? '팀' : '사람(팀)'} ${i + 1}" value="${esc(draft[i] || '')}">`).join('') + '</div>' +
+      (chips.length ? `<p class="chip-row">${chips.map(c => `<button data-fill="${esc(c.name)}">${esc(c.text)}</button>`).join('')}</p>` : '') +
+      (note ? `<p class="muted">${esc(note)}</p>` : '') +
+      `<p class="tools"><button id="aw-add">＋ 칸 추가</button><button id="aw-clear">칸 비우기</button>${shown ? '<button id="aw-again">✏️ 고친 이름으로 다시 띄우기</button>' : ''}</p>` +
+      `<p class="muted">${shown ? '발표했어요. 이름을 고쳤으면 «다시 띄우기».' : '이름을 넣고 위 큰 버튼(스페이스)으로 발표해요.'} 경품 이름은 화면에 나오지 않아요. 이름은 서버 상태에만 남아요.</p>`;
+    const read = () => [...el.querySelectorAll('.aw-in')].map(i => cleanName(i.value));
+    const rebuild = () => { setupKey = null; drawSetup(); };
+    el.querySelectorAll('.aw-in').forEach(i => i.addEventListener('input', () => saveAwardDraft(state.step, read())));
+    el.querySelectorAll('[data-fill]').forEach(b => b.addEventListener('click', () => {
+      const cur = read();
+      if (cur.indexOf(b.dataset.fill) >= 0) return;
+      const at = cur.indexOf('');
+      if (at >= 0) cur[at] = b.dataset.fill; else cur.push(b.dataset.fill);
+      saveAwardDraft(state.step, cur);
+      rebuild();
+    }));
+    $('aw-add').addEventListener('click', () => { saveAwardDraft(state.step, read().concat([''])); rebuild(); });
+    $('aw-clear').addEventListener('click', () => { saveAwardDraft(state.step, Array.from({ length: a.count || 1 }, () => '')); rebuild(); });
+    if (shown) $('aw-again').addEventListener('click', () => {
+      const names = read().filter(Boolean);
+      if (!names.length) { notice('받는 사람(또는 팀)을 먼저 넣어 주세요'); return; }
+      setState('award', state.step, 'result', { names });
+    });
+  }
+  // 큰 버튼 · 스페이스: 아직 발표 전이면 발표, 발표했으면 다음 시상
+  function awardNext() {
+    let p = null;
+    if (state.phase !== 'result') {
+      const names = (awardDraft(state.step) || []).map(cleanName).filter(Boolean);
+      if (!names.length) { notice('받는 사람(또는 팀)을 아래 칸에 먼저 넣어 주세요'); return; }
+      p = setState('award', state.step, 'result', { names });
+    } else if (state.step + 1 < stepsOf('award')) {
+      p = setState('award', state.step + 1, 'ready', {});
+    }
+    if (!p) return;
+    advancing = true;
+    drawGuide();
+    Promise.resolve(p).finally(() => { advancing = false; drawGuide(); });
+  }
+
+  // 팀별 소회: 한마디 카드. 소속팀을 누르면 그 팀 카드만, «전체» 면 섞어서. 부적절한 글은 한 줄씩 숨긴다
+  let talkRoster = null;   // 한마디를 적은 사람들 [{ device, nick, dept, word }] (섞은 순서)
+  let talkVer = 0;         // 명단 · 숨김이 바뀔 때마다 1 증가 (칸을 다시 그리는 신호)
+  let talkAutoRev = -1;
+  let talkBusy = false;
+  async function pushTalk(sel, reload) {
+    if (talkBusy || state.program !== 'talk') return;
+    talkBusy = true;
+    try {
+      if (reload || !talkRoster) {
+        const res = await Api.admin('roster', {});
+        if (!res || !Array.isArray(res.devices)) { notice('한마디를 불러오지 못했어요. «새로 불러오기» 를 다시 눌러 주세요'); return; }
+        const people = res.devices.filter(d => d.team !== WAIT_TEAM && d.word);
+        talkRoster = Scoring.shuffledIndexes(people.length).map(i => people[i]);
+      }
+      const hidden = new Set(talkHidden.get() || []);
+      const words = talkRoster.filter(d => !hidden.has(d.device)).map(d => ({ n: d.nick, d: d.dept, w: d.word }));
+      talkVer++;
+      if (state.program !== 'talk') return;
+      await setState('talk', 0, 'ready', Object.assign({}, state.payload, { words, dept: sel }));
+    } finally { talkBusy = false; }
+  }
+  function buildTalkSetup(el) {
+    const teams = config.talkTeams || [];
+    const sel = Number(state.payload.dept) || 0;
+    const hidden = new Set(talkHidden.get() || []);
+    const people = talkRoster || [];
+    const count = d => people.filter(x => !hidden.has(x.device) && (!d || x.dept === d)).length;
+    let html = '<h2>💬 한마디 카드 · 발표하는 소속팀을 누르면 그 팀 카드만 돌아요</h2><p class="chip-row">' +
+      `<button data-dept="0" class="${sel === 0 ? 'on' : ''}">전체 섞어서 (${count(0)})</button>` +
+      teams.map((t, i) => `<button data-dept="${i + 1}" class="${sel === i + 1 ? 'on' : ''}">${esc(t)} (${count(i + 1)})</button>`).join('') + '</p>' +
+      '<p class="tools"><button id="talk-reload">🔄 한마디 새로 불러오기 (늦게 들어온 사람 반영)</button></p>';
+    if (!talkRoster) html += '<p class="muted">한마디를 불러오는 중…</p>';
+    else if (!people.length) html += '<p class="muted">아직 한마디를 적은 사람이 없어요.</p>';
+    else html += '<table class="agg-table tw-admin"><tr><th>이름</th><th>소속팀</th><th>한마디</th><th></th></tr>' +
+      people.map(x => `<tr class="${hidden.has(x.device) ? 'tw-hidden' : ''}"><td>${esc(x.nick)}</td><td>${esc(teams[x.dept - 1] || '')}</td><td>${esc(x.word)}</td>` +
+        `<td><button data-hide="${esc(x.device)}">${hidden.has(x.device) ? '보이기' : '숨기기'}</button></td></tr>`).join('') + '</table>';
+    el.innerHTML = html;
+    el.querySelectorAll('[data-dept]').forEach(b => b.addEventListener('click', () => pushTalk(Number(b.dataset.dept), false)));
+    $('talk-reload').addEventListener('click', () => pushTalk(sel, true));
+    el.querySelectorAll('[data-hide]').forEach(b => b.addEventListener('click', () => {
+      const h = new Set(talkHidden.get() || []);
+      if (h.has(b.dataset.hide)) h.delete(b.dataset.hide); else h.add(b.dataset.hide);
+      talkHidden.set([...h]);
+      pushTalk(sel, false);
+    }));
   }
 
   // 로비: 참석자 접속 QR + 팀별 «지금 접속 중»
@@ -463,7 +672,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     }));
   }
 
-  function drawAll() { drawLeft(); drawCenter(); drawScores(); drawPresent(); }
+  function drawAll() { drawLeft(); drawCenter(); drawSetup(); drawScores(); drawPresent(); }
 
   // ── 발표 화면 (js/present.js): 사람들이 같이 보는 큰 화면. P 키 · 버튼으로 켜고 끔 ──
   // 주소에 ?present=1 이면 처음부터 발표 화면 (모니터가 따로 있을 때 새 창으로 띄우는 용도)
@@ -495,9 +704,13 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       waiting: WAIT_TEAM && agg ? (agg.waiting || 0) : null
     });
     if (html !== lastPresentHtml) { $('present').innerHTML = html; lastPresentHtml = html; fitPresent($('present')); }
-    // 마무리로 넘어온 순간 꽃가루 한 번 (2026-12-24)
-    if (state.program === 'end' && lastFxProg !== 'end' && window.LuckyView) LuckyView.confetti({ count: 320, ms: 6000 });
-    lastFxProg = state.program;
+    // 마무리로 넘어온 순간, 시상을 발표하는 순간 꽃가루 한 번 (2026-12-24)
+    const fxKey = state.program === 'award' && state.phase === 'result' ? `award|${state.step}|${state.rev}` : state.program;
+    if (fxKey !== lastFxProg && window.LuckyView) {
+      if (state.program === 'end') LuckyView.confetti({ count: 320, ms: 6000 });
+      if (fxKey.indexOf('award|') === 0) LuckyView.confetti({ count: 260, ms: 5000 });
+    }
+    lastFxProg = fxKey;
     // 구석의 진행자용 «다음» 버튼: 진행 안내 카드의 큰 버튼과 같은 동작
     const b = $('present-next');
     // 발표 화면 새 창은 자동 진행이 꺼진 창이라 거기서 열면 closeAt 이 안 잡힌다. 그 창에서는 숨긴다
@@ -548,11 +761,28 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   }
   $('lucky-open').addEventListener('click', () => {
     $('lucky-panel').classList.toggle('hidden');
-    $('lucky-info').textContent = `지금까지 당첨 ${luckyWon().length}명`;
+    $('lucky-info').textContent = `지금까지 당첨 ${luckyWon().length}명`; drawTiers();
   });
-  $('lucky-go').addEventListener('click', async () => {
-    const n = Math.max(1, Math.min(50, Math.floor(Number($('lucky-n').value) || 1)));
-    $('lucky-go').disabled = true;
+  // 등수 추첨 (2026-12-24): config.luckyTiers 의 «3등 3명» … 버튼. 화면에는 등수만 크게 (경품 이름은 쓰지 않는다)
+  function drawTiers() {
+    const done = new Set(tiersDone.get() || []);
+    $('lucky-tiers').innerHTML = (config.luckyTiers || []).map((t, i) =>
+      `<button data-tier="${i}" class="${done.has(t.label) ? 'done' : ''}">${done.has(t.label) ? '✓ ' : ''}${esc(t.label)} ${t.count}명 뽑기</button>`).join('');
+  }
+  $('lucky-tiers').addEventListener('click', e => {
+    const b = e.target.closest('[data-tier]');
+    if (!b || b.disabled) return;
+    const t = config.luckyTiers[Number(b.dataset.tier)];
+    runLucky(t.count, t.label);
+  });
+  $('lucky-go').addEventListener('click', () => {
+    runLucky(Math.max(1, Math.min(50, Math.floor(Number($('lucky-n').value) || 1))), '');
+  });
+  // n: 뽑을 인원, label: 등수 이름(직접 입력 추첨이면 빈칸)
+  async function runLucky(n, label) {
+    const btns = [$('lucky-go'), ...$('lucky-tiers').querySelectorAll('button')];
+    if ($('lucky-go').disabled) return;
+    btns.forEach(b => { b.disabled = true; });
     try {
       const res = await Api.admin('roster', {});
       if (!res || !Array.isArray(res.devices)) { notice('명단을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요'); return; }
@@ -571,16 +801,17 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       // 휴대폰이 상태를 받기까지 최대 3초 걸리므로 1.5초 여유를 두고 돌기 시작 (서버 시계 기준)
       const revealAt = serverNow() + 1500 + spinMs;
       await setState('lucky', state.program === 'lucky' ? state.step + 1 : 0, 'result',
-        { winners, names, spinMs, revealAt, count: n, pool: pool.length });
+        { winners, names, spinMs, revealAt, count: n, pool: pool.length, label: label || '' });
       // 돌아갈 곳 · 당첨자 기록은 이 추첨이 실제로 반영됐을 때만 저장
       if (state.program === 'lucky' && state.payload && state.payload.revealAt === revealAt) {
         if (back) localStorage.setItem('lucky_back', JSON.stringify(back));
         localStorage.setItem('lucky_won', JSON.stringify({ epoch: state.epoch || 0, list: [...won, ...winners.map(w => w.device)] }));
+        if (label) tiersDone.set([...(tiersDone.get() || []), label]);
       }
       $('lucky-panel').classList.add('hidden');
       if (winners.length < n) notice(`대상이 ${pool.length}명뿐이라 ${winners.length}명만 뽑았어요`);
-    } finally { $('lucky-go').disabled = false; }
-  });
+    } finally { btns.forEach(b => { b.disabled = false; }); drawTiers(); }
+  }
 
   // ── 6-2. 운세 → 긴급 미션: 짝꿍 찾기 ─────────────────────────────
   // 운세를 뽑고 지금 접속 중인 사람끼리 짝을 지어(같은 팀은 되도록 피함) 문제 1 을 바로 연다
@@ -716,6 +947,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     if (key !== `${state.program}|${state.step}`) return;
     if (!skipAgg) { agg = splitWaiting(a); lastAggAt = Date.now(); }
     drawCenter();
+    drawSetup();
     drawScores();
     drawPresent();
   }

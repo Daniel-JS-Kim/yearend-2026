@@ -29,8 +29,8 @@
     let top = `<div class="pr-top"><div class="pr-where"><span class="pr-prog">${esc(names[p] || p)}</span>`;
     if (p === 'fortune') top += `<span class="pr-step">${mission ? '긴급 미션' : '운세 뽑기'}</span>`;
     else if (p === 'game_quiz' && item) top += `<span class="pr-step">${esc(item.cat || `문제 ${state.step + 1}`)}</span>`;
-    else if (total > 1 && p !== 'talk') top += `<span class="pr-step">문제 ${state.step + 1} / ${total}</span>`;
-    if (p !== 'lobby' && p !== 'end' && p !== 'talk') top += `<span class="pr-phase pr-ph-${ph}">${phaseText}</span>`;
+    else if (total > 1 && p !== 'talk' && p !== 'award') top += `<span class="pr-step">문제 ${state.step + 1} / ${total}</span>`;
+    if (p !== 'lobby' && p !== 'end' && p !== 'talk' && p !== 'award') top += `<span class="pr-phase pr-ph-${ph}">${phaseText}</span>`;
     top += `</div><div class="pr-count">📱 지금 접속 <b>${ctx.connected}</b>명</div></div>`;
 
     // ── 오른쪽: 오늘의 순서 ──
@@ -89,17 +89,19 @@
       // 순서표로 들어와 아직 안 뽑았으면 대기 화면 (2026-12-24)
       if (!pl.revealAt) main = '<div class="pr-lucky"><p class="pr-title">🎁 행운의 추첨</p><p class="pr-big">곧 추첨을 시작합니다!</p><p class="pr-sub">휴대폰 화면을 켜 두세요 · 당첨되면 휴대폰에 «🎉 당첨!»</p></div>';
       else main = f.spinning
-        ? `<div class="pr-lucky"><p class="pr-title">🎁 추첨 중…</p><div class="lk-slot big">${esc(f.name)}</div><p class="pr-sub">${w.length}명을 뽑아요 · 대상 ${pl.pool || 0}명</p></div>`
-        : `<div class="pr-lucky"><p class="pr-title">🎉 당첨을 축하합니다!</p><ol class="lk-list big">` +
+        ? `<div class="pr-lucky">${pl.label ? `<p class="lk-tier big">${esc(pl.label)}</p>` : ''}<p class="pr-title">🎁 추첨 중…</p><div class="lk-slot big">${esc(f.name)}</div><p class="pr-sub">${w.length}명을 뽑아요 · 대상 ${pl.pool || 0}명</p></div>`
+        : `<div class="pr-lucky">${pl.label ? `<p class="lk-tier big">${esc(pl.label)}</p>` : ''}<p class="pr-title">🎉 당첨을 축하합니다!</p><ol class="lk-list big">` +
           w.slice(0, f.shown).map((x, i) => `<li><b>${i + 1}</b>${LuckyView.label(x, esc, ctx.teamName)}</li>`).join('') + '</ol></div>';
     } else if (p === 'talk') {
-      main = TalkView.view(state, config, esc, true);
+      main = TalkView.view(state, config, esc, true, now);
+    } else if (p === 'award') {
+      main = AwardView.view(state, config, esc, true);
     } else if (p === 'lobby') {
       main = `<div class="pr-lobby"><div class="pr-qr">${ctx.qrSvg}</div><div>
         <p class="pr-kicker">✨ ${esc(config.eventTitle || '연말 행사')} ✨</p>
         <p class="pr-big">휴대폰 카메라로<br>QR을 찍어 참여하세요</p>
-        <p class="pr-sub">팀을 고르고 이름을 적으면 끝!</p>
-        <div class="pr-teams">` + Array.from({ length: config.teamCount }, (_, i) =>
+        <p class="pr-sub">테이블의 QR을 찍으면 테이블이 자동으로 골라져요 · 이름과 소속팀을 적으면 끝!</p>
+        <div class="pr-teams${config.teamCount > 11 ? ' many' : ''}">` + Array.from({ length: config.teamCount }, (_, i) =>
           `<div><span>${tn(i + 1)}</span><b>${ctx.byTeam[i + 1] || 0}</b></div>`).join('') +
           (ctx.waiting !== null && ctx.waiting !== undefined ? `<div class="pr-wait"><span>팀 선택 대기 중</span><b>${ctx.waiting}</b></div>` : '') + `</div></div></div>`;
     } else if (p === 'end') {
@@ -133,7 +135,7 @@
     }
 
     // 시작(대기) · 마무리 화면은 축제 배경 (2026-12-24)
-    return `<div class="pr-wrap${p === 'lobby' || p === 'end' ? ' pr-festive' : ''}">${top}<div class="pr-body"><div class="pr-main">${main}</div>${side}</div></div>`;
+    return `<div class="pr-wrap${p === 'lobby' || p === 'end' || p === 'award' ? ' pr-festive' : ''}">${top}<div class="pr-body"><div class="pr-main">${main}</div>${side}</div></div>`;
   };
 
   // 결과 화면이 가운데 칸 높이를 넘으면 넘치지 않을 때까지 통째로 줄인다 (발표 화면은 스크롤이 없어 넘친 줄은 안 보인다)
@@ -158,7 +160,7 @@
     const f = v => (p === 'game_ten' && typeof v === 'number' ? v.toFixed(2) : Scoring.fmt(v));
     let html = '';
     if (r.votes) {
-      html += '<div class="pr-podium">' + (r.top || []).map(x => `<div><span>${x.rank}위</span><b>${tn(x.team)}</b><span>${x.votes}표</span></div>`).join('') + '</div>';
+      html += '<div class="pr-podium">' + (r.top || []).map(x => `<div><span>${x.rank}위</span><b>${x.name ? esc(x.name) : tn(x.team)}</b><span>${x.votes}표</span></div>`).join('') + '</div>';
       if (!r.top || !r.top.length) html += '<p class="pr-sub">투표가 없습니다</p>';
     }
     if (r.tally && p === 'game_balance' && item) {

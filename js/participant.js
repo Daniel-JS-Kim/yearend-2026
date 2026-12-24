@@ -18,6 +18,14 @@ window.Games = window.Games || {};
   let team = Api.store.get('team');
   // 이름(실명, 2026-12-14 결정): 순위 · 짝꿍 찾기에 쓴다. 저장 키 · 서버 칸 이름은 nick 그대로
   let nick = Api.store.get('nick');
+  // 소속팀(2026-12-24): config.depts 의 번호(1부터), 0 = 아직 안 고름. 팀별 소회 카드에 쓴다. 게임 팀(식당 테이블)과는 다르다
+  const depts = config.depts || [];
+  let dept = Api.store.get('dept') || 0;
+  // '26년 소감 한마디: 40자까지, 비워도 된다
+  let word = Api.store.get('word') || '';
+  const cleanWord = s => Array.from(String(s || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().replace(/^[=+\-@]+/, '').trim()).slice(0, 40).join('');
+  // 이름 화면을 마쳤는지: 이름이 있고, 소속팀 목록이 있으면 소속팀도 골랐어야 한다
+  const profileDone = () => !!nick && (!depts.length || (dept >= 1 && dept <= depts.length));
   let nickEdit = false; // «팀 · 이름 바꾸기» 로 들어왔으면 팀을 고른 뒤 이름 화면을 한 번 더 보여 준다
   const teamName = t => Scoring.teamName(config, t);
   const cleanNick = s => Array.from(String(s || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().replace(/^[=+\-@]+/, '').trim()).slice(0, 10).join('');
@@ -67,7 +75,8 @@ window.Games = window.Games || {};
 
   // ── 4. 팀 선택 화면 (팀 이름 버튼, 한 줄에 하나) ─────────────────────
   function drawTeamSelect() {
-    let html = `<p class="p-title">어느 팀인가요?</p><p class="p-sub">내 팀을 눌러 주세요.</p><div class="team-list" id="team-select">`;
+    // 팀이 8개를 넘으면 두 줄로 (13 테이블이 한 화면에 들어오게)
+    let html = `<p class="p-title">어느 테이블인가요?</p><p class="p-sub">내가 앉은 테이블을 눌러 주세요.</p><div class="team-list${config.teamCount > 8 ? ' cols2' : ''}" id="team-select">`;
     for (let t = 1; t <= config.teamCount; t++) html += `<button data-team="${t}">${esc(teamName(t))}</button>`;
     main.innerHTML = html + '</div>';
     main.querySelectorAll('[data-team]').forEach(b => b.addEventListener('click', () => {
@@ -84,26 +93,44 @@ window.Games = window.Games || {};
     if (!confirm('팀 · 이름을 다시 고를까요?')) return;
     team = null; nickEdit = true; Api.store.del('team'); ensureJoined(); drawTeamSelect(); });
 
-  // ── 4-1. 이름 적기 (실명, 10자까지) ─────────────────────────────
+  // ── 4-1. 이름 적기 (실명, 10자까지) + 소속팀 고르기 + '26년 소감 한마디 (2026-12-24) ─────────
   function drawNickSelect() {
+    const deptHtml = depts.length ? `<p class="nick-label">소속팀 <b>(꼭 골라 주세요)</b></p>
+      <select id="dept-in" class="dept-in"><option value="0">소속팀을 골라 주세요</option>` +
+      depts.map((d, i) => `<option value="${i + 1}"${dept === i + 1 ? ' selected' : ''}>${esc(d)}</option>`).join('') + '</select>' : '';
     main.innerHTML = `<p class="p-title">이름을 적어 주세요</p>
       <p class="p-sub"><b>${esc(teamName(team))}</b> · 게임 순위에 이름이 보여요 (10자까지)</p>
       <div class="nick-row"><input id="nick-in" maxlength="20" autocomplete="name" placeholder="예: 홍길동" value="${esc(nick || '')}"></div>
-      <button class="primary submit-btn" id="nick-ok" style="margin-top:14px">이 이름으로 시작</button>`;
+      ${deptHtml}
+      <p class="nick-label">'26년 소감 한마디 <span>(안 적어도 돼요 · 40자까지)</span></p>
+      <div class="nick-row"><input id="word-in" maxlength="80" autocomplete="off" placeholder="예: 올해도 다들 고생 많았어요!" value="${esc(word || '')}"></div>
+      <p class="p-sub" style="margin-top:6px">한마디는 팀별 소회 시간에 이름과 함께 큰 화면에 보여요.</p>
+      <button class="primary submit-btn" id="nick-ok" style="margin-top:14px">이대로 시작</button>`;
     const input = $('nick-in');
+    const wordIn = $('word-in');
+    const deptIn = $('dept-in');
     const ok = $('nick-ok');
-    const sync = () => { ok.disabled = !cleanNick(input.value); };
+    const sync = () => { ok.disabled = !cleanNick(input.value) || (!!deptIn && !Number(deptIn.value)); };
     input.addEventListener('input', () => {
       const v = Array.from(input.value).slice(0, 10).join('');
       if (v !== input.value) input.value = v;
       sync();
     });
+    wordIn.addEventListener('input', () => {
+      const v = Array.from(wordIn.value).slice(0, 40).join('');
+      if (v !== wordIn.value) wordIn.value = v;
+    });
+    if (deptIn) deptIn.addEventListener('change', sync);
     ok.addEventListener('click', () => {
       const v = cleanNick(input.value);
-      if (!v) return;
+      if (!v || (deptIn && !Number(deptIn.value))) return;
       nick = v;
+      dept = deptIn ? Number(deptIn.value) : 0;
+      word = cleanWord(wordIn.value);
       nickEdit = false;
       Api.store.set('nick', nick);
+      Api.store.set('dept', dept);
+      Api.store.set('word', word);
       ensureJoined();
       drawnRev = -1;
       render();
@@ -319,7 +346,7 @@ window.Games = window.Games || {};
   function render() {
     // 팀 고르기 · 이름 적기 화면이 이미 떠 있으면 다시 그리지 않는다 (3초 조회마다 적던 이름이 지워지지 않게)
     if (!team) { drawPhase(null); drawHowTo(null); drawTimer(null); if ($('team-select')) return drawHead(); return drawTeamSelect(); }
-    if (!nick || nickEdit) { drawPhase(null); drawHowTo(null); drawTimer(null); if ($('nick-in')) return drawHead(); return drawNickSelect(); }
+    if (!profileDone() || nickEdit) { drawPhase(null); drawHowTo(null); drawTimer(null); if ($('nick-in')) return drawHead(); return drawNickSelect(); }
     if (!state) { main.innerHTML = '<p class="p-big">불러오는 중…</p>'; drawHead(); return; }
     drawnRev = state.rev;
     closeFlush = null;
@@ -386,7 +413,7 @@ window.Games = window.Games || {};
   function drawTimer(v) {
     const el = $('timer');
     const hide = () => { el.className = 'timer hidden'; el.innerHTML = ''; };
-    if (!v || !v.payload || v.program === 'lobby' || v.program === 'end' || v.program === 'lucky' || v.program === 'talk') return hide();
+    if (!v || !v.payload || v.program === 'lobby' || v.program === 'end' || v.program === 'lucky' || v.program === 'talk' || v.program === 'award') return hide();
     if (v.program === 'fortune' && v.step === 0) return hide();
     const p = v.payload;
     const now = serverNow();
@@ -408,7 +435,7 @@ window.Games = window.Games || {};
     hide();
   }
   setInterval(() => {
-    if (!state || !team || !nick || nickEdit) return;
+    if (!state || !team || !profileDone() || nickEdit) return;
     // 자동 마감 시각이 지났는데 아직 마감 화면을 안 그렸으면 (타이머가 밀린 경우) 지금 그린다
     const v = viewOf(state);
     if (v.localClosed && !drawnLocalClosed && countdownLeft(state) <= 0) {
@@ -456,7 +483,7 @@ window.Games = window.Games || {};
   let flashTimer = null;
   function drawPhase(s) {
     const strip = $('phase-strip');
-    const plain = !s || s.program === 'end' || s.program === 'talk';
+    const plain = !s || s.program === 'end' || s.program === 'talk' || s.program === 'award';
     const phase = plain ? '' : (s.program === 'lobby' ? 'ready' : s.phase);
     document.body.className = phase ? `ph-${phase}` : '';
     strip.classList.toggle('hidden', !phase);
@@ -470,7 +497,7 @@ window.Games = window.Games || {};
     const now = { program: s.program, step: s.step, phase: s.phase };
     const changed = lastSeen && (lastSeen.program !== now.program || lastSeen.step !== now.step || lastSeen.phase !== now.phase);
     lastSeen = now;
-    if (!changed || !FLASH[s.phase] || s.program === 'lobby' || s.program === 'end' || s.program === 'lucky' || s.program === 'talk') return;
+    if (!changed || !FLASH[s.phase] || s.program === 'lobby' || s.program === 'end' || s.program === 'lucky' || s.program === 'talk' || s.program === 'award') return;
     // 카운트다운이 있으면 «시작!» 은 카운트다운이 끝날 때 띄운다
     if (s.phase === 'open' && countdownLeft(s) > 0) return;
     showFlash(s.phase, s.program);
@@ -542,7 +569,7 @@ window.Games = window.Games || {};
     vote: 'ans_vote_', game_quiz: 'quiz_', game_zoom: 'zoom_', game_ten: 'ten_',  // ten_start_ 는 아래에서 같이 지움
     game_reaction: 'reaction_', game_shake: 'shake_', game_balance: 'balance_', game_price: 'price_', fortune: 'match_'
   };
-  const OUR_KEYS = /^(ans_vote_|quiz_|zoom_|ten_|reaction_|shake_|balance_|price_|match_|lucky_fx\||att\||fortune_id$|queue$|team$|nick$|joined$)/;
+  const OUR_KEYS = /^(ans_vote_|quiz_|zoom_|ten_|reaction_|shake_|balance_|price_|match_|lucky_fx\||att\||fortune_id$|queue$|team$|nick$|dept$|word$|joined$)/;
   function resetStoredAnswers(s) {
     const st = Api.store;
     const epoch = s.epoch || 0;
@@ -552,6 +579,8 @@ window.Games = window.Games || {};
       st.keys().filter(k => OUR_KEYS.test(k)).forEach(k => st.del(k));
       team = null;
       nick = null;
+      dept = 0;
+      word = '';
       nickEdit = false;
       drawnRev = -1; // 화면도 새로 그린다
     }
@@ -632,17 +661,17 @@ window.Games = window.Games || {};
   const WAIT_TEAM = config.waitTeam > config.teamCount ? config.waitTeam : 0;
   let waitTimer = null;
   function ensureJoined(fromTimer) {
-    const ready = team && nick && !nickEdit;
+    const ready = team && profileDone() && !nickEdit;
     if (!ready && !WAIT_TEAM) return;
     // 대기 등록은 0~3초 사이로 흩는다 («새로 시작» 직후 모든 휴대폰이 한꺼번에 보내지 않게)
     if (!ready && !fromTimer) {
       if (!waitTimer) waitTimer = setTimeout(() => { waitTimer = null; ensureJoined(true); }, Math.random() * 3000);
       return;
     }
-    const want = ready ? `${team}|${(state && state.devEpoch) || 0}|${nick}` : `wait|${(state && state.devEpoch) || 0}`;
+    const want = ready ? `${team}|${(state && state.devEpoch) || 0}|${nick}|${dept}|${word}` : `wait|${(state && state.devEpoch) || 0}`;
     if (joining || Api.store.get('joined') === want) return;
     joining = true;
-    Api.join(ready ? team : WAIT_TEAM, ready ? nick : '').then(res => {
+    Api.join(ready ? team : WAIT_TEAM, ready ? nick : '', ready ? dept : 0, ready ? word : '').then(res => {
       joining = false;
       if (res && res.ok) Api.store.set('joined', want);
     });
