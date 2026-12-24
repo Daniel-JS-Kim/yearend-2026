@@ -309,6 +309,24 @@ check('명단은 관리자만', post({ a: 'roster' }).reason, 'auth');
 const lk = admin('admin_set', { program: 'lucky', step: 0, phase: 'result', payload: { winners: [{ device: 'd1', team: 1, nick: '가' }], revealAt: 1 } });
 check('lucky 프로그램 허용 · 당첨자 그대로', [lk.program, lk.payload.winners[0].nick], ['lucky', '가']);
 
+// ── 2026-12-24 (v12): 소속팀 · 한마디, 시상, 투표 후보 ─────────────────
+console.log(`\n[v12] 소속팀 · 한마디 · 시상 · 투표 후보 | ${now()}`);
+check('소속팀 · 한마디와 함께 등록', post({ a: 'join', device_id: 'w1', team: 2, nick: '한마디', dept: 3, word: '  =올해도\n수고했어요  ' }).ok, true);
+const w1 = admin('roster', {}).devices.find(d => d.device === 'w1');
+check('한마디 정리(앞뒤 공백 · 줄바꿈 · 맨 앞 = 제거) · 소속팀 번호', [w1.dept, w1.word], [3, '올해도수고했어요']);
+post({ a: 'join', device_id: 'w1', team: 2, nick: '한마디', dept: 6, word: '가'.repeat(50) });
+const w1b = admin('roster', {}).devices.filter(d => d.device === 'w1');
+check('다시 등록하면 한 줄 · 한마디 40자까지 · 소속팀 바뀜', [w1b.length, w1b[0].dept, Array.from(w1b[0].word).length], [1, 6, 40]);
+check('소속팀 범위 밖 거절', [post({ a: 'join', device_id: 'w2', team: 2, dept: 7 }).reason, post({ a: 'join', device_id: 'w2', team: 2, dept: -1 }).reason, post({ a: 'join', device_id: 'w2', team: 2, dept: 1.5 }).reason, post({ a: 'join', device_id: 'w2', team: 2, dept: 'x' }).reason], ['invalid', 'invalid', 'invalid', 'invalid']);
+post({ a: 'join', device_id: 'w3', team: 2, nick: '옛화면' });
+const w3 = admin('roster', {}).devices.find(d => d.device === 'w3');
+check('소속팀 · 한마디 없이 등록(옛 화면)하면 0 · 빈칸', [w3.dept, w3.word], [0, '']);
+const aw = admin('admin_set', { program: 'award', step: 2, phase: 'result', payload: { names: ['가', '나'] } });
+check('award 프로그램 허용 · 받는 사람 그대로', [aw.program, aw.step, aw.payload.names], ['award', 2, ['가', '나']]);
+admin('admin_set', { program: 'vote', step: 0, phase: 'open', payload: { candidates: ['가', '나', '다'] } });
+check('투표: 후보 번호 안이면 받고 밖이면 거절', [sub('w1', 2, 'vote', 0, 3).ok, sub('w3', 2, 'vote', 0, 4).reason, sub('w3', 2, 'vote', 0, 0).reason], [true, 'invalid', 'invalid']);
+check('투표 집계: 후보 번호 그대로', admin('agg', { program: 'vote', step: 0 }).responses.map(r => r.value), [3]);
+
 props.CLOSE_AT = '2000-01-01T00:00:00+09:00';
 delete cache.props;
 check('CLOSE_AT 지나면 참가 거절', post({ a: 'join', device_id: 'tabA', team: 1 }).reason, 'closed');

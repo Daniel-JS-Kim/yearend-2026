@@ -9,11 +9,14 @@
 //                  price 는 문제마다 숫자(정답 하나) 또는 제품별 가격 배열(합계가 정답, 결과 때 제품별 가격 공개)
 //   TEAM_COUNT     팀 수 (없으면 30까지 받음. 화면의 팀 목록은 data/config.json 의 teams)
 //   FORTUNE_COUNT  운세 문구 수 (fortunes.json 의 id 가 1..N 이어야 함)
+//   DEPT_COUNT     소속팀 수 (없으면 6. 화면의 소속팀 목록은 data/config.json 의 depts)
+//
+// 2026-12-24 (v12): 참가 등록에 소속팀(dept) · 한마디(word), 시상(award) 프로그램, 투표 후보 번호 확인
 
 // ── 1. 설정 ─────────────────────────────────────────────────
 var SHEETS = {
   state: ['rev', 'program', 'step', 'phase', 'phaseAt', 'payload', 'live', 'updated_at', 'epoch', 'devEpoch', 'cleared'],
-  devices: ['device_id', 'team', 'joined_at', 'last_join_at', 'nick'],
+  devices: ['device_id', 'team', 'joined_at', 'last_join_at', 'nick', 'dept', 'word'],
   responses: ['ts', 'device_id', 'team', 'program', 'step', 'value', 'extra'],
   results: ['key', 'program', 'step', 'team_points', 'updated_at'],
   adjustments: ['ts', 'team', 'delta'],
@@ -22,7 +25,8 @@ var SHEETS = {
 };
 // lucky: 추첨 (2026-12-13, 순서표 밖에서 언제든 끼워 넣음. 당첨자는 관리자 화면이 뽑아 payload 로 넘긴다)
 // talk: 팀별 소회 · 다짐 (2026-12-14, 응답 없음. step = 지금 말하는 팀 순번, payload.order = 섞은 순서)
-var PROGRAMS = ['lobby', 'talk', 'vote', 'fortune', 'game_reaction', 'game_ten', 'game_shake', 'game_balance', 'game_price', 'game_quiz', 'game_zoom', 'end', 'lucky'];
+// award: 시상 (2026-12-24, 응답 없음. step = 시상 번호, 결과 단계의 payload.names = 받는 사람)
+var PROGRAMS = ['lobby', 'talk', 'vote', 'award', 'fortune', 'game_reaction', 'game_ten', 'game_shake', 'game_balance', 'game_price', 'game_quiz', 'game_zoom', 'end', 'lucky'];
 var PHASES = ['ready', 'open', 'closed', 'result'];
 var CACHE_SEC = 21600;   // CacheService 최대 보관 시간 (기본 600초라 꼭 지정)
 var LOCK_MS = 2000;      // 잠금 대기 최대 (길면 동시 실행 수를 잡아먹음)
@@ -56,6 +60,7 @@ function props() {
   return p;
 }
 function teamCount() { return Number(props().TEAM_COUNT || 30); }
+function deptCount() { return Number(props().DEPT_COUNT || 6); }
 function closedForGood() {
   var at = props().CLOSE_AT;
   return at ? Date.now() > new Date(at).getTime() : false;
@@ -73,11 +78,16 @@ function validDevice(d) { return typeof d === 'string' && /^[A-Za-z0-9-]{1,64}$/
 function validTeam(t) { return t === Math.floor(t) && t >= 1 && t <= teamCount(); }
 function isNum(x) { return typeof x === 'number' && isFinite(x); }
 // 이름(칸 이름은 nick 그대로): 앞뒤 공백 · 줄바꿈 · 제어문자를 빼고 10자까지. 시트가 수식으로 읽지 않게 = + - @ 로 시작하면 뗀다
-function cleanNick(n) {
+function cleanText(n, max) {
   if (typeof n !== 'string') return '';
   var s = n.replace(/[\u0000-\u001f\u007f]/g, '').trim().replace(/^[=+\-@]+/, '').trim();
-  return Array.from(s).slice(0, 10).join('');
+  return Array.from(s).slice(0, max).join('');
 }
+function cleanNick(n) { return cleanText(n, 10); }
+// 한마디('26년 소감): 이름과 같은 정리 규칙, 40자까지
+function cleanWord(n) { return cleanText(n, 40); }
+// 소속팀 번호: 0 = 아직 안 고름, 1..DEPT_COUNT. 범위 밖은 거절
+function validDept(d) { return d === Math.floor(d) && d >= 0 && d <= deptCount(); }
 function validValue(program, v, extra) {
   extra = extra || {};
   if (program === 'vote') return validTeam(v);
@@ -163,17 +173,21 @@ function removeRows(name, keep) {
 function join(b) {
   if (closedForGood()) return { ok: false, reason: 'closed' };
   if (!validDevice(b.device_id) || !validTeam(b.team)) return { ok: false, reason: 'invalid' };
+  // 소속팀 · 한마디 (2026-12-24). 옛 화면처럼 안 보내면 0 · 빈칸
+  var dept = b.dept === undefined || b.dept === null ? 0 : Number(b.dept);
+  if (!validDept(dept)) return { ok: false, reason: 'invalid' };
   return withLock(function () {
     var sh = sheet('devices');
     var v = sh.getDataRange().getValues();
     var nick = cleanNick(b.nick);
+    var word = cleanWord(b.word);
     for (var i = 1; i < v.length; i++) {
       if (v[i][0] === b.device_id) {
-        sh.getRange(i + 1, 2, 1, 4).setValues([[b.team, v[i][2], Date.now(), nick]]);
+        sh.getRange(i + 1, 2, 1, 6).setValues([[b.team, v[i][2], Date.now(), nick, dept, word]]);
         return { ok: true };
       }
     }
-    sh.appendRow([b.device_id, b.team, Date.now(), Date.now(), nick]);
+    sh.appendRow([b.device_id, b.team, Date.now(), Date.now(), nick, dept, word]);
     return { ok: true };
   });
 }
@@ -189,6 +203,9 @@ function submit(b) {
   // 자동 마감 시각(closeAt)이 지나고 10초가 넘으면, 진행자가 아직 마감 전이어도 거절
   if (s.payload && s.payload.closeAt && Date.now() > s.payload.closeAt + LATE_MS) return { ok: false, reason: 'closed' };
   if (!validValue(b.program, b.value, b.extra)) return { ok: false, reason: 'invalid' };
+  // 드레스코드 투표: 진행자가 넣은 후보(payload.candidates)가 있으면 후보 번호(1..후보 수)만 받는다
+  if (b.program === 'vote' && s.payload && Object.prototype.toString.call(s.payload.candidates) === '[object Array]' &&
+      b.value > s.payload.candidates.length) return { ok: false, reason: 'invalid' };
   var rec = { ts: Date.now(), device_id: b.device_id, team: b.team, program: b.program, step: b.step,
               value: b.value === undefined ? null : b.value, extra: b.extra || {} };
   var json = JSON.stringify(rec);
@@ -274,7 +291,7 @@ function adminSetLocked(b) {
     return next;
 }
 
-// 명단: 등록된 기기 · 팀 · 이름 · 지금 접속 중 여부 · 뽑은 운세 번호(fid) (관리자만, 추첨 · 짝꿍 짓기)
+// 명단: 등록된 기기 · 팀 · 이름 · 지금 접속 중 여부 · 뽑은 운세 번호(fid) · 소속팀 · 한마디 (관리자만, 추첨 · 짝꿍 짓기 · 팀별 소회 카드)
 function roster() {
   var devRows = rows('devices');
   var hb = cacheGetAll(devRows.map(function (r) { return 'hb|' + r[0]; }));
@@ -286,7 +303,7 @@ function roster() {
     devices: devRows.map(function (r) {
       var d = String(r[0]);
       return { device: d, team: Number(r[1]), nick: String(r[4] || ''), active: nowMs - Number(hb['hb|' + r[0]] || 0) <= ACTIVE_MS,
-               fid: d in fidOf ? fidOf[d] : null };
+               fid: d in fidOf ? fidOf[d] : null, dept: Number(r[5] || 0), word: String(r[6] === undefined ? '' : r[6]) };
     })
   };
 }
