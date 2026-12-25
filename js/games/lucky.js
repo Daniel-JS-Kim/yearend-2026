@@ -1,29 +1,20 @@
 // 추첨하기 (2026-12-13)
 // 관리자 화면에서 인원 수 · 대상을 골라 «추첨 시작» 을 누르면, 관리자 화면이 당첨자를 뽑아 상태(payload)로 보낸다.
-//   payload: { winners: [{ device, team, nick }], names: [이름 · 팀 문자열], spinMs, revealAt, count, pool, label(등수 이름, 2026-12-24) }
-// 휴대폰 · 발표 화면은 revealAt 전까지 별명을 빠르게 → 점점 느리게 돌리다가, 그 뒤 당첨자를 한 명씩 공개한다.
+//   payload: { winners: [{ device, team, nick }], names: [뽑힌 순서대로 모두의 이름], seed, finish, startAt, revealAt(첫 도착), count, pool, label(등수 이름) }
+// 발표 화면에서는 구슬이 장애물을 지나 내려오고(js/games/race.js), 먼저 내려온 사람이 당첨. 휴대폰은 같은 순간에 당첨을 띄운다.
 // 당첨자 휴대폰에는 큰 «당첨!» 화면이 떠서 이름이 겹쳐도 그 화면으로 확인할 수 있다.
 (function () {
   window.Games = window.Games || {};
   window.AdminGames = window.AdminGames || {};
-  const GAP_MS = 900; // 당첨자를 한 명씩 공개하는 간격
   // 접속 중인 사람만 뽑으므로(최근 15초 안에 화면이 켜져 있던 휴대폰) 추첨 전 · 추첨 사이에 알려 준다
   const KEEP = '📱 휴대폰 화면을 켜 두세요. 화면이 꺼진 휴대폰은 추첨에서 빠져요';
 
-  // 지금 보여 줄 상태: { spinning, name, shown(공개된 당첨자 수), done }
+  // 지금 보여 줄 상태: { spinning(아직 아무도 도착 안 함), shown(도착한 당첨자 수), done }
+  //   finish[k] = k번째 당첨 구슬이 도착하는 시각 (startAt 뒤 ms)
   function frame(p, now) {
-    const spin = p.spinMs || 6000;
-    const t = now - (p.revealAt - spin);
-    const names = p.names && p.names.length ? p.names : ['?'];
-    const winners = p.winners || [];
-    if (t < spin) {
-      // 초당 14번 → 2번으로 점점 느려짐: 위치 = v0·t − (v0 − v1)·t² / (2·spin)
-      const s = Math.max(0, t) / 1000, S = spin / 1000, v0 = 14, v1 = 2;
-      const pos = Math.floor(v0 * s - (v0 - v1) * s * s / (2 * S));
-      return { spinning: true, name: names[pos % names.length], shown: 0, done: false };
-    }
-    const shown = Math.min(winners.length, 1 + Math.floor((now - p.revealAt) / GAP_MS));
-    return { spinning: false, name: '', shown, done: shown >= winners.length };
+    const winners = p.winners || [], at = p.finish || [];
+    const shown = winners.filter((_, k) => now >= (p.startAt || 0) + (at[k] || 0)).length;
+    return { spinning: shown === 0, shown, done: shown >= winners.length };
   }
   // 당첨자 표시: 이름 + 팀 이름 (tn: 팀 번호 → 이름)
   const label = (w, esc, tn) => `${esc(w.nick || '(이름 없음)')} <span>${esc(tn ? tn(w.team) : w.team + '팀')}</span>`;
@@ -93,8 +84,8 @@
         const f = frame(p, ctx.serverNow());
         const box = el.querySelector('.lk');
         if (f.spinning) {
-          put(box, `${tier}<p class="lk-title">🎁 추첨 중…</p><div class="lk-slot">${ctx.esc(f.name)}</div>
-            <p class="p-sub" style="text-align:center">${winners.length}명을 뽑아요 · 대상 ${p.pool || 0}명</p>`);
+          put(box, `${tier}<p class="lk-title">🎁 추첨 중…</p><div class="lk-slot">큰 화면을 보세요!</div>
+            <p class="p-sub" style="text-align:center">먼저 내려온 구슬 ${winners.length}명이 당첨 · 대상 ${p.pool || 0}명</p>`);
           return;
         }
         const list = winners.slice(0, f.shown).map((w, i) =>
@@ -123,7 +114,7 @@
     draw(s, agg, { esc, config }) {
       const p = s.payload || {};
       const w = p.winners || [];
-      if (!p.revealAt) return '<div class="panel"><h2>🎁 추첨</h2><p class="now">아직 안 뽑았어요</p><p class="now-sub">위 칸에서 등수를 눌러 뽑으세요</p></div>';
+      if (!p.revealAt) return '<div class="panel"><h2>🎁 추첨</h2><p class="now">아직 안 뽑았어요</p><p class="now-sub">아래 막대에 인원을 적고 «뽑기» 를 누르세요</p></div>';
       return `<div class="panel"><h2>🎁 추첨 결과${p.label ? ' · ' + esc(p.label) : ''} · ${w.length}명 (대상 ${p.pool || 0}명)</h2><ol class="lk-list lk-admin">` +
         w.map((x, i) => `<li><b>${i + 1}</b>${label(x, esc, t => Scoring.teamName(config, t))}</li>`).join('') +
         '</ol><p class="muted">당첨자 휴대폰에는 «🎉 당첨!» 화면이 떠요. 이름이 겹치면 그 화면으로 확인하세요.</p></div>';

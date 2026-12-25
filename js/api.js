@@ -184,7 +184,7 @@
       const s = mockServer.state();
       if (s.program !== 'dress' || s.phase === 'result') return { ok: false, reason: 'closed' };
       if (!((M.read('devices') || {})[b.device_id] || {}).nick) return { ok: false, reason: 'join' };
-      M.write('photos', (M.read('photos') || []).filter(x => x.device !== b.device_id).concat([{ id: makeUUID(), device: b.device_id, data: b.data, ok: 0, at: Date.now() }]));
+      M.write('photos', (M.read('photos') || []).filter(x => x.device !== b.device_id).concat([{ id: makeUUID(), device: b.device_id, data: b.data, ok: 1, at: Date.now() }]));
       return { ok: true };
     },
     photos() {

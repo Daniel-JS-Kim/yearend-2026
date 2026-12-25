@@ -363,13 +363,7 @@ body.presenting .a-app { display: none; }
 .pr-vs div, .opt-list button { word-break: keep-all; }
 
 /* 밸런스 게임 결과: 전체 비율 막대 + 조별 집계판 (2026-12-13) */
-.bal-bar { display: flex; height: 54px; border-radius: 12px; overflow: hidden; margin: 12px 0 6px; }
-.bal-bar > div { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; color: #fff; overflow: hidden; white-space: nowrap; }
-.bal-bar b { font-size: 18px; } .bal-bar span { font-size: 12px; opacity: .9; }
 .bal-a { background: #2f6fe4; } .bal-b { background: #e4572f; }
-.bal-legend { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted, #666); margin-bottom: 10px; }
-.bal-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
-.dot-a { background: #2f6fe4; } .dot-b { background: #e4572f; }
 .bal-teams { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .bal-team { padding: 6px; border-radius: 10px; background: #fff; border: 1.5px solid var(--line, #ddd); text-align: center; }
 .bal-team.mine { border-color: var(--ink, #222); background: var(--mine, #fff6d6); }
@@ -377,7 +371,6 @@ body.presenting .a-app { display: none; }
 .bal-team em.ta { color: #2f6fe4; } .bal-team em.tb { color: #e4572f; }
 .bal-mini { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #eee; margin: 4px 0; }
 .bal-n { font-size: 11px !important; color: var(--muted, #888); }
-.bal-bar.big { height: 12vh; } .bal-bar.big b { font-size: clamp(22px, 3vw, 54px); } .bal-bar.big span { font-size: clamp(14px, 1.4vw, 24px); }
 .bal-teams.big { gap: 1vw; } .bal-teams.big .bal-team p { font-size: clamp(14px, 1.5vw, 26px); } .bal-teams.big .bal-team em { font-size: clamp(13px, 1.3vw, 22px); }
 .bal-teams.big .bal-mini { height: 1.4vh; } .bal-teams.big .bal-n { font-size: clamp(12px, 1.1vw, 18px) !important; }
 
@@ -528,7 +521,12 @@ body.presenting .a-app { display: none; }
 .pad.ready { background: #0f8a4a; border-color: #0f8a4a; color: #fff; }
 
 /* 2026-12-24 반응 속도 파랑 함정 · 예시 화면 파랑 */
-.pad.blue { background: #1f5fd6; border-color: #1f5fd6; color: #fff; font-size: 48px; }
+.pad[class*="fake-"] { color: #fff; font-size: 48px; }
+.pad.fake-blue { background: #1f5fd6; border-color: #1f5fd6; }
+.pad.fake-purple { background: #7b3fc4; border-color: #7b3fc4; }
+.pad.fake-orange { background: #e8731a; border-color: #e8731a; }
+.pad.fake-yellow { background: #e0a800; border-color: #e0a800; }
+.pad.fake-pink { background: #e0559a; border-color: #e0559a; }
 
 /* 2026-12-24 퀴즈 문제판 */
 .qb { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 6px 0; }
@@ -620,9 +618,6 @@ button.qb-cell { width: 100%; cursor: pointer; }
 .tw-admin button { min-height: 32px; font-size: 13px; padding: 0 10px; border-width: 1.5px; white-space: nowrap; }
 .tw-admin tr.tw-hidden td { color: var(--muted); text-decoration: line-through; }
 .tw-admin tr.tw-hidden td:last-child { text-decoration: none; }
-.lucky-tiers { display: flex; flex-wrap: wrap; gap: 8px; }
-.lucky-tiers button { flex: 1; min-height: 52px; font-size: 18px; font-weight: 800; background: #fff3d6; border-color: #e0b44a; }
-.lucky-tiers button.done { opacity: .55; }
 /* 추첨: 등수 */
 .lk-tier { display: inline-block; margin: 10px 0 0; padding: 4px 22px; border-radius: 999px; background: #ffd36b; color: #3a1a00; font-size: 30px; font-weight: 900; }
 .lk-tier.big { font-size: clamp(40px, 6vw, 110px); padding: .1em .7em; margin: 0 0 1vh; }
@@ -868,3 +863,25 @@ button.qb-cell { width: 100%; cursor: pointer; }
 .vote-grid button.picked, .vote-grid button.primary { border-color: var(--accent); background: var(--accent); color: #fff; }
 .pg-vote.ph-open .vote-grid ~ div:not(#toast) { position: sticky; bottom: 0; padding: 4px 0 10px; background: #e6f6ec; }
 .st.big .aw-list.tight .aw-who { font-size: clamp(20px, 2.3vw, 40px); overflow-wrap: anywhere; }
+
+/* 밸런스 결과: 파이 그래프 (2026-12-25) */
+.bal-pie-row { display: grid; grid-template-columns: 1fr 130px 1fr; gap: 10px; align-items: center; margin: 12px 0; }
+.bal-pie { width: 100%; aspect-ratio: 1; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, .15); }
+.bal-side { text-align: center; } .bal-side b { display: block; font-size: 22px; } .bal-side span { font-size: 13px; } .bal-side p { margin: 4px 0 0; font-size: 14px; font-weight: 700; word-break: keep-all; }
+.bal-side.a b { color: #2f6fe4; } .bal-side.b b { color: #e4572f; }
+.bal-pie-row.big { grid-template-columns: 1fr min(30vh, 26vw) 1fr; gap: 2vw; margin: 0; }
+.bal-pie-row.big .bal-side b { font-size: clamp(30px, 4.4vw, 84px); line-height: 1.1; } .bal-pie-row.big .bal-side span { font-size: clamp(16px, 1.6vw, 28px); } .bal-pie-row.big .bal-side p { font-size: clamp(18px, 1.9vw, 34px); }
+
+/* 막대의 추첨 칸 · 구슬 추첨 (2026-12-25) */
+.lucky-ctl { display: flex; align-items: center; gap: 10px; }
+.lucky-tiers { display: flex; gap: 4px; }
+.lucky-tiers button.on { background: #ffd76a; color: #14141c; font-weight: 800; }
+.bar-ctl .lucky-ctl input { width: 64px; min-height: 42px; padding: 0 8px; border: 0; border-radius: 10px; font: inherit; font-size: 20px; font-weight: 800; text-align: center; }
+.bar-ctl #lucky-go { min-width: 120px; background: var(--accent); font-weight: 800; }
+.bar-ctl #bar-reset.armed { background: #c0262d; }
+.race { flex: 1; min-height: 0; width: 100%; display: block; }
+.sk-send { width: 100%; margin-bottom: 10px; }
+.sk-pick.sub { padding: 12px; background: #e9ecf5; color: var(--ink); font-size: 16px; }
+.pr-festive .lk-list li { color: var(--ink); }
+.bal-pie-row.big { grid-template-columns: 1fr min(46vh, 30vw) 1fr; padding: 1vh 0; }
+.bal-best { margin: 0; text-align: center; font-size: clamp(18px, 1.8vw, 32px); font-weight: 700; }

@@ -82,12 +82,12 @@
 
   // ── 3. 게임별 주의점 ─────────────────────────────────────────
   const TIP = {
-    lobby: '모두 들어오면 위 초록 버튼으로 첫 프로그램을 시작하세요. 리허설 기록은 행사 전에 «세부 조작»의 «전체 초기화» 로 지워 두세요.',
+    lobby: '모두 들어오면 위 초록 버튼으로 첫 프로그램을 시작하세요. 리허설 기록은 행사 전에 오프닝 화면의 «결과 초기화» 로 지워 두세요.',
     talk: '아래 «한마디 카드» 에서 발표하는 소속팀을 누르면 그 팀 카드만 돌아요(순번은 안 보여요). 부적절한 글은 «숨기기». 소회가 다 끝나면 다음 프로그램 버튼을 누르세요.',
-    vote: '확인한 사진이 모두 후보예요. «▶ 시작» 을 누르는 순간의 후보로 투표해요. 다 고른 것 같으면 «지금 마감». 3위 안은 시상 «드레스코드 우수자» 칸에 채워져요(동점이면 직접 고르기).',
+    vote: '올라온 사진이 모두 후보예요. «▶ 시작» 을 누르는 순간의 후보로 투표해요. 다 고른 것 같으면 «지금 마감». 3위 안은 시상 «드레스코드 우수자» 칸에 채워져요(동점이면 직접 고르기).',
     game_quiz: '발표 화면의 문제판에서 칸을 눌러 문제를 고른 뒤 «▶ 시작». 결과 뒤 «다음 문제» 는 안 낸 문제를 차례로 열고, 골라서 내려면 «🧩 문제판». 끝난 칸은 ✓ 로 흐려져요. 다 냈으면 «지금 마감» 으로 앞당겨도 돼요.',
-    game_zoom: '사진은 마감 때까지 계속 작아져요.',
-    game_price: '사람마다 한 번만 낼 수 있어요. 결과 공개 때 제품별 정가가 나오니 하나씩 읽어 주세요.',
+    game_zoom: '문제판에서 칸을 눌러 사진을 고른 뒤 «▶ 시작». 사진은 마감 때까지 계속 작아져요.',
+    game_price: '문제판에서 칸을 눌러 장바구니를 고른 뒤 «▶ 시작». 사람마다 한 번만 낼 수 있어요. 결과 공개 때 제품별 정가가 나오니 하나씩 읽어 주세요.',
     game_balance: '화면의 카드를 눌러 문제를 고른 뒤 «▶ 시작». 문제마다 조별 일치율(팀원이 같은 쪽을 고른 비율)로 순위 · 점수를 줘요. 팀별로 갈린 곳을 짚어 주면 분위기가 살아나요.',
     game_ten: '각자 «시작» 을 눌러야 재기 시작해요. 시작 뒤 15초가 지나면 «멈춤» 을 못 누른 사람은 기록 없이 마감돼요. 기록은 마감 때 다 같이 공개돼요.',
     game_reaction: '모든 휴대폰이 같은 순간 초록이 돼요. 기록은 마감 때 다 같이 공개돼요.',
@@ -123,17 +123,18 @@
       const back = ctx.luckyBack;
       const drawn = !!(state.payload && state.payload.revealAt);
       g.where = drawn ? `🎁 추첨${state.payload.label ? ' ' + state.payload.label : ''} · ${w.length}명 (대상 ${(state.payload && state.payload.pool) || 0}명)` : '🎁 깜짝 행운권 (아직 안 뽑음)';
-      g.phone = '이름이 돌다가 당첨자를 한 명씩 공개 · 당첨자 휴대폰엔 «🎉 당첨!»';
-      g.say = '두구두구두구… 당첨자를 발표합니다!';
-      g.tip = '다음 등수는 조작판의 «🎁 추첨» 칸에서 누르세요(3등 → 2등 → 1등). 당첨자는 휴대폰의 «당첨!» 화면으로 확인하세요.';
-      // 아직 안 뽑았으면 큰 버튼 = 추첨 창 열기. 뽑은 뒤엔 끼워 넣은 추첨이면 원래 순서로, 순서표의 추첨이면 다음 프로그램
+      g.phone = '«큰 화면을 보세요» · 구슬이 도착하는 순간 당첨자 휴대폰에 «🎉 당첨!»';
+      g.say = '가장 먼저 내려오는 구슬은 누구일까요?';
+      g.tip = '더 뽑으려면 아래 막대에서 등수를 고르고 인원을 적은 뒤 «🎲 뽑기». 당첨자는 휴대폰의 «당첨!» 화면으로 확인하세요.';
+      // 아직 안 뽑았으면 스페이스 = 뽑기. 뽑은 뒤엔 끼워 넣은 추첨이면 원래 순서로, 순서표의 추첨이면 다음 프로그램
       if (!drawn) {
         g.phone = '«곧 추첨을 시작해요» 대기 화면';
         g.say = '잠깐만요, 순서에 없던 깜짝 행운권 추첨이 있습니다! 휴대폰 화면을 켜 두세요. 당첨되면 휴대폰에 «당첨!» 이 떠요.';
-        g.tip = '큰 버튼을 열고 «3등 3명» → «2등 2명» → «1등 1명» 순서로 눌러요. 이미 당첨된 사람은 다음 추첨에서 빠져요. 인원을 직접 넣어 뽑을 수도 있어요.';
+        g.tip = '아래 막대에서 등수를 고르고 인원을 적은 뒤 «🎲 뽑기». 이미 당첨된 사람은 다음 추첨에서 빠져요.';
       }
       g.next = ctx.advancing ? { label: '처리 중…', enabled: false }
-        : !drawn ? { label: '🎁 추첨하기 열기 · 인원 고르고 뽑기', kind: 'luckyOpen', enabled: true }
+        : !drawn ? { label: '🎲 뽑기', kind: 'luckyGo', enabled: true }
+        : !LuckyView.frame(state.payload, now).done ? { label: '구슬이 내려오는 중…', kind: 'stage', enabled: false }
         : back ? { label: `↩ 원래 순서로 돌아가기: ${ctx.names[back.program] || back.program}`, kind: 'back', enabled: true }
         : progNext;
       return g;
@@ -149,9 +150,9 @@
     }
     if (p === 'dress') {
       g.where = `${progNo(ctx.config, p)} · ${ctx.names[p]} · 사진 받는 중`;
-      g.phone = '«📷 양말 사진 올리기» 버튼 (처음 들어온 사람은 이름부터)';
+      g.phone = '«📷 양말 사진 찍기 · 고르기» → «제출하기» (처음 들어온 사람은 이름부터)';
       g.say = '오늘의 드레스코드는 귀여운 양말! QR을 찍고 양말 사진을 한 장씩 올려 주세요. 다 모이면 투표로 1등을 뽑을게요.';
-      g.tip = '사진은 도우미가 휴대폰으로 photos.html 에서 확인하면 화면에 나와요. 화면의 사진을 누르면 크게 보여요. 투표로 넘어가면 사진 받기는 끝나요.';
+      g.tip = '제출한 사진은 바로 화면에 나와요. 뺄 사진은 «🧦 사진» 에서 숨겨요. 화면의 사진을 누르면 크게 보여요. 투표로 넘어가면 사진 받기는 끝나요.';
       g.next = ctx.advancing ? { label: '처리 중…', enabled: false } : progNext;
       return g;
     }
@@ -256,9 +257,9 @@
     if (ctx.advancing) g.next = { label: '처리 중…', enabled: false };
     else if (p === 'lobby') g.next = progNext && Object.assign({}, progNext, { label: `다음: ${ctx.codeOf(nextProg)} ▶` });
     else if (p === 'end') g.next = null;
-    // 양말 투표: 확인한 사진이 2장 이상이어야 시작
+    // 양말 투표: 사진이 2장 이상이어야 시작
     else if (p === 'vote' && ph === 'ready' && ctx.voteCount < 2) {
-      g.next = { label: '확인한 사진이 2장부터 시작', kind: 'stage', enabled: false };
+      g.next = { label: '사진이 2장부터 시작', kind: 'stage', enabled: false };
     }
     else if (ph === 'ready') {
       g.next = { label: `▶ 시작 · ${cd ? `${cd}초 카운트다운 뒤 다 같이` : '바로'}${autoSec ? ` · ${autoSec}초 뒤 자동 마감` : ''}`, kind: 'stage', enabled: true };
@@ -291,7 +292,7 @@
     }
     else if (ph === 'result') {
       // 문제 수를 정해 두지 않는다 (2026-12-25): 누르면 다음 문제, 그만하고 싶으면 «다음 순서»
-      const more = p === 'game_quiz' || p === 'game_balance' ? ctx.nextQuiz >= 0 : (state.step + 1 < total && ctx.canAdvance());
+      const more = key ? ctx.nextQuiz >= 0 : (state.step + 1 < total && ctx.canAdvance());
       g.next = more ? { label: `다음 문제 ▶ · ${cd ? `${cd}초 카운트다운 뒤 바로 시작` : '바로 시작'}`, kind: 'stage', enabled: true } : progNext;
     }
     return g;

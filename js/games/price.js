@@ -22,7 +22,7 @@
       const q = ctx.games.price[s.step];
       const key = `price_${s.step}`;
       const saved = ctx.Api.store.get(key) || {};  // { value } 내가 마지막으로 낸 답
-      const head = (prices) => `<p class="p-sub">문제 ${s.step + 1} / ${ctx.games.price.length} · ${ctx.esc(q.name || '')}</p>
+      const head = (prices) => `<p class="p-sub">${ctx.esc(q.cat || q.name || '')}</p>
         <p class="p-title">이 장바구니의 <b>정가 합계</b>는?</p>` + basket(q, ctx.esc, prices);
 
       if (s.phase === 'result') {
@@ -41,7 +41,7 @@
       }
       // 문제 표시 단계: 장바구니는 숨긴다 (카운트다운 뒤 다 같이 공개)
       if (s.phase === 'ready') {
-        el.innerHTML = `<p class="p-sub">문제 ${s.step + 1} / ${ctx.games.price.length}</p><p class="p-big">곧 문제가 나와요</p>`;
+        el.innerHTML = `<p class="p-sub" style="text-align:center">${ctx.esc(q.cat || '')}</p><p class="p-big">곧 문제가 나와요</p>`;
         return;
       }
       if (s.phase !== 'open') {

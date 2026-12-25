@@ -5,6 +5,7 @@
 //   POST {a:'photo_del', key, ids}               진행자: 지우기
 //   data 와 함께 thumb(작은 사진)를 받아 투표 화면에 쓴다. GET 에 s=1 을 붙이면 작은 사진
 //   GET  ?a=photo&id=번호                         사진. 번호는 추측할 수 없는 난수
+// 올리면 바로 큰 화면에 나온다(ok = 1). 진행자가 숨기면 0 (2026-12-25)
 // 사진은 저장소가 아니라 이 서버에만 있고, 전체 초기화하면 지워진다
 const JSON_NO = reason => ({ ok: false, reason });
 export function makePhotos(sql, env, roster) {
@@ -29,7 +30,7 @@ export function makePhotos(sql, env, roster) {
     if (!roster().some(d => d.device === device && d.nick)) return JSON_NO('join');
     const id = crypto.randomUUID();
     sql.exec('DELETE FROM photos WHERE device = ?', device);
-    sql.exec('INSERT INTO photos VALUES (?, ?, ?, 0, ?)', id, device, bytes.buffer, Date.now());
+    sql.exec('INSERT INTO photos VALUES (?, ?, ?, 1, ?)', id, device, bytes.buffer, Date.now());
     if (small) sql.exec('INSERT INTO thumbs VALUES (?, ?)', id, small.buffer);
     tidy();
     return { ok: true };

@@ -2,15 +2,15 @@
 // 2026-12-14: 진행자가 응답을 열 때 payload.goMs(2~4.5초)를 정한다. 카운트다운 끝(startAt) + goMs 에
 // 모든 휴대폰이 동시에 빨강 → 초록. 초록이 그려진 다음 프레임부터 pointerdown 까지 잰다.
 // 초록 전에 누르면 «너무 빨라요!» 만 띄우고 계속 기다린다(기회 안 줄어듦). 기회는 한 번, 저장 { ms }.
-// 2026-12-24: 초록 전에 파랑(속임수)이 0.7초 뜬다(payload.fakeMs). 파랑일 때 누르면 실격 — 저장 { dq: true }, 기록을 보내지 않는다.
+// 2026-12-25: 초록 전에 가짜 색(파랑 · 보라 …)이 0.6초씩 2~4번 뜬다(payload.fakes). 그때 누르면 실격 — 저장 { dq: true }, 기록을 보내지 않는다.
 // 기록한 뒤엔 숨기고 «다 같이 공개», 마감(자동 마감 포함) 때 모두 같이 «종료!» + 내 기록.
 (function () {
   window.Games = window.Games || {};
   window.AdminGames = window.AdminGames || {};
-  let goTimer = null, fakeTimer = null, fakeEndTimer = null;
+  let goTimer = null, fakeTimers = [];
 
-  const FAKE_SHOW_MS = 700; // 파랑이 떠 있는 시간
-  const DQ_TEXT = '🟦 실격! 파랑에서 눌렀어요';
+  const FAKE_SHOW_MS = 600; // 가짜 색이 떠 있는 시간
+  const DQ_TEXT = '🚫 실격! 초록이 아닐 때 눌렀어요';
   // 저장값 읽기: 새 형식 { ms }, 옛 형식 { tries: [...] } 도 읽는다
   const msOf = saved => {
     if (!saved) return null;
@@ -23,8 +23,8 @@
   window.Games.game_reaction = {
     render(el, s, ctx) {
       clearTimeout(goTimer);
-      clearTimeout(fakeTimer);
-      clearTimeout(fakeEndTimer);
+      fakeTimers.forEach(clearTimeout);
+      fakeTimers = [];
       const key = `reaction_${s.step}`;
       const dq = !!(ctx.Api.store.get(key) || {}).dq;
       const mine = msOf(ctx.Api.store.get(key));
@@ -60,27 +60,24 @@
       const info = el.querySelector('#info');
       const p = s.payload || {};
       const goAt = (p.startAt || ctx.serverNow()) + (p.goMs || 2500);
-      let mode = 'waiting'; // waiting → (fake: 파랑) → waiting → green → done
+      let mode = 'waiting'; // waiting → (fake: 가짜 색) → waiting → … → green → done
       let t0 = 0;
-      // 파랑 속임수: fakeMs 에 파랑, 0.7초 뒤 다시 빨강 (이미 지났으면 건너뜀)
-      if (p.fakeMs) {
-        const fakeAt = (p.startAt || ctx.serverNow()) + p.fakeMs;
-        const wait = fakeAt - ctx.serverNow();
-        if (wait + FAKE_SHOW_MS > 0) {
-          fakeTimer = setTimeout(() => {
-            if (!pad.isConnected || mode !== 'waiting') return;
-            mode = 'fake';
-            pad.className = 'pad blue';
-            pad.textContent = '?!';
-            fakeEndTimer = setTimeout(() => {
-              if (!pad.isConnected || mode !== 'fake') return;
-              mode = 'waiting';
-              pad.className = 'pad waiting';
-              pad.textContent = '기다리세요…';
-            }, Math.min(FAKE_SHOW_MS, wait + FAKE_SHOW_MS));
-          }, Math.max(0, wait));
-        }
-      }
+      // 가짜 색: 정해진 시각마다 0.6초 떴다가 다시 빨강 (이미 지난 것은 건너뜀)
+      (p.fakes || []).forEach(x => {
+        const wait = (p.startAt || ctx.serverNow()) + x.at - ctx.serverNow();
+        if (wait + FAKE_SHOW_MS <= 0) return;
+        fakeTimers.push(setTimeout(() => {
+          if (!pad.isConnected || mode !== 'waiting') return;
+          mode = 'fake';
+          pad.className = 'pad fake-' + x.c;
+          pad.textContent = '?!';
+        }, Math.max(0, wait)), setTimeout(() => {
+          if (!pad.isConnected || mode !== 'fake') return;
+          mode = 'waiting';
+          pad.className = 'pad waiting';
+          pad.textContent = '기다리세요…';
+        }, wait + FAKE_SHOW_MS));
+      });
       goTimer = setTimeout(() => {
         if (!pad.isConnected) return;
         requestAnimationFrame(() => {
@@ -95,7 +92,7 @@
         const now = performance.now();
         e.preventDefault();
         if (mode === 'fake') {
-          // 파랑에서 누름 → 실격. 기록은 보내지 않는다
+          // 가짜 색에서 누름 → 실격. 기록은 보내지 않는다
           mode = 'done';
           clearTimeout(goTimer);
           ctx.Api.store.set(key, { dq: true });

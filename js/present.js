@@ -34,7 +34,7 @@
     // ── 위쪽 띠: 지금 위치 · 접속 수 ──
     const phaseText = { ready: '곧 시작', open: cdLeft > 0 ? '카운트다운' : '참여하세요!', closed: '마감', result: '결과 발표' }[ph];
     let top = `<div class="pr-top"><div class="pr-where"><span class="pr-prog">${esc(names[p] || p)}</span>`;
-    if ((p === 'game_quiz' || p === 'game_balance') && item) top += `<span class="pr-step">${esc(item.cat || `문제 ${state.step + 1}`)}</span>`;
+    if (item) top += `<span class="pr-step">${esc(item.cat || `문제 ${state.step + 1}`)}</span>`;
     else if (total > 1 && !STATIC.includes(p)) top += `<span class="pr-step">문제 ${state.step + 1}</span>`;
     if (!STATIC.includes(p) && p !== 'lucky') top += `<span class="pr-phase pr-ph-${ph}">${phaseText}</span>`;
     top += `</div>${inPart1 ? '' : `<div class="pr-count">📱 지금 접속 <b>${ctx.connected}</b>명</div>`}</div>`;
@@ -73,8 +73,8 @@
           (showAnswer && r && r.answer !== undefined ? `<p class="pr-answer">정가 합계 ${won(r.answer)}</p>` : '');
       }
       if (p === 'game_balance' && item) {
-        return `<p class="pr-q">${esc(item.q || '둘 중 내가 더 좋은 쪽은?')} <span class="pr-hint" style="display:inline">${esc(item.pick || '더 좋은 쪽')}을 골라 주세요 · 정답 없음 · 익명</span></p>` +
-          `<div class="pr-vs"><div><b>A</b>${esc(item.a)}</div><span>VS</span><div><b>B</b>${esc(item.b)}</div></div>`;
+        return `<p class="pr-q">${esc(item.q || '둘 중 내가 더 좋은 쪽은?')} <span class="pr-hint" style="display:inline">${esc(item.pick || '더 좋은 쪽')}을 골라 주세요 · 정답 없음 · 익명</span></p>` + (showAnswer ? '' :
+          `<div class="pr-vs"><div><b>A</b>${esc(item.a)}</div><span>VS</span><div><b>B</b>${esc(item.b)}</div></div>`);
       }
       if (p === 'game_zoom' && item && showAnswer) {
         const ans = r ? r.answer : undefined;
@@ -91,9 +91,9 @@
       const w = pl.winners || [];
       // 순서표로 들어와 아직 안 뽑았으면 대기 화면 (2026-12-24)
       if (!pl.revealAt) main = '<div class="pr-lucky"><p class="pr-title">🎁 잠깐! 깜짝 행운권</p><p class="pr-big">순서에 없던 선물이 도착했어요!</p><p class="lk-keep big">📱 휴대폰 화면을 켜 두세요. 화면이 꺼진 휴대폰은 추첨에서 빠져요</p><p class="pr-sub">당첨되면 휴대폰에 «🎉 당첨!» 이 떠요</p></div>';
-      else main = f.spinning
-        ? `<div class="pr-lucky">${pl.label ? `<p class="lk-tier big">${esc(pl.label)}</p>` : ''}<p class="pr-title">🎁 추첨 중…</p><div class="lk-slot big">${esc(f.name)}</div><p class="pr-sub">${w.length}명을 뽑아요 · 대상 ${pl.pool || 0}명</p></div>`
-        : `<div class="pr-lucky">${pl.label ? `<p class="lk-tier big">${esc(pl.label)}</p>` : ''}<p class="pr-title">🎉 당첨을 축하합니다!</p><ol class="lk-list big${w.length > 4 ? ' many' : ''}">` +
+      // 구슬이 내려오는 동안(마지막 당첨 뒤 2.5초까지)은 경주 화면, 그 뒤 당첨자 명단
+      else if (now < pl.startAt + (pl.finish || [0])[(pl.finish || [0]).length - 1] + 2500) main = '<canvas id="race" class="race"></canvas>';
+      else main = `<div class="pr-lucky">${pl.label ? `<p class="lk-tier big">${esc(pl.label)}</p>` : ''}<p class="pr-title">🎉 당첨을 축하합니다!</p><ol class="lk-list big${w.length > 4 ? ' many' : ''}">` +
           w.slice(0, f.shown).map((x, i) => `<li><b>${i + 1}</b>${LuckyView.label(x, esc, ctx.teamName)}</li>`).join('') + '</ol></div>';
     } else if (p === 'talk') {
       main = TalkView.view(state, config, esc, true, now);
@@ -123,9 +123,9 @@
         <p class="st-sub">휴대폰에서 하나만 골라 주세요</p><p class="sk-count">투표 ${agg ? agg.responses.length : 0} / ${ctx.connected}명</p>`, config, esc, { zoom: ctx.photoZoom, now });
     } else if (p === 'vote' && ph === 'result') {
       main = StageView.podium(state, config, esc, true);
-    } else if (ph === 'ready' && p === 'game_quiz') {
+    } else if (ph === 'ready' && ['game_quiz', 'game_zoom', 'game_price'].includes(p)) {
       // 퀴즈 문제판: 고른 칸이 반짝, 끝난 칸은 흐리게. 문제 내용은 카운트다운 뒤에
-      main = `<p class="pr-title">🧩 문제판</p>${QuizBoard.html(games.quiz, state.step, ctx.quizDone || new Set(), esc, { big: true, admin: true })}` +
+      main = `<p class="pr-title">🧩 문제판</p>${QuizBoard.html(games[key], state.step, ctx.quizDone || new Set(), esc, { big: true, admin: true })}` +
         `<p class="pr-sub" style="text-align:center">이번 문제: <b>${esc((item && item.cat) || '')}</b> · 다른 칸을 누르면 문제가 바뀌어요</p>`;
     } else if (ph === 'ready' && p === 'game_balance') {
       // 밸런스: 뒤집힌 카드에 주제 단어만. 질문은 카운트다운 뒤에
@@ -153,18 +153,19 @@
     }
 
     // 시작(대기) · 마무리 화면은 축제 배경 (2026-12-24)
-    return `<div class="pr-wrap${['lobby', 'end', 'award', 'award2', 'opening', 'dress', 'vote', 'dinner', 'fortune'].includes(p) ? ' pr-festive' : ''}">${top}<div class="pr-body"><div class="pr-main">${main}</div>${side}</div></div>`;
+    return `<div class="pr-wrap${['lobby', 'end', 'award', 'award2', 'opening', 'dress', 'vote', 'dinner', 'fortune', 'lucky'].includes(p) ? ' pr-festive' : ''}">${top}<div class="pr-body"><div class="pr-main">${main}</div>${side}</div></div>`;
   };
 
-  // 결과 화면이 가운데 칸 높이를 넘으면 넘치지 않을 때까지 통째로 줄인다 (발표 화면은 스크롤이 없어 넘친 줄은 안 보인다)
+  // 화면이 가운데 칸 높이를 넘으면 넘치지 않을 때까지 통째로 줄인다 (발표 화면은 스크롤이 없어 넘친 줄은 안 보인다)
   window.fitPresent = function (root) {
     const main = root.querySelector('.pr-main');
-    const box = main && main.querySelector('.pr-result');
-    if (!box) return;
+    if (!main || main.querySelector('#race')) return;
+    // 결과 화면은 그 상자만, 나머지는 가운데 칸 전체를 줄인다
+    const box = main.querySelector('.pr-result') || main;
     box.style.zoom = '';
     let z = 1;
     for (let i = 0; i < 5; i++) {
-      if (main.scrollHeight <= main.clientHeight || z < 0.5) break;
+      if (main.scrollHeight <= main.clientHeight + 1 || z < 0.5) break;
       z = z * (main.clientHeight / main.scrollHeight) * 0.99;
       box.style.zoom = z;
     }
@@ -183,6 +184,10 @@
     }
     if (r.tally && p === 'game_balance' && item) {
       html += BalanceView.tallyHtml(r.tally, item, esc, { big: true, teamName: rawTn });
+      // 마음이 가장 잘 맞은 테이블만 한 줄로 (공동이면 앞의 6팀까지)
+      const best = (r.ranks || []).filter(x => x.rank === 1);
+      if (best.length) html += `<p class="bal-best">🤝 마음이 가장 잘 맞은 테이블 <b>${best.slice(0, 6).map(x => tn(x.team)).join(' · ')}${best.length > 6 ? ` 외 ${best.length - 6}팀` : ''}</b> ${esc(f(best[0].record))}% 일치</p>`;
+      return html;
     }
     const cols = [];
     if (r.ranks && (r.ranks.length || (r.excluded || []).length)) {

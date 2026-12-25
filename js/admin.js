@@ -118,7 +118,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   // rev 를 함께 보내, 그사이 다른 곳에서 바뀌었으면 서버가 거절하게 한다
   async function setState(program, step, phase, payload) {
     payload = Object.assign({}, payload || {});
-    // 양말 투표: 후보 = 지금까지 확인한 사진 모두. 투표를 여는 순간 한 번 더 맞춘다
+    // 양말 투표: 후보 = 지금까지 올라온 사진 모두(숨긴 것 빼고). 투표를 여는 순간 한 번 더 맞춘다
     if (program === 'vote' && Api.photoOn() && (phase === 'ready' || (phase === 'open' && state.phase !== 'open'))) {
       gotPhotos(await Api.admin('photos', {}));
       const ok = (photos || []).filter(f => f.ok);
@@ -134,10 +134,14 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       delete payload.resultAt;
     }
     // 반응 속도: 모든 휴대폰이 같은 순간 초록이 되도록 시작 뒤 3~5초 중 하나를 정한다
-    // 2026-12-24: 초록 전에 파랑(속임수, 0.7초)을 한 번 띄운다. 시작 1초 뒤 ~ 초록 1.2초 전 사이 (fakeMs)
+    // 2026-12-25: 초록 전에 가짜 색을 2~4번(0.6초씩) 띄운다. fakes = [{ at: 시작 뒤 ms, c: 색 }]
     if (program === 'game_reaction' && phase === 'open' && !payload.goMs) {
-      payload.goMs = 3000 + Math.floor(Math.random() * 2000); // 7초 마감이라 초록 뒤 2초는 남게
-      payload.fakeMs = 1000 + Math.floor(Math.random() * (payload.goMs - 2200));
+      payload.goMs = 5000 + Math.floor(Math.random() * 2500); // 10초 마감이라 초록 뒤 2초는 남게
+      const k = 2 + Math.floor(Math.random() * 3), gap = (payload.goMs - 1500) / k, colors = ['blue', 'purple', 'orange', 'yellow', 'pink'];
+      payload.fakes = Array.from({ length: k }, (_, i) => ({
+        at: Math.round(800 + gap * i + Math.random() * (gap - 650)),
+        c: colors.splice(Math.floor(Math.random() * colors.length), 1)[0]
+      }));
     }
     // 응답을 열 때: 카운트다운 · 자동 마감 시간, 마감할 때: 결과 자동 공개까지 기다릴 시간. 시각은 서버가 정한다
     // 행운권을 뽑고 AI 궁합으로 돌아올 때는 카운트다운을 다시 하지 않는다
@@ -258,7 +262,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
 
   // 퀴즈 문제판: 결과까지 끝난 문제 번호 (이 노트북 브라우저에만 저장, 전체 초기화하면 비움, 발표 화면 새 창도 같이 읽음)
   // 2026-12-25: 밸런스 게임도 같은 방식 (BOARD: 문제판이 있는 게임 → 저장 이름)
-  const BOARD = { game_quiz: 'quiz_done', game_balance: 'balance_done' };
+  const BOARD = { game_quiz: 'quiz_done', game_zoom: 'zoom_done', game_price: 'price_done', game_balance: 'balance_done' };
   const quizDone = () => {
     const saved = JSON.parse(localStorage.getItem(BOARD[state.program]) || 'null');
     return new Set(saved && saved.epoch === (state.epoch || 0) && Array.isArray(saved.list) ? saved.list : []);
@@ -317,7 +321,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     }
     guideNext = g.next;
     const b = $('next-btn');
-    b.classList.toggle('hidden', !g.next);
+    b.classList.toggle('hidden', !g.next || g.next.kind === 'luckyGo');
     if (g.next) {
       // 막대에는 짧게, 자세한 말은 마우스를 올리면
       b.textContent = g.next.label.split(' · ')[0];
@@ -330,7 +334,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   $('next-btn').addEventListener('click', () => {
     if (!guideNext || !guideNext.enabled) return;
     if (guideNext.kind === 'back') return goBackFromLucky();
-    if (guideNext.kind === 'luckyOpen') return openDrawer(true);
+    if (guideNext.kind === 'luckyGo') return $('lucky-go').click();
     if (guideNext.kind === 'program') goProgram(guideNext.program);
     else nextStage();
   });
@@ -414,7 +418,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       const busy = state.phase === 'open' || state.phase === 'closed';
       html += `<div class="panel"><h2>🧩 문제판 · 칸을 눌러 다음 문제 고르기${busy ? ' (응답이 끝나면 누를 수 있어요)' : ''}</h2>` +
         (state.program === 'game_balance' ? QuizBoard.cards(games.balance, state.step, quizDone(), esc, { disabled: busy })
-          : QuizBoard.html(games.quiz, state.step, quizDone(), esc, { admin: true, disabled: busy })) + '</div>';
+          : QuizBoard.html(games[GAME_KEY[state.program]], state.step, quizDone(), esc, { admin: true, disabled: busy })) + '</div>';
     }
     // 조작판도 모두가 보는 화면에 뜨므로, 정답 · 보기별 응답 수는 결과를 공개한 뒤에만
     if (AdminGames[state.program] && AdminGames[state.program].draw && (state.phase === 'result' || state.program === 'lucky')) html += AdminGames[state.program].draw(state, agg, { config, games, esc });
@@ -706,7 +710,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   function openDrawer(on) {
     $('app').classList.toggle('hidden', !on);
     if (!on) $('g-notice').classList.add('hidden');
-    if (on) { $('lucky-panel').classList.toggle('hidden', state.program !== 'lucky'); $('lucky-info').textContent = `지금까지 당첨 ${luckyWon().length}명`; drawTiers(); drawLuckyCount(); }
+    if (on) { $('lucky-panel').classList.toggle('hidden', state.program !== 'lucky'); $('lucky-info').textContent = `지금까지 당첨 ${luckyWon().length}명`; drawLuckyCount(); }
   }
   $('drawer-btn').addEventListener('click', () => openDrawer($('app').classList.contains('hidden')));
   $('input-btn').addEventListener('click', () => openDrawer($('app').classList.contains('hidden')));
@@ -734,6 +738,11 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     $('input-btn').classList.toggle('hidden', !(['dress', 'award', 'award2', 'talk'].includes(state.program) || (['fortune', 'vote'].includes(state.program) && state.phase === 'ready')));
     $('input-btn').textContent = ['dress', 'vote'].includes(state.program) ? '🧦 사진' : '✏️ 입력';
     $('lucky-open').disabled = busy;
+    $('lucky-open').classList.toggle('hidden', state.program === 'lucky');
+    $('bar-reset').classList.toggle('hidden', state.program !== 'opening');
+    $('lucky-ctl').classList.toggle('hidden', state.program !== 'lucky');
+    $('lucky-go').disabled = drawing || advancing || racing();
+    if (state.program === 'lucky') drawTiers();
   }
 
   // ── 발표 화면 (js/present.js): 사람들이 같이 보는 큰 화면 ──
@@ -755,6 +764,8 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       waiting: WAIT_TEAM && agg ? (agg.waiting || 0) : null
     });
     if (html !== lastPresentHtml) { $('present').innerHTML = html; lastPresentHtml = html; fitPresent($('present')); }
+    const race = $('present').querySelector('#race');
+    if (race) LuckyRace.mount(race, state.payload, serverNow, teamName);
     // 마무리로 넘어온 순간, 시상을 발표하는 순간 꽃가루 한 번 (2026-12-24)
     const fxKey = (state.program.indexOf('award') === 0 || state.program === 'vote' || (state.program === 'fortune' && (state.payload.boss || (state.payload.couples || []).some(c => c.rank === 1)))) && state.phase === 'result' ? `award|${state.step}|${state.rev}` : state.program;
     if (fxKey !== lastFxProg && window.LuckyView) {
@@ -765,7 +776,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   }
   // 창 크기가 바뀌면 결과 화면을 다시 맞춘다
   window.addEventListener('resize', () => fitPresent($('present')));
-  // 추첨 중에는 별명이 돌아가도록 자주 다시 그린다
+  // 추첨: 당첨자가 도착하는 순간을 놓치지 않게 자주 다시 그린다
   let luckyFx = { key: '', shown: 0 };
   setInterval(() => {
     if (state.program !== 'lucky') return;
@@ -820,7 +831,6 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       if (state.program !== 'lucky') return;
       localStorage.setItem('lucky_back', JSON.stringify(back));
     }
-    openDrawer(true);
   });
   // 추첨 창의 «지금 접속 중 n명 / 등록 m명»: 2초마다 새로 읽는 집계 값 (팀 선택 대기 중은 뺀 값)
   function drawLuckyCount() {
@@ -829,26 +839,28 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       ? `📱 지금 접속 중 <b>${sum(agg.activeByTeam)}</b>명 / 등록 <b>${sum(agg.devicesByTeam)}</b>명 <span>· 화면이 꺼진 휴대폰은 추첨에서 빠져요. 두 숫자가 비슷해질 때까지 기다렸다 뽑으세요</span>`
       : '접속 수를 불러오는 중…';
   }
-  // 등수 추첨 (2026-12-24): config.luckyTiers 의 «3등 3명» … 버튼. 화면에는 등수만 크게 (경품 이름은 쓰지 않는다)
+  // 등수(3등 · 2등 · 1등)는 화면에 보일 이름만 고른다. 인원은 진행자가 직접 적는다 (2026-12-25)
+  const TIERS = (config.luckyTiers || []).map(t => t.label);
+  let tier = null, drawing = false;
+  const nowTier = () => { const d = tiersDone.get() || []; return tier || TIERS.find(t => !d.includes(t)) || TIERS[TIERS.length - 1] || ''; };
+  // 구슬이 내려오는 중인지 (마지막 당첨자가 나올 때까지)
+  const racing = () => state.program === 'lucky' && !!(state.payload || {}).revealAt && !LuckyView.frame(state.payload, serverNow()).done;
   function drawTiers() {
-    const done = new Set(tiersDone.get() || []);
-    $('lucky-tiers').innerHTML = (config.luckyTiers || []).map((t, i) =>
-      `<button data-tier="${i}" class="${done.has(t.label) ? 'done' : ''}">${done.has(t.label) ? '✓ ' : ''}${esc(t.label)} ${t.count}명 뽑기</button>`).join('');
+    const html = TIERS.map(t => `<button data-tier="${esc(t)}" class="${t === nowTier() ? 'on' : ''}">${esc(t)}</button>`).join('');
+    if ($('lucky-tiers').innerHTML !== html) $('lucky-tiers').innerHTML = html;
   }
-  $('lucky-tiers').addEventListener('click', e => {
-    const b = e.target.closest('[data-tier]');
-    if (!b || b.disabled) return;
-    const t = config.luckyTiers[Number(b.dataset.tier)];
-    runLucky(t.count, t.label);
-  });
+  $('lucky-tiers').addEventListener('click', e => { const b = e.target.closest('[data-tier]'); if (b) { tier = b.dataset.tier; drawTiers(); } });
   $('lucky-go').addEventListener('click', () => {
-    runLucky(Math.max(1, Math.min(50, Math.floor(Number($('lucky-n').value) || 1))), '');
+    const n = Math.floor(Number($('lucky-n').value));
+    if (!(n >= 1)) { notice('몇 명 뽑을지 적어 주세요'); $('lucky-n').focus(); return; }
+    runLucky(Math.min(50, n), nowTier());
   });
+  $('lucky-n').addEventListener('keydown', e => { if (e.key === 'Enter') { $('lucky-n').blur(); $('lucky-go').click(); } });
   // n: 뽑을 인원, label: 등수 이름(직접 입력 추첨이면 빈칸)
   async function runLucky(n, label) {
-    const btns = [$('lucky-go'), ...$('lucky-tiers').querySelectorAll('button')];
-    if ($('lucky-go').disabled) return;
-    btns.forEach(b => { b.disabled = true; });
+    if (drawing || racing()) return;
+    drawing = true;
+    drawGuide();
     try {
       const res = await Api.admin('roster', {});
       if (!res || !Array.isArray(res.devices)) { notice('명단을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요'); return; }
@@ -861,22 +873,23 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       const arr = pool.slice();
       for (let i = arr.length - 1; i > 0; i--) { const j = rnd(i + 1); [arr[i], arr[j]] = [arr[j], arr[i]]; }
       const winners = arr.slice(0, Math.min(n, arr.length)).map(d => ({ device: d.device, team: d.team, nick: d.nick }));
-      const names = arr.slice(0, 40).map(d => `${d.nick || '(이름 없음)'} · ${teamName(d.team)}`);
+      const names = arr.map(d => d.nick || '?');
       const back = state.program !== 'lucky' ? { program: state.program, step: state.step, phase: state.phase, payload: state.payload } : null;
-      const spinMs = 6000;
-      // 휴대폰이 상태를 받기까지 최대 3초 걸리므로 1.5초 여유를 두고 돌기 시작 (서버 시계 기준)
-      const revealAt = serverNow() + 1500 + spinMs;
+      // 구슬을 미리 굴려 당첨자마다 도착 시각(finish, 출발 뒤 ms)을 정한다. 휴대폰도 이 시각에 맞춰 당첨을 띄운다
+      const seed = rnd(2147483647), finish = LuckyRace.plan(seed, arr.length, winners.length).times;
+      const startAt = serverNow() + 1500, revealAt = startAt + finish[0];
       await setState('lucky', state.program === 'lucky' ? state.step + 1 : 0, 'result',
-        { winners, names, spinMs, revealAt, count: n, pool: pool.length, label: label || '' });
+        { winners, names, seed, finish, startAt, revealAt, count: n, pool: pool.length, label: label || '' });
       // 돌아갈 곳 · 당첨자 기록은 이 추첨이 실제로 반영됐을 때만 저장
       if (state.program === 'lucky' && state.payload && state.payload.revealAt === revealAt) {
         if (back) localStorage.setItem('lucky_back', JSON.stringify(back));
         openDrawer(false);
         localStorage.setItem('lucky_won', JSON.stringify({ epoch: state.epoch || 0, list: [...won, ...winners.map(w => w.device)] }));
         if (label) tiersDone.set([...(tiersDone.get() || []), label]);
+        tier = null;
       }
       if (winners.length < n) notice(`대상이 ${pool.length}명뿐이라 ${winners.length}명만 뽑았어요`);
-    } finally { btns.forEach(b => { b.disabled = false; }); drawTiers(); }
+    } finally { drawing = false; drawGuide(); }
   }
 
   // ── 6-2. AI 궁합 (2026-12-25) ─────────────────────────────
@@ -934,7 +947,6 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
 
   // ── 6-2-1. 양말 사진 확인 (2026-12-25) ─────────────────────────
   // 휴대폰에서 올라온 사진: 드레스코드 순서일 때만 2초마다 목록을 받는다
-  const photoAuto = () => localStorage.getItem('photo_auto') === 'on';
   let photoBusy = false;
   function gotPhotos(r) {
     if (!r || !Array.isArray(r.photos)) return;
@@ -947,22 +959,16 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     photoBusy = true;
     try {
       gotPhotos(await Api.admin('photos', {}));
-      const wait = photoAuto() ? (photos || []).filter(f => !f.ok).map(f => f.id) : [];
-      if (wait.length) gotPhotos(await Api.admin('photo_set', { ids: wait, ok: 1 }));
     } catch (e) { /* 다음 주기에 다시 */ } finally { photoBusy = false; }
   }
   setInterval(loadPhotos, 2000);
   function drawPhotoList() {
     const el = $('photo-list');
     if (!el) return;
-    const list = photos || [], wait = list.filter(f => !f.ok);
-    el.innerHTML = `<h2>🧦 사진 ${list.length}장 · 확인 기다리는 사진 ${wait.length}장</h2>
-      <p class="muted">이 화면은 모두가 봐요. 사진 확인은 휴대폰으로 <b>photos.html</b> 을 열어서 하는 게 좋아요.</p>
-      <p class="tools"><button id="ph-all"${wait.length ? '' : ' disabled'}>기다리는 사진 모두 보이기</button></p>
-      <label class="auto-row"><input type="checkbox" id="ph-auto"${photoAuto() ? ' checked' : ''}> 확인 없이 바로 보이기</label>` +
-      list.map(f => `<div class="ph-row"><span>${f.ok ? '✅' : '⏳'} ${esc(teamName(f.team))} · ${esc(f.nick)}</span><button data-ok="${esc(f.id)}|${f.ok ? 0 : 1}">${f.ok ? '숨기기' : '보이기'}</button></div>`).join('');
-    $('ph-all').addEventListener('click', async () => gotPhotos(await Api.admin('photo_set', { ids: wait.map(f => f.id), ok: 1 })));
-    $('ph-auto').addEventListener('change', e => { localStorage.setItem('photo_auto', e.target.checked ? 'on' : 'off'); loadPhotos(); });
+    const list = photos || [], hid = list.filter(f => !f.ok).length;
+    el.innerHTML = `<h2>🧦 사진 ${list.length}장${hid ? ` · 숨긴 사진 ${hid}장` : ''}</h2>
+      <p class="muted">제출하면 바로 큰 화면에 나와요. 뺄 사진은 «숨기기»를 누르세요.</p>` +
+      list.map(f => `<div class="ph-row"><span>${f.ok ? '✅' : '🙈'} ${esc(teamName(f.team))} · ${esc(f.nick)}</span><button data-ok="${esc(f.id)}|${f.ok ? 0 : 1}">${f.ok ? '숨기기' : '보이기'}</button></div>`).join('');
     el.querySelectorAll('[data-ok]').forEach(b => b.addEventListener('click', async () => { const [id, ok] = b.dataset.ok.split('|'); gotPhotos(await Api.admin('photo_set', { ids: [id], ok: Number(ok) })); }));
   }
   function buildPhotoSetup(el) { el.innerHTML = Api.photoOn() ? '<div id="photo-list"></div>' : ''; drawPhotoList(); }
@@ -1016,7 +1022,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     btn.addEventListener('click', async () => {
       if (!btn.classList.contains('armed')) {
         btn.classList.add('armed');
-        btn.textContent = '정말 처음부터? 3초 안에 한 번 더 누르기';
+        btn.textContent = '정말 다 지울까요? 한 번 더 누르기';
         t = setTimeout(() => { btn.classList.remove('armed'); btn.textContent = label; }, 3000);
         return;
       }
@@ -1035,12 +1041,19 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     });
   }
   armReset($('reset-all'), '전체 초기화');
+  armReset($('bar-reset'), '🔄 결과 초기화');
+
+  // 전체 화면: 주소창 · 탭을 숨겨 화면 아래가 잘리지 않게
+  const fullScreen = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => notice('이 브라우저에서는 전체 화면을 켤 수 없어요'));
+  $('full-btn').addEventListener('click', fullScreen);
+  document.addEventListener('fullscreenchange', () => { $('full-btn').textContent = document.fullscreenElement ? '전체 화면 끄기' : '⛶ 전체 화면'; });
 
   // ── 8. 키보드 ──────────────────────────────────────────────
   document.addEventListener('keydown', e => {
     const tag = (e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable) return;
     if (e.key === 'm' || e.key === 'M' || e.key === 'ㅡ') { e.preventDefault(); openDrawer($('app').classList.contains('hidden')); return; }
+    if (e.key === 'f' || e.key === 'F' || e.key === 'ㄹ') { e.preventDefault(); fullScreen(); return; }
     if (e.key === 'Escape') { openDrawer(false); return; }
     // 스페이스: 아래 막대의 큰 버튼과 같다 (꺼져 있으면 아무 일도 없음). 누르고 있어도 한 번만
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) $('next-btn').click(); }

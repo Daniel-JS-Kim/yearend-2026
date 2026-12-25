@@ -6,18 +6,21 @@
   window.Games = window.Games || {};
   window.AdminGames = window.AdminGames || {};
 
-  // 전체 비율 막대 + 팀별 집계판 (휴대폰 · 진행자 · 발표 화면이 같이 씀). opts.teamName: 팀 번호 → 이름
+  // 전체 비율 파이 그래프 + 팀별 집계판 (휴대폰 · 진행자 · 발표 화면이 같이 씀). opts.teamName: 팀 번호 → 이름
   function tallyHtml(t, q, esc, opts) {
     if (!t) return '';
     const total = t.countA + t.countB;
     const pa = total ? Math.round((t.countA / total) * 100) : 0;
     const pb = total ? 100 - pa : 0;
     const big = opts && opts.big;
-    let html = `<div class="bal-bar${big ? ' big' : ''}">
-      <div class="bal-a" style="flex:${t.countA || (total ? 0 : 1)}"><b>A ${pa}%</b><span>${t.countA}명</span></div>
-      <div class="bal-b" style="flex:${t.countB || (total ? 0 : 1)}"><b>B ${pb}%</b><span>${t.countB}명</span></div></div>
-      <div class="bal-legend"><span><i class="dot-a"></i>A. ${esc(q.a)}</span><span><i class="dot-b"></i>B. ${esc(q.b)}</span></div>`;
+    // 파이: 12시부터 시계 방향으로 B(오른쪽) → A(왼쪽)
+    let html = `<div class="bal-pie-row${big ? ' big' : ''}">
+      <div class="bal-side a"><b>A ${pa}%</b><span>${t.countA}명</span><p>${esc(q.a)}</p></div>
+      <div class="bal-pie" style="background:${total ? `conic-gradient(#e4572f 0 ${pb}%, #2f6fe4 ${pb}% 100%)` : '#d9d9de'}"></div>
+      <div class="bal-side b"><b>B ${pb}%</b><span>${t.countB}명</span><p>${esc(q.b)}</p></div></div>`;
     if (!total) return html + '<p class="p-sub" style="text-align:center">아직 고른 사람이 없어요</p>';
+    // 큰 화면은 그래프만 크게 (테이블별 집계는 휴대폰 · 조작판에서)
+    if (big) return html;
     html += `<div class="bal-teams${big ? ' big' : ''}">` + t.byTeam.map(row => {
       const n = row.a + row.b;
       const side = !n ? '응답 없음' : (row.a === row.b ? '반반' : (row.a > row.b ? 'A파' : 'B파'));

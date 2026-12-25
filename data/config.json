@@ -45,7 +45,8 @@
   "openSecBy": {
     "vote": 60,
     "game_ten": 15,
-    "fortune": 0
+    "fortune": 0,
+    "game_reaction": 10
   },
   "resultWaitSec": 2,
   "scoring": {
@@ -103,11 +104,6 @@
   "voteTitle": "가장 멋진 양말은?",
   "awards": [
     {
-      "name": "밍글링 우수 조",
-      "count": 2,
-      "unit": "개 조"
-    },
-    {
       "name": "시장동향 기여 우수자",
       "count": 3,
       "unit": "명"
@@ -121,16 +117,13 @@
   ],
   "luckyTiers": [
     {
-      "label": "3등",
-      "count": 3
+      "label": "3등"
     },
     {
-      "label": "2등",
-      "count": 2
+      "label": "2등"
     },
     {
-      "label": "1등",
-      "count": 1
+      "label": "1등"
     }
   ],
   "part2From": "lobby",

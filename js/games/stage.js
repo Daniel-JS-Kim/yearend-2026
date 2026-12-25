@@ -1,7 +1,7 @@
 // 1부 화면 (2026-12-25): 오프닝 / 양말 자랑(사진 올리기) / 식사 + 양말 투표(js/games/vote.js)의 발표 화면
 // 응답 없음. 식사 전에는 휴대폰을 쓰지 않으므로 발표 화면이 중심이고, 미리 들어온 휴대폰에는 같은 내용을 작게 보여 준다.
 //   dress: 모두 휴대폰으로 사진 올리기 → vote: 사진을 올린 사람 모두가 후보인 개인전 투표
-//   사진은 진행자가 확인한 것만 큰 화면에 나온다. 발표 화면은 여덟 장씩 7초마다 넘어간다 (extra: { photos, qrSvg, now, zoom })
+//   제출하면 바로 큰 화면에 나온다(진행자가 숨길 수 있다). 발표 화면은 여덟 장씩 7초마다 넘어간다 (extra: { photos, qrSvg, now, zoom })
 (function () {
   window.Games = window.Games || {};
 
@@ -34,8 +34,9 @@
         <p class="st-emoji">🎉</p><p class="st-title">${esc(config.eventTitle || '연말 행사')}</p></div>`;
     }
     if (s.program === 'dinner') {
-      return `<div class="${cls}"><p class="st-kicker">잠시 쉬어 가요</p><p class="st-emoji">🍽️</p>
-        <p class="st-title">맛있게 드세요!</p><p class="st-sub">식사 뒤 2부에서 휴대폰으로 함께해요</p></div>`;
+      // 1부를 마치면 메인 화면을 다시 띄워 두고 식사한다
+      return `<div class="${cls}"><p class="st-kicker">✨ 2부에서 다시 만나요 ✨</p>
+        <p class="st-emoji">🎉</p><p class="st-title">${esc(config.eventTitle || '연말 행사')}</p><p class="st-sub">🍽️ 맛있게 드세요!</p></div>`;
     }
     // 양말 자랑: 사진 올리기
     if (big && extra && extra.photos) {
@@ -69,28 +70,34 @@
       img.src = url;
     });
   }
-  let mine = '', busy = false, msg = '';   // 내가 올린 사진(미리보기) · 보내는 중 · 안내 한 줄
+  let mine = '', next = null, busy = false, msg = '';   // 올린 사진 · 골라 두고 아직 안 낸 사진 { data, thumb } · 보내는 중 · 안내 한 줄
   function uploader(el, ctx) {
     const box = el.querySelector('#sk-up');
     if (!box) return;
-    const sent = ctx.Api.store.get('sock');
-    box.innerHTML = `${mine && (sent || busy) ? `<img src="${mine}" alt="">` : ''}
-      <p class="sk-msg">${msg || (sent ? '✅ 올렸어요! 조금 뒤 투표가 시작돼요' : '큰 화면에 이름과 함께 나와요')}</p>
-      <label class="sk-pick${busy ? ' off' : ''}">${busy ? '보내는 중…' : (sent ? '다른 사진으로 바꾸기' : '📷 양말 사진 올리기')}<input type="file" accept="image/*"${busy ? ' disabled' : ''}></label>
-      <p class="p-sub">양말만 나오게 찍어 주세요. 행사가 끝나면 지워요.</p>`;
+    const sent = ctx.Api.store.get('sock'), show = next ? next.data : (sent ? mine : '');
+    const redraw = () => { const now = document.getElementById('sk-up'); if (now) uploader(now.parentElement, ctx); };
+    box.innerHTML = `${show ? `<img src="${show}" alt="">` : ''}
+      <p class="sk-msg">${msg || (next ? '이 사진으로 낼까요?' : (sent ? '✅ 제출했어요! 큰 화면을 보세요' : '큰 화면에 이름과 함께 나와요'))}</p>
+      ${next ? `<button class="primary sk-send" id="sk-send"${busy ? ' disabled' : ''}>${busy ? '보내는 중…' : '제출하기'}</button>` : ''}
+      <label class="sk-pick${busy ? ' off' : ''}${next || sent ? ' sub' : ''}">${next || sent ? '다른 사진 고르기' : '📷 양말 사진 찍기 · 고르기'}<input type="file" accept="image/*"${busy ? ' disabled' : ''}></label>
+      <p class="p-sub">양말만 나오게! 행사가 끝나면 지워요</p>`;
     box.querySelector('input').addEventListener('change', async e => {
       const f = e.target.files[0];
       if (!f || busy) return;
-      busy = true; msg = '사진을 준비하는 중…';
-      const redraw = () => { const now = document.getElementById('sk-up'); if (now) uploader(now.parentElement, ctx); };
+      msg = '사진을 준비하는 중…'; redraw();
+      next = await shrink(f).catch(() => null);
+      msg = next ? '' : '이 사진은 열 수 없어요. 다른 사진을 골라 주세요';
       redraw();
-      const made = await shrink(f).catch(() => null);
-      if (!made) { busy = false; msg = '이 사진은 열 수 없어요. 다른 사진을 골라 주세요'; redraw(); return; }
-      mine = made.data; msg = ''; redraw();
-      const r = await ctx.Api.sendPhoto(made.data, made.thumb);
+    });
+    const send = box.querySelector('#sk-send');
+    if (send) send.addEventListener('click', async () => {
+      if (busy || !next) return;
+      const one = next;
+      busy = true; msg = ''; redraw();
+      const r = await ctx.Api.sendPhoto(one.data, one.thumb);
       busy = false;
-      if (r && r.ok) ctx.Api.store.set('sock', 1);
-      msg = r && r.ok ? '' : ({ closed: '사진 받기가 끝났어요', join: '입장 처리가 아직이에요. 잠시 뒤 다시 올려 주세요' }[r && r.reason] || '보내지 못했어요. 다시 올려 주세요');
+      if (r && r.ok) { ctx.Api.store.set('sock', 1); mine = one.data; next = null; }
+      else msg = { closed: '사진 받기가 끝났어요', join: '입장 처리가 아직이에요. 잠시 뒤 다시 눌러 주세요' }[r && r.reason] || '보내지 못했어요. 다시 눌러 주세요';
       redraw();
     });
   }

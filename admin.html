@@ -21,11 +21,14 @@
   <button id="drawer-btn" title="조작판 열기 · 닫기 (M)">☰</button>
   <button id="prev-prog" title="앞 순서로">◀</button>
   <span id="bar-where"></span>
+  <span class="lucky-ctl hidden" id="lucky-ctl"><span class="lucky-tiers" id="lucky-tiers"></span><label><input id="lucky-n" type="number" min="1" max="50" value="1" aria-label="뽑을 인원"> 명</label><button class="primary" id="lucky-go">🎲 뽑기</button></span>
+  <button id="bar-reset" class="hidden" title="응답 · 점수 · 사진 · 참가자를 모두 지우고 처음부터">🔄 결과 초기화</button>
   <button id="input-btn">✏️ 입력</button>
   <button id="board-btn">🧩 문제판</button>
   <button class="primary next-btn hidden" id="next-btn"></button>
   <button id="skip-btn"></button>
   <button id="lucky-open" title="깜짝 행운권 추첨">🎁</button>
+  <button id="full-btn" title="전체 화면 켜기 · 끄기 (F)">⛶ 전체 화면</button>
 </div>
 <!-- 조작판: 이름 입력 · 추첨 · 순서 이동 · 세부 조작 -->
 <aside class="drawer hidden" id="app">
@@ -33,19 +36,12 @@
   <!-- 글을 적는 칸이라 #center 밖에 둔다 (#center 는 2초마다 다시 그려진다) -->
   <div class="panel setup-panel hidden" id="setup-panel"></div>
   <div class="panel lucky-panel hidden" id="lucky-panel">
-      <h2>🎁 추첨하기</h2>
-      <!-- 등수 추첨: 3등 → 2등 → 1등 순서로. 화면에는 등수만 크게 (경품 이름은 쓰지 않는다) -->
-      <p class="muted" style="margin:0 0 6px">등수 추첨 · 3등 → 2등 → 1등 순서로 눌러요 (아래 대상 조건이 같이 적용돼요)</p>
-      <div class="lucky-tiers" id="lucky-tiers"></div>
-      <!-- 접속 중인 사람만 뽑으니, 접속 수가 등록 수에 가까워질 때까지 기다렸다 뽑는다 (2초마다 집계 값으로 갱신) -->
+      <h2>🎁 추첨 대상</h2>
       <p class="lucky-count" id="lucky-count"></p>
-      <p class="muted" style="margin:10px 0 6px">인원을 직접 넣어 뽑기</p>
       <div class="lucky-row">
-        <label>뽑을 인원 <input id="lucky-n" type="number" min="1" max="50" value="3"> 명</label>
         <label><input id="lucky-active" type="checkbox" checked> 지금 접속 중인 사람만 (끄면 등록된 전체)</label>
         <label><input id="lucky-excl" type="checkbox" checked> 이미 당첨된 사람 빼기</label>
       </div>
-      <button class="primary" id="lucky-go" style="width:100%">🎲 추첨 시작 — 발표 화면 · 모든 휴대폰에서 같이 돌아가요</button>
       <p class="muted" id="lucky-info"></p>
     </div>
   <div class="panel">
@@ -70,10 +66,10 @@
     <label class="auto-row"><input type="checkbox" id="auto-on" checked> ⏱ 자동 진행 (시간이 끝나면 자동 마감 → 결과 자동 공개)</label>
     <div class="tools"><button id="redo">이 문제 다시 하기</button><button id="reset-all" class="danger">전체 초기화</button></div>
     <p><a href="print.html" target="_blank" rel="noopener">🖨 테이블용 QR 안내지 인쇄</a></p>
-    <p class="kbd">전체 초기화: 응답 · 점수 · 참가자(이름 · 생년월일)까지 모두 지우고 오프닝으로 돌아가요. 리허설 뒤 꼭 한 번 눌러 주세요.</p>
+    <p class="kbd">전체 초기화: 응답 · 점수 · 참가자(이름 · 생년월일)까지 모두 지우고 오프닝으로 돌아가요. 오프닝 화면의 «🔄 결과 초기화» 와 같아요. 리허설 뒤 꼭 한 번 눌러 주세요.</p>
   </details>
   <div id="scores"></div>
-  <p class="kbd">스페이스: 막대의 큰 버튼 · ←→: 문제 이동 · M: 조작판 · Esc: 닫기</p>
+  <p class="kbd">스페이스: 막대의 큰 버튼 · ←→: 문제 이동 · M: 조작판 · F: 전체 화면 · Esc: 닫기</p>
 </aside>
 <script src="vendor/qrcode.min.js"></script>
 <script src="js/scoring.js"></script>
@@ -87,6 +83,7 @@
 <script src="js/games/price.js"></script>
 <script src="js/games/balance.js"></script>
 <script src="js/games/shake.js"></script>
+<script src="js/games/race.js"></script>
 <script src="js/games/lucky.js"></script>
 <script src="js/games/talk.js"></script>
 <script src="js/games/award.js"></script>

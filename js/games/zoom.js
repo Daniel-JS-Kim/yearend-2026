@@ -14,7 +14,7 @@
       const key = `zoom_${s.step}`;
       const saved = ctx.Api.store.get(key) || {}; // { start, choice, sec }
       const origin = `${q.focus[0] * 100}% ${q.focus[1] * 100}%`;
-      const head = `<p class="p-sub">문제 ${s.step + 1} / ${ctx.games.zoom.length} · 무엇일까요?</p>`;
+      const head = `<p class="p-sub">${ctx.esc(q.cat || '')} · 무엇일까요?</p>`;
       const optHtml = (dis, mark) => '<div class="opt-list two">' + q.options.map((o, i) =>
         `<button data-i="${i}" class="${mark(i)}" ${dis ? 'disabled' : ''}>${LABEL[i]}. ${ctx.esc(o)}</button>`).join('') + '</div>';
       // 사진 밑에 작성자 · 라이선스 (위키미디어 공용 사진, 답은 드러나지 않게 이름은 안 씀)
