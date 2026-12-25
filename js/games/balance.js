@@ -37,7 +37,7 @@
       const q = ctx.games.balance[s.step];
       const key = `balance_${s.step}`;
       const mine = ctx.Api.store.get(key); // 'a' | 'b'
-      const head = `<p class="p-sub">밸런스 게임 ${s.step + 1} / ${ctx.games.balance.length} · 익명이에요, 솔직하게!</p>
+      const head = `<p class="p-sub">밸런스 게임 · ${ctx.esc(q.cat || '')}</p>
         <p class="bal-ask">${ctx.esc(q.q || '둘 중 내가 더 좋은 쪽은?')}</p>
         <p class="bal-ask-sub">${ctx.esc(q.pick || '더 좋은 쪽')}을 골라 주세요 · 정답 없음 · 익명</p>`;
       const choiceHtml = (dis) => `<div class="bal-grid">
@@ -60,7 +60,7 @@
       }
       // 문제 표시 단계: 질문은 숨긴다 (카운트다운 뒤 다 같이 공개)
       if (s.phase === 'ready') {
-        el.innerHTML = `<p class="p-sub">밸런스 게임 ${s.step + 1} / ${ctx.games.balance.length}</p><p class="p-big">곧 문제가 나와요</p>`;
+        el.innerHTML = `<p class="bal-word">${ctx.esc(q.cat || '')}</p><p class="p-sub" style="text-align:center">곧 질문이 나와요</p>`;
         return;
       }
       if (s.phase !== 'open') {

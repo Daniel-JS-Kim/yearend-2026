@@ -17,12 +17,12 @@
     talk: { ready: '소속팀 이름 · 한마디 목록 · «누를 것은 없어요»' },
     vote: { ready: '후보 이름 버튼 · 아직 누를 수 없어요 (후보를 넣기 전에는 «곧 후보가 나와요»)', open: '후보 한 명을 고르고 «제출하기» (한 번 제출하면 바꿀 수 없음)', result: '득표 3위 안이 크게 보여요' },
     game_quiz: { ready: '«곧 문제가 나와요» (문제는 카운트다운 뒤에)', open: '문제 · 보기를 고르고 «제출하기» (한 번 제출하면 끝)', result: '정답(초록) · 내 답 O/X · 정답자 빠른 순 TOP 5 · 팀별 정답률' },
-    game_zoom: { ready: '«곧 사진이 나옵니다» (사진은 아직 숨김)', open: '확대된 사진이 15초 동안 작아지는 중 · 보기를 고르고 «제출하기»', result: '원래 사진 · 정답 · 내 점수 · 팀 순위' },
+    game_zoom: { ready: '«곧 사진이 나옵니다» (사진은 아직 숨김)', open: '확대된 사진이 작아지는 중 · 보기를 고르고 «제출하기»', result: '원래 사진 · 정답 · 내 점수 · 팀 순위' },
     game_price: { ready: '«곧 문제가 나와요» (장바구니는 카운트다운 뒤에)', open: '장바구니 · 합계 입력 · «제출하기» (한 번 제출하면 끝)', result: '제품별 정가 · 합계 · 내 차이와 순위 · 가까운 순 TOP 5 · 팀별 평균 차이' },
     game_balance: { ready: '«곧 문제가 나와요» (질문은 카운트다운 뒤에)', open: '질문 · A · B 중 하나를 고르고 «제출하기» (익명 · 한 번 제출하면 끝)', result: '전체 A · B 비율 · 나와 같은 선택 % · 팀별 집계판 · 조별 일치율 순위' },
     game_ten: { ready: '방법 · 예시 화면', open: '«▶ 시작» → «⏱ 측정 중… 멈춤» 패드 (시간은 안 보여요) · 누르면 «기록했어요! 다 같이 공개»', closed: '«종료!» + 내 기록', result: '내 기록 · 팀별 평균 오차 순위' },
-    game_reaction: { ready: '방법 · 예시 화면', open: '빨간 화면 → 파랑(함정, 누르면 실격) → 빨강 → 모두 같은 순간 초록 → 누르기 (기회 한 번)', closed: '«종료!» + 내 기록', result: '내 기록 · 팀별 평균 순위' },
-    game_shake: { ready: '«📱 센서 허용하기» 버튼 → «✅ 준비 완료»', open: '다 같이 10초 동안 흔들기 · 남은 초 표시', closed: '«종료!» + 내 횟수', result: '내 횟수 · 팀별 평균 순위' }
+    game_reaction: { ready: '방법 · 예시 화면', open: '빨간 화면 → 모두 같은 순간 초록 → 누르기 (기회 한 번)', closed: '«종료!» + 내 기록', result: '내 기록 · 팀별 평균 순위' },
+    game_shake: { ready: '«📱 센서 허용하기» 버튼 → «✅ 준비 완료»', open: '다 같이 7초 동안 흔들기 · 남은 초 표시', closed: '«종료!» + 내 횟수', result: '내 횟수 · 팀별 평균 순위' }
   };
 
   // ── 2. 진행 멘트 (그대로 읽으면 되는 말) ──────────────────────────
@@ -55,9 +55,7 @@
       result: c => `정가 합계는 ${c.answerText}! ${c.top ? '팀별로는 ' + c.top + '!' : ''}`
     },
     game_balance: {
-      ready: c => c.step === 1
-        ? '회사 생활 밸런스 게임! 정답은 없고, 둘 중 내가 더 좋은 쪽을 고르면 돼요. 익명이니까 솔직하게! 카운트다운 뒤 질문이 나와요.'
-        : `${c.step}번 문제! 카운트다운 뒤 질문이 나와요.`,
+      ready: c => `카드를 하나 골라 볼까요? 이번 주제는 «${c.cat}»! 정답은 없고 익명이니 솔직하게 골라 주세요.`,
       open: c => `${c.q} «${c.a}» vs «${c.b}»! ${c.pick || '더 좋은 쪽'}을 고르고 «제출하기»!`,
       closed: () => '마감! 결과를 볼까요?',
       result: c => c.balanceText || '결과 나왔습니다! 팀별로는 어떤가요?'
@@ -69,14 +67,14 @@
       result: c => `${c.top ? '순위는 ' + c.top + '!' : ''} 최고 기록자는 휴대폰에 트로피가 떠요.`
     },
     game_reaction: {
-      ready: () => '카운트다운이 끝나면 빨간 화면! 모두 같은 순간 초록으로 바뀌어요. 초록이 되는 순간 누르세요! 단, 중간에 파랑이 나오면 함정이에요. 누르면 실격! 기회는 한 번!',
-      open: () => '초록을 기다리세요… 파랑에 속지 마세요!',
+      ready: () => '카운트다운이 끝나면 빨간 화면! 모두 같은 순간 초록으로 바뀌어요. 초록이 되는 순간 누르세요! 기회는 한 번!',
+      open: () => '초록을 기다리세요…',
       closed: () => '종료! 가장 빠른 팀은?',
       result: c => `${c.top ? '순위는 ' + c.top + '!' : ''} 최고 기록자는 휴대폰에 트로피가 떠요.`
     },
     game_shake: {
       ready: () => '휴대폰을 꼭 쥐어 주세요! 먼저 «센서 허용하기» 를 눌러 주세요. 아이폰은 «허용» 을 눌러야 해요.',
-      open: () => '다 같이 10초 동안 힘껏 흔들어 주세요!',
+      open: () => '다 같이 7초 동안 힘껏 흔들어 주세요!',
       closed: () => '종료! 가장 많이 흔든 팀은?',
       result: c => `${c.top ? '순위는 ' + c.top + '!' : ''}`
     }
@@ -88,11 +86,11 @@
     talk: '아래 «한마디 카드» 에서 발표하는 소속팀을 누르면 그 팀 카드만 돌아요(순번은 안 보여요). 부적절한 글은 «숨기기». 소회가 다 끝나면 다음 프로그램 버튼을 누르세요.',
     vote: '먼저 아래 칸에 후보 5~6명 이름을 넣고 «후보 저장». 투표 중에는 참석자가 답을 바꿀 수 없어요. 득표 3위 안은 시상의 «드레스코드 우수자» 칸에 채워져요(동점이면 직접 고르기).',
     game_quiz: '발표 화면의 문제판에서 칸을 눌러 문제를 고른 뒤 «▶ 시작». 결과 뒤 «다음 문제» 는 안 낸 문제를 차례로 열고, 골라서 내려면 «🧩 문제판». 끝난 칸은 ✓ 로 흐려져요. 다 냈으면 «지금 마감» 으로 앞당겨도 돼요.',
-    game_zoom: '사진이 15초 동안 작아져요. 응답 시간도 15초예요.',
+    game_zoom: '사진은 마감 때까지 계속 작아져요.',
     game_price: '사람마다 한 번만 낼 수 있어요. 결과 공개 때 제품별 정가가 나오니 하나씩 읽어 주세요.',
-    game_balance: '문제마다 조별 일치율(팀원이 같은 쪽을 고른 비율)로 순위 · 점수를 줘요. 팀별로 갈린 곳을 짚어 주면 분위기가 살아나요.',
-    game_ten: '각자 «시작» 을 눌러야 재기 시작해요. 응답 시간은 25초, 기록은 마감 때 다 같이 공개돼요.',
-    game_reaction: '모든 휴대폰이 같은 순간 파랑(함정) → 초록이 돼요. 파랑에서 누른 사람은 실격(기록 없음). 기록은 마감 때 다 같이 공개돼요.',
+    game_balance: '화면의 카드를 눌러 문제를 고른 뒤 «▶ 시작». 문제마다 조별 일치율(팀원이 같은 쪽을 고른 비율)로 순위 · 점수를 줘요. 팀별로 갈린 곳을 짚어 주면 분위기가 살아나요.',
+    game_ten: '각자 «시작» 을 눌러야 재기 시작해요. 시작 뒤 15초가 지나면 «멈춤» 을 못 누른 사람은 기록 없이 마감돼요. 기록은 마감 때 다 같이 공개돼요.',
+    game_reaction: '모든 휴대폰이 같은 순간 초록이 돼요. 기록은 마감 때 다 같이 공개돼요.',
     game_shake: '시작 전(문제 표시)에 «센서 허용하기» 를 누르게 해 주세요. 센서를 못 쓰는 휴대폰은 자동으로 집계에서 빠져요. 떨어뜨리지 않게 주의를 주세요.'
   };
 
@@ -117,7 +115,7 @@
     const tn = ctx.teamName || (t => `${t}팀`);
     const now = ctx.serverNow ? ctx.serverNow() : Date.now();
     const g = { phone: '', say: '', tip: TIP[p] || '', progress: null, next: null, where: '' };
-    const progNext = nextProg ? { label: `다음 순서: ${ctx.names[nextProg]} ▶`, kind: 'program', program: nextProg, enabled: true } : null;
+    const progNext = nextProg ? { label: `다음: ${ctx.codeOf(nextProg)} ▶`, kind: 'program', program: nextProg, enabled: true } : null;
 
     // 추첨: 순서표 밖. 끝나면 원래 순서로 돌아가는 버튼
     if (p === 'lucky') {
@@ -137,7 +135,7 @@
       g.next = ctx.advancing ? { label: '처리 중…', enabled: false }
         : !drawn ? { label: '🎁 추첨하기 열기 · 인원 고르고 뽑기', kind: 'luckyOpen', enabled: true }
         : back ? { label: `↩ 원래 순서로 돌아가기: ${ctx.names[back.program] || back.program}`, kind: 'back', enabled: true }
-        : null;
+        : progNext;
       return g;
     }
 
@@ -259,7 +257,7 @@
     const closeAt = state.payload && state.payload.closeAt;
     const resultAt = state.payload && state.payload.resultAt;
     if (ctx.advancing) g.next = { label: '처리 중…', enabled: false };
-    else if (p === 'lobby') g.next = progNext && Object.assign({}, progNext, { label: `2부 시작: ${ctx.names[nextProg]} ▶` });
+    else if (p === 'lobby') g.next = progNext && Object.assign({}, progNext, { label: `2부 시작: ${ctx.codeOf(nextProg)} ▶` });
     else if (p === 'end') g.next = null;
     // 드레스코드 투표: 후보를 2명 이상 넣어야 시작
     else if (p === 'vote' && ph === 'ready' && ((state.payload && state.payload.candidates) || []).length < 2) {
@@ -296,7 +294,7 @@
     }
     else if (ph === 'result') {
       // 문제 수를 정해 두지 않는다 (2026-12-25): 누르면 다음 문제, 그만하고 싶으면 «다음 순서»
-      const more = p === 'game_quiz' ? ctx.nextQuiz >= 0 : (state.step + 1 < total && ctx.canAdvance());
+      const more = p === 'game_quiz' || p === 'game_balance' ? ctx.nextQuiz >= 0 : (state.step + 1 < total && ctx.canAdvance());
       g.next = more ? { label: `다음 문제 ▶ · ${cd ? `${cd}초 카운트다운 뒤 바로 시작` : '바로 시작'}`, kind: 'stage', enabled: true } : progNext;
     }
     return g;

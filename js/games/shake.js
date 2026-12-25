@@ -1,13 +1,13 @@
 // 휴대폰 흔들기 (설계 문서 7-5)
 // 2026-12-14: 문제 표시 단계에 «📱 센서 허용하기»(iOS 는 이 터치 안에서 DeviceMotionEvent.requestPermission()).
-// 셈 구간은 모든 휴대폰이 같은 [startAt, startAt + 10초] (서버 시계). 끝나면 제출하고 «끝! n회».
+// 셈 구간은 모든 휴대폰이 같은 [startAt, startAt + 7초] (서버 시계). 끝나면 제출하고 «끝! n회».
 // 미리 허용 안 한 사람은 «센서 허용하고 참여하기» 로 남은 시간만 참여. 센서 이벤트가 한 번도 없으면 참여 불가로 제출.
 // 마감 때 세는 중이면 그때까지 센 횟수를 제출한다.
 // 1회 = |가속도(중력 포함)| − 9.81 이 기준(config.shakeThreshold, 시작값 15)을 넘고 직전 카운트에서 120ms 이상 지났을 때.
 (function () {
   window.Games = window.Games || {};
   window.AdminGames = window.AdminGames || {};
-  const DURATION = 10000, GAP_MS = 120, G = 9.81;
+  const DURATION = 7000, GAP_MS = 120, G = 9.81;
 
   // 센서 이벤트는 한 곳에서 받는다. lastMotion 으로 센서가 살아 있는지 본다
   let lastMotion = 0;
@@ -87,7 +87,7 @@
         return;
       }
 
-      // 응답 중: 셈 구간은 모두 같은 [startAt, startAt + 10초]
+      // 응답 중: 셈 구간은 모두 같은 [startAt, startAt + 7초]
       const startAt = (s.payload && s.payload.startAt) || ctx.serverNow();
       const endAt = startAt + DURATION;
       const markUnsupported = () => {
@@ -103,6 +103,8 @@
           <p class="p-sub" style="text-align:center" id="left"></p><div id="toast" class="hidden"></div>`;
         const send = partial => {
           if (sent) return;
+          // 셈 구간과 자동 마감이 같은 순간이라, 끝까지 센 것은 마감이 먼저 와도 다 센 것으로 본다
+          if (partial && endAt - ctx.serverNow() < 500) partial = false;
           sent = true;
           onMotion = null;
           clearInterval(tick);

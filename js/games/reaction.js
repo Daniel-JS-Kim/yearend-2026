@@ -54,7 +54,7 @@
       }
 
       // 응답 중: 빨간 패드로 기다리다가 goAt(서버 시각)에 모두 같이 초록
-      el.innerHTML = title + '<p class="p-sub" id="info">초록색이 되는 순간 누르세요. <b>파랑은 함정, 누르면 실격!</b></p>' +
+      el.innerHTML = title + '<p class="p-sub" id="info">초록색이 되는 순간 누르세요.</p>' +
         '<div class="pad waiting" id="pad">기다리세요…</div><div id="toast" class="hidden"></div>';
       const pad = el.querySelector('#pad');
       const info = el.querySelector('#info');

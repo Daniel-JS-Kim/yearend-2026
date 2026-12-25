@@ -9,8 +9,8 @@
     const p = s.payload || {};
     const cls = `st${big ? ' big' : ''}`;
     if (s.program === 'opening') {
-      return `<div class="${cls}"><p class="st-kicker">✨ ${esc(config.eventTitle || '연말 행사')} ✨</p>
-        <p class="st-emoji">🥂</p><p class="st-title">${esc(config.openingTitle || '오프닝 · 건배사')}</p>
+      return `<div class="${cls}"><p class="st-kicker">✨ 함께해 주셔서 반갑습니다 ✨</p>
+        <p class="st-emoji">🥂</p><p class="st-title">${esc(config.eventTitle || '연말 행사')}</p>
         <p class="st-sub">팀장님들의 건배사로 시작합니다</p></div>`;
     }
     if (s.program === 'dinner') {

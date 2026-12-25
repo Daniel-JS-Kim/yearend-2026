@@ -40,12 +40,11 @@
   "lateAcceptMs": 10000,
   "shakeThreshold": 15,
   "showScores": false,
-  "countdownSec": 10,
-  "openSec": 15,
+  "countdownSec": 5,
+  "openSec": 7,
   "openSecBy": {
     "vote": 20,
-    "game_shake": 12,
-    "game_ten": 25,
+    "game_ten": 15,
     "fortune": 0
   },
   "resultWaitSec": 2,
@@ -75,6 +74,7 @@
     "game_reaction",
     "game_shake",
     "award2",
+    "lucky",
     "end"
   ],
   "programNames": {
@@ -97,7 +97,7 @@
     "dinner": "식사",
     "award2": "레크레이션 시상"
   },
-  "eventTitle": "2026 연말 워크샵",
+  "eventTitle": "전략기획담당 2026 연말 워크샵",
   "talkTitle": "팀별 '26년 소회 · '27년 다짐",
   "voteTitle": "드레스코드 투표 · 귀여운 양말",
   "awards": [
@@ -137,12 +137,6 @@
   "dressTitle": "귀여운 양말",
   "awards2": [
     {
-      "name": "환상의 짝꿍상",
-      "count": 1,
-      "from": "couple",
-      "unit": "쌍"
-    },
-    {
       "name": "레크레이션 3위 테이블",
       "count": 1,
       "from": "rank",
@@ -163,5 +157,23 @@
       "rank": 1,
       "unit": "팀"
     }
-  ]
+  ],
+  "programCodes": {
+    "opening": "잔",
+    "dress": "발끝",
+    "award": "박수",
+    "dinner": "수저",
+    "lobby": "네모",
+    "fortune": "별",
+    "game_quiz": "넷",
+    "game_zoom": "렌즈",
+    "game_price": "바구니",
+    "game_balance": "시소",
+    "game_ten": "모래",
+    "game_reaction": "신호",
+    "game_shake": "파도",
+    "award2": "계단",
+    "lucky": "덤",
+    "end": "불꽃"
+  }
 }

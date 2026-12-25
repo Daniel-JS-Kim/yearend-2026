@@ -1,11 +1,11 @@
 // 확대 사진 퀴즈 (설계 문서 7-9)
-// 사진이 8배 확대에서 15초 동안 1배로 작아진다. 소요 시간은 사진이 화면에 뜬 때부터 고른 때까지 기기에서 잰다.
+// 사진이 8배 확대에서 응답 시간(7초) 동안 1배로 작아진다. 소요 시간은 사진이 화면에 뜬 때부터 고른 때까지 기기에서 잰다.
 // 개인 점수 = 정답이면 max(0, 100 − 초 × 5). 한 번 고르면 바꿀 수 없다.
 (function () {
   window.Games = window.Games || {};
   window.AdminGames = window.AdminGames || {};
   const LABEL = ['A', 'B', 'C', 'D'];
-  const ZOOM_MS = 15000, START_SCALE = 8;
+  const ZOOM_MS = 7000, START_SCALE = 8;
 
   // ── 참석자 화면 ───────────────────────────────────────────
   window.Games.game_zoom = {

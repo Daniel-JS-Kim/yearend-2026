@@ -32,6 +32,8 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     if (p === 'award' || p === 'award2') return Math.max(1, AwardView.listOf(config, p).length);
     return GAME_KEY[p] ? Math.max(1, (games[GAME_KEY[p]] || []).length) : 1;
   };
+  // 모두가 보는 화면에 다음 순서를 띄울 때 쓰는 진행자 암호 (2026-12-25). 뜻은 조작판 순서 목록에 같이 적는다
+  const codeOf = p => (config.programCodes || {})[p] || names[p] || p;
   // 단계 버튼(문제 표시 · 응답 열기 …)이 없는 프로그램
   const NO_PHASE = ['lobby', 'end', 'lucky', 'talk', 'award', 'award2', 'opening', 'dress', 'dinner', 'fortune'];
   const teamName = t => Scoring.teamName(config, t);
@@ -124,10 +126,10 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       delete payload.closeAt;
       delete payload.resultAt;
     }
-    // 반응 속도: 모든 휴대폰이 같은 순간 초록이 되도록 시작 뒤 3~5.5초 중 하나를 정한다
+    // 반응 속도: 모든 휴대폰이 같은 순간 초록이 되도록 시작 뒤 3~5초 중 하나를 정한다
     // 2026-12-24: 초록 전에 파랑(속임수, 0.7초)을 한 번 띄운다. 시작 1초 뒤 ~ 초록 1.2초 전 사이 (fakeMs)
     if (program === 'game_reaction' && phase === 'open' && !payload.goMs) {
-      payload.goMs = 3000 + Math.floor(Math.random() * 2500);
+      payload.goMs = 3000 + Math.floor(Math.random() * 2000); // 7초 마감이라 초록 뒤 2초는 남게
       payload.fakeMs = 1000 + Math.floor(Math.random() * (payload.goMs - 2200));
     }
     // 응답을 열 때: 카운트다운 · 자동 마감 시간, 마감할 때: 결과 자동 공개까지 기다릴 시간. 시각은 서버가 정한다
@@ -226,7 +228,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     if (state.program === 'fortune') p = fortuneNext();
     else if (state.program === 'dress') p = dressNext();
     else if (i < PHASES.length - 1) p = goPhase(PHASES[i + 1]);
-    else if (state.program === 'game_quiz') p = nextQuiz() >= 0 ? goStep(nextQuiz(), 'open') : null;
+    else if (BOARD[state.program]) p = nextQuiz() >= 0 ? goStep(nextQuiz(), 'open') : null;
     else if (state.step + 1 < stepsOf(state.program)) p = goStep(state.step + 1, 'open');
     if (!p) return;
     advancing = true;
@@ -238,6 +240,8 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   function goProgram(prog) {
     if (advancing) return;
     const prev = state.program;
+    // 순서표의 행운권은 끼워 넣은 것이 아니라 끝나면 다음 순서로 간다 (돌아갈 곳을 지운다)
+    if (prog === 'lucky') localStorage.removeItem('lucky_back');
     advancing = true;
     drawGuide();
     // ✓ 표시는 setState 가 성공해 프로그램이 바뀐 뒤에
@@ -247,13 +251,16 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   }
 
   // 퀴즈 문제판: 결과까지 끝난 문제 번호 (이 노트북 브라우저에만 저장, 전체 초기화하면 비움, 발표 화면 새 창도 같이 읽음)
+  // 2026-12-25: 밸런스 게임도 같은 방식 (BOARD: 문제판이 있는 게임 → 저장 이름)
+  const BOARD = { game_quiz: 'quiz_done', game_balance: 'balance_done' };
   const quizDone = () => {
-    const saved = JSON.parse(localStorage.getItem('quiz_done') || 'null');
+    const saved = JSON.parse(localStorage.getItem(BOARD[state.program]) || 'null');
     return new Set(saved && saved.epoch === (state.epoch || 0) && Array.isArray(saved.list) ? saved.list : []);
   };
   // 아직 안 낸 다음 문제 번호 (지금 문제 뒤부터 한 바퀴). 다 냈으면 -1
   function nextQuiz() {
-    const d = quizDone(), n = (games.quiz || []).length;
+    if (!BOARD[state.program]) return -1;
+    const d = quizDone(), n = stepsOf(state.program);
     for (let k = 1; k < n; k++) { const i = (state.step + k) % n; if (!d.has(i)) return i; }
     return -1;
   }
@@ -261,7 +268,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     const d = quizDone();
     if (d.has(i)) return;
     d.add(i);
-    localStorage.setItem('quiz_done', JSON.stringify({ epoch: state.epoch || 0, list: [...d] }));
+    localStorage.setItem(BOARD[state.program], JSON.stringify({ epoch: state.epoch || 0, list: [...d] }));
   }
 
   // 끝난 프로그램 표시 (이 노트북 브라우저에만 저장)
@@ -283,7 +290,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   function drawGuide() {
     const mod = AdminGames[state.program];
     const g = buildGuide(state, agg, {
-      config, games, names, stepsOf, advancing,
+      config, games, names, stepsOf, advancing, codeOf,
       // 지금 상태를 진행자 눈높이로
       phaseNames: { ready: '안내 중 (아직 답 못 함)', open: '응답 받는 중', closed: '마감됨', result: '결과 발표 중' },
       closeLeft: closeLockLeft,
@@ -357,12 +364,12 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   // ── 4. 왼쪽: 프로그램 목록 · 문제 번호 ─────────────────────────
   function drawLeft() {
     if (state.phase === 'result') markDone(state.program);
-    if (state.phase === 'result' && state.program === 'game_quiz') markQuizDone(state.step);
+    if (state.phase === 'result' && BOARD[state.program]) markQuizDone(state.step);
     const done = doneSet();
     $('prog-list').innerHTML = config.programs.map((p, i) => {
       const mark = p === state.program ? '▶' : (done.has(p) ? '✓' : `${i + 1}`);
       const isDone = done.has(p) && p !== state.program;
-      return `<button data-p="${p}" class="${p === state.program ? 'on' : ''}${isDone ? ' done' : ''}"><span class="pmark">${mark}</span>${esc(names[p] || p)}</button>`;
+      return `<button data-p="${p}" class="${p === state.program ? 'on' : ''}${isDone ? ' done' : ''}"><span class="pmark">${mark}</span>${esc(names[p] || p)}<small class="pcode">${esc(codeOf(p))}</small></button>`;
     }).join('');
     $('prog-list').querySelectorAll('[data-p]').forEach(b =>
       b.addEventListener('click', () => { goProgram(b.dataset.p); openDrawer(false); }));
@@ -397,10 +404,11 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     // 게임별 관리자 표시가 있으면 그것을, 없으면 조별 응답 수
     let html = '';
     // 퀴즈: 맨 위에 문제판. 칸을 누르면 그 문제로 (응답 받는 중 · 마감 중에는 잠금)
-    if (state.program === 'game_quiz') {
+    if (BOARD[state.program]) {
       const busy = state.phase === 'open' || state.phase === 'closed';
       html += `<div class="panel"><h2>🧩 문제판 · 칸을 눌러 다음 문제 고르기${busy ? ' (응답이 끝나면 누를 수 있어요)' : ''}</h2>` +
-        QuizBoard.html(games.quiz, state.step, quizDone(), esc, { admin: true, disabled: busy }) + '</div>';
+        (state.program === 'game_balance' ? QuizBoard.cards(games.balance, state.step, quizDone(), esc, { disabled: busy })
+          : QuizBoard.html(games.quiz, state.step, quizDone(), esc, { admin: true, disabled: busy })) + '</div>';
     }
     // 조작판도 모두가 보는 화면에 뜨므로, 정답 · 보기별 응답 수는 결과를 공개한 뒤에만
     if (AdminGames[state.program] && AdminGames[state.program].draw && (state.phase === 'result' || state.program === 'lucky')) html += AdminGames[state.program].draw(state, agg, { config, games, esc });
@@ -409,7 +417,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     c.innerHTML = html;
     c.querySelectorAll('[data-qs]').forEach(b => b.addEventListener('click', () => {
       if (advancing || b.disabled) return;
-      setState('game_quiz', Number(b.dataset.qs), 'ready');
+      setState(state.program, Number(b.dataset.qs), 'ready');
     }));
   }
 
@@ -542,11 +550,6 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     if (a.from === 'dress') {
       auto = dressData().winners.filter(Boolean);
       if (!auto.length) note = '드레스코드 대결 결과가 아직 없어요. 직접 적어도 돼요.';
-    }
-    if (a.from === 'couple') {
-      const best = ((coupleStore.get() || {}).couples || [])[0];
-      if (best) auto = [`${best.a.n} ♥ ${best.b.n}`];
-      else note = 'AI 궁합을 아직 안 했어요. 직접 적어도 돼요.';
     }
     if (a.from === 'rank') {
       if (!agg || !agg.totals) note = '누적 점수를 불러오는 중…';
@@ -711,20 +714,21 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     const shown = $('app').classList.toggle('show-secret');
     $('secret-btn').textContent = shown ? '🙈 이름 가리기' : '👁 이름 보기';
   });
-  const progAt = d => { const i = config.programs.indexOf(state.program); return i < 0 ? null : config.programs[i + d] || null; };
+  // 🎁 로 끼워 넣은 행운권에서는 앞 · 뒤 순서가 없다 (원래 순서로 돌아가기만)
+  const progAt = d => { if (state.program === 'lucky' && luckyBack()) return null; const i = config.programs.indexOf(state.program); return i < 0 ? null : config.programs[i + d] || null; };
   $('prev-prog').addEventListener('click', () => { const p = state.program === 'fortune' && state.phase !== 'ready' ? 'fortune' : progAt(-1); if (p) goProgram(p); });
   $('skip-btn').addEventListener('click', () => { const p = progAt(1); if (p) goProgram(p); });
-  $('board-btn').addEventListener('click', () => { if (!advancing && nextQuiz() >= 0) setState('game_quiz', nextQuiz(), 'ready'); });
+  $('board-btn').addEventListener('click', () => { if (!advancing && nextQuiz() >= 0) setState(state.program, nextQuiz(), 'ready'); });
   function drawBar(g) {
     // 응답 받는 중 · 집계 중에는 실수로 넘어가지 않게 순서 버튼을 잠근다
     const busy = advancing || (state.program !== 'fortune' && (state.phase === 'open' || state.phase === 'closed'));
     const next = progAt(1);
     $('bar-where').textContent = g.progress ? g.progress.label : g.where.replace(/^진행 순서 \S+ · /, '');
     $('skip-btn').classList.toggle('hidden', !next || !g.next || g.next.kind === 'program');
-    $('skip-btn').textContent = next ? `다음 순서: ${names[next]} ⏭` : '';
+    $('skip-btn').textContent = next ? `다음: ${codeOf(next)} ⏭` : '';
     $('skip-btn').disabled = busy;
     $('prev-prog').disabled = busy || !progAt(-1);
-    $('board-btn').classList.toggle('hidden', !(state.program === 'game_quiz' && state.phase === 'result' && nextQuiz() >= 0));
+    $('board-btn').classList.toggle('hidden', !(state.phase === 'result' && nextQuiz() >= 0));
     $('input-btn').classList.toggle('hidden', !(['dress', 'award', 'award2', 'vote', 'talk'].includes(state.program) || (state.program === 'fortune' && state.phase === 'ready')));
     $('lucky-open').disabled = busy;
   }
@@ -744,7 +748,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     const byTeam = agg ? (agg.activeByTeam || {}) : {};
     const html = buildPresent(state, agg, {
       config, games, names, esc, stepsOf, howto: window.HowTo, qrSvg: presentQr, serverNow, teamName,
-      doneSet: doneSet(), quizDone: quizDone(), byTeam, connected: Object.keys(byTeam).reduce((s, t) => s + byTeam[t], 0),
+      inserted: state.program === 'lucky' && !!luckyBack(), quizDone: quizDone(), byTeam, connected: Object.keys(byTeam).reduce((s, t) => s + byTeam[t], 0),
       waiting: WAIT_TEAM && agg ? (agg.waiting || 0) : null
     });
     if (html !== lastPresentHtml) { $('present').innerHTML = html; lastPresentHtml = html; fitPresent($('present')); }
@@ -773,11 +777,11 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       luckyFx.shown = f.shown;
     }
   }, 80);
-  // 문제판(퀴즈): 발표 화면의 칸을 바로 눌러 문제를 고른다
+  // 문제판(퀴즈 · 밸런스): 발표 화면의 칸을 바로 눌러 문제를 고른다
   $('present').addEventListener('click', e => {
     const b = e.target.closest('[data-qs]');
-    if (!b || advancing || state.program !== 'game_quiz' || state.phase !== 'ready') return;
-    setState('game_quiz', Number(b.dataset.qs), 'ready');
+    if (!b || advancing || !BOARD[state.program] || state.phase !== 'ready') return;
+    setState(state.program, Number(b.dataset.qs), 'ready');
   });
 
   // ── 6-1. 추첨하기 (js/games/lucky.js) ───────────────────────────

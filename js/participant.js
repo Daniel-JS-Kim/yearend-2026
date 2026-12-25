@@ -83,7 +83,7 @@ window.Games = window.Games || {};
   // ── 4. 팀 선택 화면 (팀 이름 버튼, 한 줄에 하나) ─────────────────────
   function drawTeamSelect() {
     // 팀이 8개를 넘으면 두 줄로 (13 테이블이 한 화면에 들어오게)
-    let html = `<p class="p-title">어느 테이블인가요?</p><p class="p-sub">내가 앉은 테이블을 눌러 주세요.</p><div class="team-list${config.teamCount > 8 ? ' cols2' : ''}" id="team-select">`;
+    let html = `<div class="hero hero-in"><p class="hero-title">${esc(config.eventTitle || '연말 행사')}</p></div><p class="p-title">어느 테이블인가요?</p><p class="p-sub">내가 앉은 테이블을 눌러 주세요.</p><div class="team-list${config.teamCount > 8 ? ' cols2' : ''}" id="team-select">`;
     for (let t = 1; t <= config.teamCount; t++) html += `<button data-team="${t}">${esc(teamName(t))}</button>`;
     main.innerHTML = html + '</div>';
     main.querySelectorAll('[data-team]').forEach(b => b.addEventListener('click', () => {
@@ -322,28 +322,21 @@ window.Games = window.Games || {};
 
   function drawDefault(s) {
     if (s.program === 'lobby') {
-      // 맨 앞 대기 화면: 오늘 참여하는 방법 + 순서 (처음 들어온 사람이 이것만 읽으면 되게)
-      const order = config.programs.slice(config.programs.indexOf('lobby') + 1).filter(p => p !== 'end')
-        .map(p => `<li>${esc(names[p] || p)}</li>`).join('');
+      // 맨 앞 대기 화면: 오늘 참여하는 방법 (순서는 미리 알려 주지 않는다. 처음 들어온 사람이 이것만 읽으면 되게)
       // 2026-12-24: 맨 위 축제 느낌 배너 + 채점 기준 카드
-      main.innerHTML = `<div class="hero"><p class="hero-kicker">✨ ${esc(config.eventTitle || '연말 행사')} ✨</p>
-          <p class="hero-title">잠시 후 시작합니다</p>
+      main.innerHTML = `<div class="hero hero-in"><p class="hero-title">${esc(config.eventTitle || '연말 행사')}</p>
+          <p class="hero-kicker">잠시 후 시작합니다</p>
           <p class="hero-sub"><b>${esc(teamName(team))}</b> · <b>${esc(nick)}</b> 님, 환영해요!</p></div>
         <div class="lobby-card">
           <p class="howto-title">📱 이렇게 참여해요</p>
           <ol>
             <li><b>이 화면을 켜 둔 채로</b> 기다려 주세요. 진행자가 넘기면 화면이 저절로 바뀌어요 (새로고침 안 해도 돼요)</li>
-            <li>10초 카운트다운 뒤 위쪽 띠가 <span class="mini-strip">🟢 지금 참여하세요!</span> 로 바뀌면 참여할 차례예요</li>
+            <li>카운트다운이 끝나고 위쪽 띠가 <span class="mini-strip">🟢 지금 참여하세요!</span> 로 바뀌면 참여할 차례예요</li>
             <li>보기를 고른 뒤 꼭 <b>«제출하기»</b> 를 눌러 주세요. <b>기회는 한 번</b>, 제출하면 바꿀 수 없어요</li>
             <li>남은 시간이 다 되면 자동으로 마감되고, 고르기만 한 답도 자동으로 제출돼요</li>
             <li>휴대폰 화면이 꺼져도 괜찮아요. 다시 켜면 이어서 참여할 수 있어요</li>
             <li>팀이나 이름을 잘못 적었다면 맨 아래 <b>«팀 · 이름 바꾸기»</b></li>
           </ol>
-        </div>
-        <div class="lobby-card">
-          <p class="howto-title">🗓 2부 순서</p>
-          <ol class="lobby-order">${order}</ol>
-          <p class="p-sub" style="margin:8px 0 0">게임마다 시작 전에 방법을 화면에 안내해 드려요.</p>
         </div>
         ${window.ScoreGuide ? ScoreGuide(config, esc) : ''}
         <p class="lobby-note">이름은 게임 순위와 궁합에, 생년월일 · MBTI는 궁합에만 쓰고 행사가 끝나면 모두 지워요.<br>화면이 멈춘 것 같으면 새로고침해 주세요.</p>`;
@@ -560,7 +553,8 @@ window.Games = window.Games || {};
     // 문제 · 보기 · 사진은 넣지 않는다. 게임이 countdownInfo 를 주면 그것만 (짝꿍 미션 카드)
     const mod = window.Games[s.program];
     const info = mod && mod.countdownInfo ? mod.countdownInfo(s, ctx) : '';
-    const qcat = s.program === 'game_quiz' && games.quiz[s.step] ? games.quiz[s.step].cat : '';
+    const qlist = { game_quiz: games.quiz, game_balance: games.balance }[s.program];
+    const qcat = qlist && qlist[s.step] ? qlist[s.step].cat : '';
     const cdTitle = `${names[s.program] || ''}${qcat ? ` · ${qcat}` : (s.step > 0 ? ` · 문제 ${s.step + 1}` : '')}`;
     main.innerHTML = `<div class="countdown"><p class="cd-title">${esc(cdTitle)}</p>
       <p class="cd-num" id="cd-num"></p><p class="cd-sub">다 같이 시작해요! 화면을 보고 기다려 주세요</p>${info ? `<div class="cd-info">${info}</div>` : ''}</div>`;

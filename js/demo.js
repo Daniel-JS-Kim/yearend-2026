@@ -11,7 +11,7 @@
     ],
     game_reaction: [
       { bg: 'red', text: '기다리세요…<br><small>빨간 화면</small>' },
-      { bg: 'blue', text: '?!<br><small>파랑은 함정! 누르면 실격</small>' },
+      { bg: 'red', text: '아직이에요…<br><small>초록이 될 때까지</small>' },
       { bg: 'green', text: '지금!<br><small>초록이 되는 순간 터치</small>' },
       { bg: 'gold', text: '0.28초<br><small>모두 같은 순간 초록</small>' }
     ],
@@ -19,7 +19,7 @@
       { bg: 'gray', text: '📱 센서 허용<br><small>아이폰은 «허용»</small>' },
       { bg: 'green', text: '✅ 준비 완료<br><small>기다려 주세요</small>' },
       { bg: 'orange', text: '<span class="demo-shake">📱</span><br>흔드세요! 12회' },
-      { bg: 'gold', text: '끝! 31회<br><small>10초 동안 다 같이</small>' }
+      { bg: 'gold', text: '끝! 31회<br><small>7초 동안 다 같이</small>' }
     ]
   };
   window.Demo = {

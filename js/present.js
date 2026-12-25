@@ -6,7 +6,7 @@
   const LABEL = ['A', 'B', 'C', 'D'];
   const won = n => Number(n).toLocaleString('ko-KR') + '원';
 
-  // ctx: { config, games, names, esc, qrSvg, doneSet, connected, byTeam, stepsOf, howto, serverNow, teamName }
+  // ctx: { config, games, names, esc, qrSvg, quizDone, inserted, connected, byTeam, stepsOf, howto, serverNow, teamName }
   window.buildPresent = function (state, agg, ctx) {
     const { config, games, names, esc } = ctx;
     const rawTn = t => (ctx.teamName ? ctx.teamName(t) : `${t}팀`);
@@ -16,7 +16,6 @@
     const pl = state.payload || {};
     // 자동 마감 시각이 지났으면 마감으로 본다 (휴대폰과 같은 순간)
     const ph = state.phase === 'open' && pl.closeAt && now >= pl.closeAt ? 'closed' : state.phase;
-    const order = config.programs.filter(x => x !== 'end');
     // 1부(식사까지) · 2부(QR 입장부터) 경계 (2026-12-25)
     const cut = config.programs.indexOf(config.part2From);
     const inPart1 = cut > 0 && config.programs.indexOf(p) >= 0 && config.programs.indexOf(p) < cut;
@@ -30,20 +29,17 @@
     // ── 위쪽 띠: 지금 위치 · 접속 수 ──
     const phaseText = { ready: '곧 시작', open: cdLeft > 0 ? '카운트다운' : '참여하세요!', closed: '마감', result: '결과 발표' }[ph];
     let top = `<div class="pr-top"><div class="pr-where"><span class="pr-prog">${esc(names[p] || p)}</span>`;
-    if (p === 'game_quiz' && item) top += `<span class="pr-step">${esc(item.cat || `문제 ${state.step + 1}`)}</span>`;
+    if ((p === 'game_quiz' || p === 'game_balance') && item) top += `<span class="pr-step">${esc(item.cat || `문제 ${state.step + 1}`)}</span>`;
     else if (total > 1 && !STATIC.includes(p)) top += `<span class="pr-step">문제 ${state.step + 1}</span>`;
     if (!STATIC.includes(p) && p !== 'lucky') top += `<span class="pr-phase pr-ph-${ph}">${phaseText}</span>`;
     top += `</div>${inPart1 ? '' : `<div class="pr-count">📱 지금 접속 <b>${ctx.connected}</b>명</div>`}</div>`;
 
     // ── 오른쪽: 오늘의 순서 ──
-    let side = '<div class="pr-side"><p class="pr-side-title">오늘의 순서</p><ol>';
-    order.forEach(x => {
-      if (cut > 0 && x === config.programs[0]) side += '<li class="part">1부</li>';
-      if (x === config.part2From) side += '<li class="part">2부</li>';
-      const cls = x === p ? 'now' : (ctx.doneSet.has(x) ? 'done' : '');
-      side += `<li class="${cls}">${x === p ? '▶ ' : (ctx.doneSet.has(x) ? '✓ ' : '')}${esc(names[x] || x)}</li>`;
-    });
-    side += '</ol></div>';
+    // 2026-12-25: 전체 순서는 보이지 않는다. 지금 + 다음 두 개만, 진행자만 아는 암호(config.programCodes)로
+    const code = x => esc((config.programCodes || {})[x] || names[x] || x);
+    const at = ctx.inserted ? -1 : config.programs.indexOf(p);
+    const side = at < 0 ? '' : '<div class="pr-side"><ol>' + config.programs.slice(at, at + 3).map((x, i) =>
+      `<li class="${i ? '' : 'now'}">${code(x)}</li>`).join('') + '</ol></div>';
 
     // ── 가운데 ──
     let main = '';
@@ -104,7 +100,7 @@
       main = AwardView.view(state, config, esc, true);
     } else if (p === 'lobby') {
       main = `<div class="pr-lobby"><div class="pr-qr">${ctx.qrSvg}</div><div>
-        <p class="pr-kicker">✨ ${esc(config.eventTitle || '연말 행사')} ✨</p>
+        <p class="pr-event">${esc(config.eventTitle || '연말 행사')}</p>
         <p class="pr-big">휴대폰 카메라로<br>QR을 찍어 참여하세요</p>
         <p class="pr-sub">테이블의 QR을 찍으면 테이블이 자동으로 골라져요 · 이름 · 생년월일 · MBTI를 적으면 끝!</p>
         <div class="pr-teams${config.teamCount > 11 ? ' many' : ''}">` + Array.from({ length: config.teamCount }, (_, i) =>
@@ -116,13 +112,17 @@
         <p class="pr-end-sub">올 한 해 정말 수고 많으셨어요 · 2027년에도 잘 부탁드려요!</p></div>`;
     } else if (ph === 'ready' && p === 'game_quiz') {
       // 퀴즈 문제판: 고른 칸이 반짝, 끝난 칸은 흐리게. 문제 내용은 카운트다운 뒤에
-      main = `<p class="pr-title">🧩 ${esc(names[p] || p)} · 문제판</p>${QuizBoard.html(games.quiz, state.step, ctx.quizDone || new Set(), esc, { big: true, admin: true })}` +
+      main = `<p class="pr-title">🧩 문제판</p>${QuizBoard.html(games.quiz, state.step, ctx.quizDone || new Set(), esc, { big: true, admin: true })}` +
         `<p class="pr-sub" style="text-align:center">이번 문제: <b>${esc((item && item.cat) || '')}</b> · 다른 칸을 누르면 문제가 바뀌어요</p>`;
+    } else if (ph === 'ready' && p === 'game_balance') {
+      // 밸런스: 뒤집힌 카드에 주제 단어만. 질문은 카운트다운 뒤에
+      main = `${QuizBoard.cards(games.balance, state.step, ctx.quizDone || new Set(), esc, { big: true, admin: true })}` +
+        '<p class="pr-sub" style="text-align:center">카드를 고르면 질문이 열려요</p>';
     } else if (ph === 'ready') {
       // 문제는 숨기고 방법 · 예시 화면만 (카운트다운 뒤 다 같이 공개)
-      main = `<p class="pr-title">${esc(names[p] || p)}${total > 1 ? ` · 문제 ${state.step + 1}` : ''}</p>${demo()}<div class="pr-card"><p class="pr-card-title">📖 이렇게 해요</p>${howto()}</div>`;
+      main = `${demo()}<div class="pr-card"><p class="pr-card-title">📖 이렇게 해요</p>${howto()}</div>`;
     } else if (ph === 'open' && cdLeft > 0) {
-      main = `<div class="pr-countdown"><p>${esc(names[p] || p)}${p === 'game_quiz' && item ? ` · ${esc(item.cat || '')}` : (total > 1 ? ` · 문제 ${state.step + 1}` : '')}</p><b>${Math.ceil(cdLeft / 1000)}</b><p>다 같이 시작해요!</p></div>`;
+      main = `<div class="pr-countdown"><p>${item && item.cat ? esc(item.cat) : '준비!'}</p><b>${Math.ceil(cdLeft / 1000)}</b><p>다 같이 시작해요!</p></div>`;
     } else if (ph === 'open') {
       // 응답 중: «지금 참여하세요!» 옆에 큰 남은 시간 (10초 멈추기는 시간을 숨김)
       const left = pl.closeAt ? Math.max(0, Math.ceil((pl.closeAt - now) / 1000)) : null;
@@ -136,7 +136,7 @@
       main = `<p class="pr-hero">⏹ ${['game_ten', 'game_reaction', 'game_shake'].includes(p) ? '종료!' : '마감!'}</p>${progress()}` +
         '<p class="pr-sub" style="text-align:center">🏆 결과 집계 중<i class="dots"><b>.</b><b>.</b><b>.</b></i></p>';
     } else if (ph === 'result') {
-      main = `<div class="pr-result"><p class="pr-title">🏆 ${esc(names[p] || p)} 결과</p>${question(true)}` + resultHtml(r, p, esc, item, tn, rawTn) + '</div>';
+      main = `<div class="pr-result">${question(true)}` + resultHtml(r, p, esc, item, tn, rawTn) + '</div>';
     }
 
     // 시작(대기) · 마무리 화면은 축제 배경 (2026-12-24)

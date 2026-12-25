@@ -774,3 +774,20 @@ button.qb-cell { width: 100%; cursor: pointer; }
 .mbti-row button b { display: block; font-size: 22px; }
 .mbti-row button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 #mbti-msg { min-height: 1.4em; margin: 6px 0 0; text-align: center; font-weight: 700; }
+
+/* 2026-12-25: 순서는 암호 세 개만, 밸런스 주제 카드, 첫 화면 행사 이름 */
+.pr-body { grid-template-columns: 1fr auto; }
+.pr-body > .pr-main:only-child { grid-column: 1 / -1; }
+.pr-side { align-self: start; min-width: 7vw; padding: 1vh .8vw; text-align: center; }
+.pr-side li:not(.now) { opacity: .6; }
+.pcode { margin-left: auto; padding-left: 8px; font-weight: 700; color: var(--muted); }
+.prog-list button.on .pcode { color: inherit; }
+.pr-event { margin: 0 0 1.4vh; font-size: clamp(26px, 3.4vw, 60px); font-weight: 900; line-height: 1.2; color: #ffd76a; word-break: keep-all; }
+.hero-in { margin: 4px 0 16px; padding: 18px 14px 12px; }
+.hero-in .hero-title { font-size: 24px; }
+.qc { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 10px; margin: 6px 0; }
+.qc.big { flex: 1; min-height: 0; grid-template-columns: repeat(5, 1fr); grid-auto-rows: 1fr; gap: 2vh 1.6vw; margin: 1vh 0; padding: 1vh .8vw; }
+.qc .qb-cell { font-family: inherit; word-break: keep-all; }
+.qc.big .qb-cell { font-size: clamp(34px, 5.2vw, 100px); border-radius: 24px; background: #1f3b73; border-color: #1f3b73; color: #fff; }
+.qc.big .qb-cell.now { background: #ffd84d; border-color: #e0a800; color: #3a2a00; }
+.bal-word { margin: 8vh 0 2vh; text-align: center; font-size: 64px; font-weight: 900; line-height: 1.2; word-break: keep-all; }

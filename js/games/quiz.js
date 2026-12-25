@@ -28,7 +28,15 @@
         return opts.admin ? `<button class="${cls}" data-qs="${i}"${opts.disabled ? ' disabled' : ''}>${label}</button>` : `<div class="${cls}">${label}</div>`;
       }).join('') + '</div>').join('') + '</div>';
   }
-  window.QuizBoard = { cats, html: boardHtml, cat: (list, i) => (list[i] && list[i].cat) || '' };
+  // 밸런스 게임 (2026-12-25): 문제마다 카드 한 장, 앞면에는 주제 단어(cat)만 크게
+  function cardsHtml(list, cur, done, esc, opts) {
+    opts = opts || {};
+    return `<div class="qc${opts.big ? ' big' : ''}">` + list.map((q, i) => {
+      const cls = ['qb-cell', i === cur ? 'now' : '', done.has(i) ? 'done' : ''].filter(Boolean).join(' ');
+      return `<button class="${cls}" data-qs="${i}"${opts.disabled ? ' disabled' : ''}>${esc(q.cat || i + 1)}</button>`;
+    }).join('') + '</div>';
+  }
+  window.QuizBoard = { cats, html: boardHtml, cards: cardsHtml, cat: (list, i) => (list[i] && list[i].cat) || '' };
 
   // ── 참석자 화면 ───────────────────────────────────────────
   window.Games.game_quiz = {
