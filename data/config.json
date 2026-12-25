@@ -31,6 +31,7 @@
     "특별 게스트"
   ],
   "waitTeam": 30,
+  "bossHash": "6c138709",
   "webAppUrl": "https://script.google.com/macros/s/AKfycbyfVZry91pEahGDmPBFJf8QCxzgapdWkWAaP4gDh94NNl1fD8u_F64gXul6Be5hT2Sw/exec",
   "pollMs": 3000,
   "pollJitterMs": 500,

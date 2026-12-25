@@ -871,6 +871,16 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
 
   // ── 6-2. AI 궁합 (2026-12-25) ─────────────────────────────
   // 시작: 명단의 생년월일로 궁합을 계산해 휴대폰에 보낸다. 그다음 누를 때마다 환상의 짝꿍을 3위 → 2위 → 1위, 마지막으로 담당님의 짝꿍을 공개
+  // 담당님의 기기 번호: 조작판에서 고른 사람이 먼저, 없으면 이름이 config.bossHash 와 맞는 사람 ('none' = 일부러 뺌)
+  // 저장소가 공개라 실명 대신 해시를 둔다. 같은 이름으로 여러 번 들어왔으면 생년월일을 적은 마지막 기기
+  function bossIdOf(people) {
+    const pick = bossStore.get();
+    if (pick === 'none') return null;
+    if (pick && people.some(d => d.device === pick)) return pick;
+    const same = people.filter(d => d.nick && Scoring.nameHash('boss|' + d.nick) === config.bossHash);
+    const man = same.filter(d => d.birth).pop() || same.pop();
+    return man ? man.device : pick;
+  }
   async function fortuneNext() {
     if (state.phase === 'ready') {
       const res = await Api.admin('roster', {});
@@ -878,10 +888,10 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       const people = res.devices.filter(d => d.team !== WAIT_TEAM);
       const m = Scoring.coupleMatch(people, 3);
       if (!m.couples.length) { notice(`생년월일을 적은 사람이 ${m.count}명이라 궁합을 볼 수 없어요`); return; }
-      const bossId = bossStore.get();
+      const bossId = bossIdOf(people);
       const bossMan = people.find(d => d.device === bossId), bm = m.match[bossId];
       const boss = bossMan && bm ? { a: { n: bossMan.nick, t: bossMan.team }, b: { n: bm.n, t: bm.t }, s: bm.s, w: bm.w } : null;
-      if (bossId && !boss) { notice('담당님이 생년월일을 안 적었거나 다시 입장했어요. 조작판에서 확인해 주세요 (고르지 않으면 담당님 순서만 빠져요)'); openDrawer(true); return; }
+      if (bossId && !boss) { notice('담당님이 생년월일을 안 적었거나 다시 입장했어요. 조작판에서 확인해 주세요 («고르지 않음» 으로 두면 담당님 순서만 빠져요)'); openDrawer(true); return; }
       coupleStore.set({ couples: m.couples, boss });
       return setState('fortune', 0, 'open', { match: m.match, total: m.couples.length + (boss ? 1 : 0), hasBoss: !!boss });
     }
@@ -902,12 +912,12 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     drawSetup();
   }
   function buildBossSetup(el) {
-    const cur = bossStore.get();
+    const cur = bossIdOf(bossList || []);
     el.innerHTML = `<h2>💫 담당님 고르기 · 마지막에 «담당님의 짝꿍» 을 발표해요</h2>
-      <select id="boss-in" class="dept-in"><option value="">고르지 않음</option>${(bossList || []).map(d =>
+      <select id="boss-in" class="dept-in"><option value="none">고르지 않음</option>${(bossList || []).map(d =>
         `<option value="${esc(d.device)}"${d.device === cur ? ' selected' : ''}>${esc(d.nick)} · ${esc(teamName(d.team))}${d.birth ? '' : ' (생년월일 없음)'}</option>`).join('')}</select>
       <p class="tools"><button id="boss-reload">🔄 명단 새로 불러오기</button></p>`;
-    $('boss-in').addEventListener('change', e => bossStore.set(e.target.value || null));
+    $('boss-in').addEventListener('change', e => bossStore.set(e.target.value));
     $('boss-reload').addEventListener('click', loadBossList);
     if (!bossList) loadBossList();
   }
