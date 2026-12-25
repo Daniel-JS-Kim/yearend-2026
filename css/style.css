@@ -693,3 +693,77 @@ button.qb-cell { width: 100%; cursor: pointer; }
 .lucky-count { margin: 10px 0 0; font-size: 17px; }
 .lucky-count b { font-size: 22px; }
 .lucky-count span { color: var(--muted); font-size: 14px; }
+
+/* ── 2026-12-25 (2): 진행자 화면 통일(아래 막대 · 조작판) · 1부 화면 · AI 궁합 ─────────────── */
+.present { bottom: 60px; }
+.bar-ctl { position: fixed; left: 0; right: 0; bottom: 0; height: 60px; z-index: 36; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #0f1636; color: #dfe5ff; }
+.bar-ctl button { min-height: 42px; padding: 0 14px; font-size: 16px; border: 0; border-radius: 10px; background: #2b3566; color: #fff; white-space: nowrap; }
+.bar-ctl button:disabled { opacity: .4; }
+.bar-ctl .next-btn { display: inline-block; width: auto; min-width: 190px; min-height: 44px; margin: 0; font-size: 18px; font-weight: 800; background: var(--accent); }
+.bar-ctl .next-btn:disabled { background: #46507f; color: #dfe5ff; opacity: 1; }
+.bar-ctl .next-btn.to-program { background: var(--good); }
+.bar-ctl .hidden, .bar-ctl.hidden { display: none; }
+#bar-where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.bar-notice { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 37; max-width: 80vw; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
+.drawer { position: fixed; top: 0; right: 0; bottom: 60px; width: min(560px, 60vw); z-index: 35; overflow: auto; padding: 14px 16px; background: var(--bg); box-shadow: -8px 0 30px rgba(15, 22, 54, .3); }
+.drawer.hidden { display: none; }
+.drawer h2 { font-size: 16px; color: var(--muted); margin: 0 0 8px; }
+.drawer-head { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+.drawer-head b { flex: 1; font-size: 20px; }
+.drawer-head button { min-height: 38px; font-size: 14px; padding: 0 12px; border-width: 1.5px; }
+.drawer .prog-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.drawer .prog-list button { margin: 0; min-height: 40px; font-size: 15px; }
+.drawer .manual { margin-bottom: 12px; }
+/* 발표 전 이름 가리기: «👁 이름 보기» 를 누르기 전까지 */
+.drawer:not(.show-secret) input.secret { -webkit-text-security: disc; }
+.drawer:not(.show-secret) .chip-row.secret button, .drawer:not(.show-secret) p.muted.secret { color: transparent; text-shadow: none; }
+.drawer:not(.show-secret) .panel.secret table { visibility: hidden; }
+.pr-side { padding: 1.4vh 1.2vw; }
+.pr-side li { padding: .28em .4em; font-size: min(1.35vw, 2.35vh); line-height: 1.3; }
+.pr-side li.part { padding: .6em .4em .1em; font-size: min(1.1vw, 1.9vh); font-weight: 800; color: var(--accent); }
+.qb.big button.qb-cell { font-family: inherit; cursor: pointer; }
+/* 1부 화면 */
+.st { padding: 26px 16px; border-radius: 20px; text-align: center; color: #fff; background: radial-gradient(120% 90% at 50% 0%, #3a4fa8 0%, #1b2559 55%, #0f1636 100%); }
+.st p { margin: 0 0 8px; word-break: keep-all; }
+.st-kicker { color: #ffd76a; font-weight: 800; }
+.st-emoji { font-size: 48px; }
+.st-title { font-size: 28px; font-weight: 900; line-height: 1.25; }
+.st-sub { color: #dfe5ff; font-size: 17px; font-weight: 700; }
+.st .aw-who small { display: block; font-size: .4em; }
+.st.big { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; background: none; }
+.st.big .st-kicker { font-size: clamp(18px, 2vw, 36px); }
+.st.big .st-emoji { font-size: clamp(60px, 14vh, 160px); line-height: 1.1; }
+.st.big .st-title { font-size: clamp(40px, 6vw, 110px); margin: 1vh 0 2vh; }
+.st.big .st-sub { font-size: clamp(20px, 2.4vw, 42px); }
+.st.big .aw-list { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2vw; width: 92%; margin: 2vh 0 3vh; }
+.st.big .aw-who { padding: 4vh 1vw; border-radius: 24px; font-size: clamp(36px, 5vw, 96px); }
+.st-names { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.st-names div { background: rgba(255, 255, 255, .12); border-radius: 12px; padding: 8px; }
+.st-names span { display: block; font-size: 13px; color: #ffd76a; }
+.st.big .st-names { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.4vh 1vw; width: 96%; margin-top: 2vh; }
+.st.big .st-names div { min-width: 17%; padding: 1.2vh 1vw; }
+.st.big .st-names span { font-size: clamp(14px, 1.3vw, 22px); }
+.st.big .st-names b { font-size: clamp(20px, 2.4vw, 42px); }
+/* AI 궁합 */
+.cp-list { display: grid; gap: 10px; margin-bottom: 16px; }
+.cp-card { background: #fff; color: var(--ink); border: 2px solid #f3c1cf; border-radius: 16px; padding: 12px; text-align: center; }
+.cp-card.first { background: linear-gradient(135deg, #ffe3ea, #fff3d6); border-color: #e4577d; }
+.cp-card p { margin: 0 0 4px; word-break: keep-all; }
+.cp-rank { font-weight: 800; color: #c23a5e; }
+.cp-names { font-size: 24px; font-weight: 900; }
+.cp-names i { font-style: normal; color: #e4577d; margin: 0 .3em; }
+.cp-why { font-size: 14px; color: var(--muted); }
+.cp-score { font-weight: 900; color: #c23a5e; white-space: nowrap; }
+.cp-mine { margin: 0 0 14px; padding: 18px 14px; border-radius: 18px; text-align: center; background: linear-gradient(135deg, #ffe3ea, #fff3d6); }
+.cp-mine p { margin: 0 0 4px; font-weight: 700; word-break: keep-all; }
+.cp-mine b { display: block; font-size: 36px; font-weight: 900; }
+.cp-list.big { flex: 1; align-content: center; gap: 2vh; width: 90%; margin: 0 auto; }
+.cp-list.big .cp-card { padding: 1.4vh 2vw; border-radius: 24px; animation: tw-in .7s ease; }
+.cp-list.big .cp-rank { font-size: clamp(18px, 2vw, 34px); }
+.cp-list.big .cp-names { font-size: clamp(30px, 3.6vw, 66px); }
+.cp-list.big .cp-card.first .cp-names { font-size: clamp(40px, 5.4vw, 100px); }
+.cp-list.big .cp-why { font-size: clamp(16px, 1.6vw, 28px); }
+/* 베스트 커플 세 쌍: 1위는 크게 한 줄, 2 · 3위는 아래에 나란히 */
+.cp-list.big { grid-template-columns: 1fr 1fr; gap: 2vh 1.4vw; width: 96%; }
+.cp-list.big .cp-card.first, .cp-list.big .cp-card:only-child { grid-column: 1 / -1; }
+.cp-list.big .cp-card:not(.first):not(:only-child) .cp-names { font-size: clamp(22px, 2.5vw, 46px); }

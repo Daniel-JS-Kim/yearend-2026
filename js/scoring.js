@@ -316,6 +316,66 @@
     return out;
   }
 
+  // ── 2026-12-25: 생년월일 궁합 (재미용) ─────────────────────────────
+  // 생년월일은 숫자 YYYYMMDD (0 = 안 적음). 띠는 양력 연도로 센다
+  const ANIMALS = ['쥐', '소', '호랑이', '토끼', '용', '뱀', '말', '양', '원숭이', '닭', '개', '돼지'];
+  const SIGNS = [[120, '물병자리', 2], [219, '물고기자리', 3], [321, '양자리', 0], [420, '황소자리', 1], [521, '쌍둥이자리', 2], [622, '게자리', 3],
+    [723, '사자자리', 0], [823, '처녀자리', 1], [923, '천칭자리', 2], [1023, '전갈자리', 3], [1123, '사수자리', 0], [1222, '염소자리', 1]]; // [시작 월일, 이름, 원소(불 0 · 흙 1 · 공기 2 · 물 3)]
+  function validBirth(n) {
+    if (!Number.isInteger(n)) return false;
+    const y = Math.floor(n / 10000), m = Math.floor(n / 100) % 100, d = n % 100;
+    if (y < 1930 || y > 2012 || m < 1 || m > 12 || d < 1) return false;
+    return d <= new Date(Date.UTC(y, m, 0)).getUTCDate();
+  }
+  function birthInfo(n) {
+    const md = n % 10000;
+    let sign = SIGNS[SIGNS.length - 1];
+    SIGNS.forEach(s => { if (md >= s[0]) sign = s; });
+    const animal = (((Math.floor(n / 10000) - 4) % 12) + 12) % 12;
+    return { animal, animalName: ANIMALS[animal], sign: sign[1], element: sign[2] };
+  }
+  // 두 사람 궁합 점수(60~99)와 이유. 이유에는 띠 · 별자리 이름을 넣지 않는다 (큰 화면에서 나이가 드러나지 않게)
+  function compat(b1, b2) {
+    const x = birthInfo(b1), y = birthInfo(b2);
+    const gap = Math.abs(x.animal - y.animal);
+    let score = 60, why;
+    if ((x.animal + y.animal) % 12 === 1) { score += 18; why = '띠가 서로를 채워 주는 단짝'; }
+    else if (gap === 4 || gap === 8) { score += 16; why = '띠가 척척 맞는 한 팀'; }
+    else if (gap === 0) { score += 11; why = '띠가 같아 말 안 해도 통하는 사이'; }
+    else if (gap === 6) { score += 2; why = '정반대라 더 끌리는 사이'; }
+    else { score += 6; why = '알수록 편안해지는 사이'; }
+    if (x.element === y.element) { score += 13; why += ' · 별자리 기운이 닮았어요'; }
+    else if (x.element % 2 === y.element % 2) { score += 11; why += ' · 별자리 기운이 서로를 키워요'; }
+    else { score += 4; why += ' · 서로 다른 별자리라 배울 게 많아요'; }
+    const seed = nameHash(`${Math.min(b1, b2)}|${Math.max(b1, b2)}`);
+    return { score: Math.min(99, score + parseInt(seed, 16) % 9), why };
+  }
+  // people = [{ device, team, nick, birth }]
+  // match: 기기마다 가장 잘 맞는 사람 { n, t, s, w }, couples: 겹치지 않는 상위 topN 쌍 (점수 높은 순)
+  // 이름과 생년월일이 모두 같으면 같은 사람(휴대폰 두 대)으로 보고 짝짓지 않는다
+  function coupleMatch(people, topN) {
+    const list = (people || []).filter(p => validBirth(p.birth));
+    const pairs = [];
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+      const a = list[i], b = list[j];
+      if (a.birth === b.birth && nameKey(a.nick) === nameKey(b.nick)) continue;
+      const c = compat(a.birth, b.birth);
+      pairs.push({ a, b, s: c.score, w: c.why, tie: nameHash([a.device, b.device].sort().join('|')) });
+    }
+    // 동점은 기기 번호 해시로 정한다 (여러 번 계산해도 같은 결과)
+    pairs.sort((x, y) => y.s - x.s || (x.tie < y.tie ? -1 : 1));
+    const match = {}, couples = [], used = new Set();
+    pairs.forEach(p => {
+      if (!match[p.a.device]) match[p.a.device] = { n: p.b.nick, t: p.b.team, s: p.s, w: p.w };
+      if (!match[p.b.device]) match[p.b.device] = { n: p.a.nick, t: p.a.team, s: p.s, w: p.w };
+      if (couples.length < (topN || 3) && !used.has(p.a.device) && !used.has(p.b.device)) {
+        used.add(p.a.device); used.add(p.b.device);
+        couples.push({ rank: couples.length + 1, a: { n: p.a.nick, t: p.a.team }, b: { n: p.b.nick, t: p.b.team }, s: p.s, w: p.w });
+      }
+    });
+    return { match, couples, count: list.length };
+  }
+
   // 지금 응답 단계가 어디쯤인지 (서버 시각 now 기준): 'countdown' | 'open' | 'closed' | 'none'
   function flowStage(state, now) {
     if (!state || state.phase !== 'open') return state && state.phase === 'closed' ? 'closed' : 'none';
@@ -326,7 +386,8 @@
   }
 
   const api = { fmt, DEFAULT_RULES, GAME_RULES, round, rankTeams, scoreGame, scoreVote, scoreCandidates, pickTop, rankTotals, scoreBalance, scoreBalanceTeams, tallyBalance, confirmCode, totals, personalRanks,
-                teamName, shuffledIndexes, talkOrder, nameKey, nameHash, makePairs, flowStage };
+                teamName, shuffledIndexes, talkOrder, nameKey, nameHash, makePairs, flowStage,
+                validBirth, birthInfo, compat, coupleMatch };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Scoring = api;
 })(this);

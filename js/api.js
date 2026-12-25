@@ -55,7 +55,7 @@
     write: (k, v) => localStorage.setItem('mock_' + k, JSON.stringify(v))
   };
   function mockDefaultState() {
-    return { rev: 0, program: 'lobby', step: 0, phase: 'ready', phaseAt: Date.now(), payload: {}, live: {}, epoch: 0, devEpoch: 0, cleared: {} };
+    return { rev: 0, program: 'opening', step: 0, phase: 'ready', phaseAt: Date.now(), payload: {}, live: {}, epoch: 0, devEpoch: 0, cleared: {} };
   }
   function mockTotals() {
     const results = M.read('results') || {};
@@ -75,8 +75,10 @@
       const clean = (v, max) => (typeof v === 'string' ? Array.from(v.replace(/[\u0000-\u001f\u007f]/g, '').trim().replace(/^[=+\-@]+/, '').trim()).slice(0, max).join('') : '');
       const dept = b.dept === undefined || b.dept === null ? 0 : Number(b.dept);
       if (!(dept === Math.floor(dept) && dept >= 0 && dept <= (data.config.depts || []).length)) return { ok: false, reason: 'invalid' };
+      const birth = b.birth === undefined || b.birth === null ? 0 : Number(b.birth);
+      if (birth !== 0 && !Scoring.validBirth(birth)) return { ok: false, reason: 'invalid' };
       const nick = clean(b.nick, 10);
-      devices[b.device_id] = { team: b.team, nick, dept, word: clean(b.word, 40), joined_at: prev ? prev.joined_at : Date.now(), last_join_at: Date.now() };
+      devices[b.device_id] = { team: b.team, nick, dept, word: clean(b.word, 40), birth, joined_at: prev ? prev.joined_at : Date.now(), last_join_at: Date.now() };
       M.write('devices', devices);
       return { ok: true };
     },
@@ -163,7 +165,8 @@
           }
           return row;
         });
-      return { devicesByTeam, activeByTeam, responses, answer, answerItems, totals: mockTotals(), drawCount: Object.keys(M.read('draws') || {}).length };
+      return { devicesByTeam, activeByTeam, responses, answer, answerItems, totals: mockTotals(), drawCount: Object.keys(M.read('draws') || {}).length,
+        birthCount: Object.keys(devices).filter(d => devices[d].birth > 0).length };
     },
     // 명단 (실제 서버 roster 와 같게): 팀 · 이름 · 접속 중 · 뽑은 운세 번호
     roster() {
@@ -172,7 +175,7 @@
       const draws = M.read('draws') || {};
       return { ok: true, devices: Object.keys(devices).map(d => ({ device: d, team: devices[d].team, nick: devices[d].nick || '',
         active: Date.now() - (hb[d] || 0) <= 15000, fid: draws[d] ? draws[d].fortune_id : null,
-        dept: devices[d].dept || 0, word: devices[d].word || '' })) };
+        dept: devices[d].dept || 0, word: devices[d].word || '', birth: devices[d].birth || 0 })) };
     },
     // 운세 뽑기: 같은 기기는 처음 문구, 아니면 아직 안 뽑힌 문구 중 하나(모두 뽑혔으면 전체에서)
     draw(b) {
@@ -309,7 +312,7 @@
     MOCK, deviceId, store, data, loadData,
     // 상태 조회 때 기기 번호를 함께 보내 «지금 접속 중» 으로 잡히게 한다
     getState: () => call('state', { d: deviceId }),
-    join: (team, nick, dept, word) => callRetry('join', { device_id: deviceId, team, nick: nick || '', dept: dept || 0, word: word || '' }).catch(() => null),
+    join: (team, nick, dept, word, birth) => callRetry('join', { device_id: deviceId, team, nick: nick || '', dept: dept || 0, word: word || '', birth: birth || 0 }).catch(() => null),
     submit, flush,
     pendingCount: () => Object.keys(queue()).length,
     onQueue: fn => listeners.push(fn),

@@ -46,7 +46,6 @@
     "game_ten": 25,
     "fortune": 0
   },
-  "missionSec": 60,
   "resultWaitSec": 2,
   "scoring": {
     "rankPoints": [
@@ -60,9 +59,11 @@
     "minResponses": 2
   },
   "programs": [
+    "opening",
+    "dress",
+    "award",
+    "dinner",
     "lobby",
-    "talk",
-    "vote",
     "fortune",
     "game_quiz",
     "game_zoom",
@@ -71,15 +72,14 @@
     "game_ten",
     "game_reaction",
     "game_shake",
-    "award",
-    "lucky",
+    "award2",
     "end"
   ],
   "programNames": {
-    "lobby": "대기",
+    "lobby": "QR 입장",
     "talk": "팀별 소회 · 다짐",
     "vote": "드레스코드 투표",
-    "fortune": "AI 운세",
+    "fortune": "AI 궁합",
     "game_reaction": "반응 속도",
     "game_ten": "10초 멈추기",
     "game_shake": "휴대폰 흔들기",
@@ -88,8 +88,12 @@
     "game_quiz": "객관식 퀴즈",
     "game_zoom": "확대 사진 퀴즈",
     "end": "마무리",
-    "lucky": "추첨",
-    "award": "시상"
+    "lucky": "깜짝 행운권",
+    "award": "시상",
+    "opening": "오프닝 · 건배사",
+    "dress": "드레스코드 대결",
+    "dinner": "식사",
+    "award2": "레크레이션 시상"
   },
   "eventTitle": "2026 연말 워크샵",
   "talkTitle": "팀별 '26년 소회 · '27년 다짐",
@@ -108,13 +112,38 @@
     {
       "name": "드레스코드 우수자",
       "count": 3,
-      "from": "vote",
+      "from": "dress",
       "unit": "명"
     },
     {
       "name": "장기자랑 우수자",
       "count": 3,
       "unit": "명"
+    }
+  ],
+  "luckyTiers": [
+    {
+      "label": "3등",
+      "count": 3
+    },
+    {
+      "label": "2등",
+      "count": 2
+    },
+    {
+      "label": "1등",
+      "count": 1
+    }
+  ],
+  "part2From": "lobby",
+  "openingTitle": "오프닝 · 건배사",
+  "dressTitle": "귀여운 양말",
+  "awards2": [
+    {
+      "name": "베스트 커플상",
+      "count": 1,
+      "from": "couple",
+      "unit": "쌍"
     },
     {
       "name": "레크레이션 3위 테이블",
@@ -136,20 +165,6 @@
       "from": "rank",
       "rank": 1,
       "unit": "팀"
-    }
-  ],
-  "luckyTiers": [
-    {
-      "label": "3등",
-      "count": 3
-    },
-    {
-      "label": "2등",
-      "count": 2
-    },
-    {
-      "label": "1등",
-      "count": 1
     }
   ]
 }

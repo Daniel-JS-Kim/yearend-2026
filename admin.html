@@ -13,26 +13,26 @@
   <button class="primary" id="login-btn" style="width:100%">들어가기</button>
   <p class="muted" id="login-hint"></p>
 </div>
-<div class="a-app hidden" id="app">
-  <section class="a-col a-left">
-    <h2>프로그램</h2>
-    <div class="prog-list" id="prog-list"></div>
-    <div class="step-nav" id="step-nav">
-      <button id="step-prev">◀</button>
-      <span id="step-label"></span>
-      <button id="step-next">▶</button>
-    </div>
-    <p class="kbd">스페이스: 다음 단계 · ←→: 문제 이동</p>
-  </section>
-  <section class="a-col a-center">
-    <!-- 진행 안내: 지금 위치 · 휴대폰 화면 · 멘트 · 응답 현황 · 다음 버튼 · 팁 -->
-    <div class="present-bar">
-      <button id="present-on">🖥 발표 화면으로 (P)</button>
-      <button id="present-win">↗ 발표 화면 새 창으로 (모니터가 따로 있을 때)</button>
-      <button id="lucky-open">🎁 추첨하기</button>
-    </div>
-    <!-- 추첨: 인원 · 대상을 고르고 시작. 순서표 밖에서 언제든 끼워 넣고, 끝나면 원래 순서로 돌아간다 -->
-    <div class="panel lucky-panel hidden" id="lucky-panel">
+<!-- 발표 화면: 늘 떠 있는 큰 화면 (js/present.js) -->
+<div class="present hidden" id="present"></div>
+<p class="guide-notice bar-notice hidden" id="g-notice"></p>
+<!-- 아래 막대: 진행에 쓰는 버튼은 여기 다 있다 -->
+<div class="bar-ctl hidden" id="bar">
+  <button id="drawer-btn" title="조작판 열기 · 닫기 (M)">☰</button>
+  <button id="prev-prog" title="앞 순서로">◀</button>
+  <span id="bar-where"></span>
+  <button id="input-btn">✏️ 입력</button>
+  <button id="board-btn">🧩 문제판</button>
+  <button class="primary next-btn hidden" id="next-btn"></button>
+  <button id="skip-btn"></button>
+  <button id="lucky-open" title="깜짝 행운권 추첨">🎁</button>
+</div>
+<!-- 조작판: 이름 입력 · 추첨 · 순서 이동 · 세부 조작 -->
+<aside class="drawer hidden" id="app">
+  <div class="drawer-head"><b>조작판</b><button id="secret-btn">👁 이름 보기</button><button id="drawer-close">닫기</button></div>
+  <!-- 글을 적는 칸이라 #center 밖에 둔다 (#center 는 2초마다 다시 그려진다) -->
+  <div class="panel setup-panel hidden" id="setup-panel"></div>
+  <div class="panel lucky-panel hidden" id="lucky-panel">
       <h2>🎁 추첨하기</h2>
       <!-- 등수 추첨: 3등 → 2등 → 1등 순서로. 화면에는 등수만 크게 (경품 이름은 쓰지 않는다) -->
       <p class="muted" style="margin:0 0 6px">등수 추첨 · 3등 → 2등 → 1등 순서로 눌러요 (아래 대상 조건이 같이 적용돼요)</p>
@@ -48,53 +48,37 @@
       <button class="primary" id="lucky-go" style="width:100%">🎲 추첨 시작 — 발표 화면 · 모든 휴대폰에서 같이 돌아가요</button>
       <p class="muted" id="lucky-info"></p>
     </div>
-    <div class="guide" id="guide">
-      <p class="guide-where" id="now"></p>
-      <p class="guide-notice hidden" id="g-notice"></p>
-      <p class="guide-row"><span class="guide-tag">📱 참석자 화면</span><span id="g-phone"></span></p>
-      <p class="guide-say" id="g-say"></p>
-      <div class="guide-progress hidden" id="g-progress"><div class="bar"><div id="g-bar"></div></div><span id="g-progress-label"></span></div>
-      <button class="primary next-btn hidden" id="next-btn"></button>
-      <p class="guide-tip" id="g-tip"></p>
-      <label class="auto-row"><input type="checkbox" id="auto-on" checked> ⏱ 자동 진행 (10초 카운트다운 → 응답 시간이 끝나면 자동 마감 → 2초 뒤 결과 자동 공개)</label>
-    </div>
-    <!-- 대기 화면에서만: 새로 시작 (전체 리셋). #center 는 2초마다 다시 그려져 밖에 둔다 -->
-    <div class="panel fresh-panel hidden" id="fresh-panel">
-      <h2>🔄 시작 전에 전체 리셋</h2>
-      <p class="muted">리허설 · 지난 기록을 모두 지우고 처음부터: 응답 · 점수 · 운세 · <b>참가자(팀 · 이름)</b>까지. 휴대폰은 팀 고르기 화면으로 돌아가요.</p>
-      <button class="danger" id="fresh-go">🔄 새로 시작</button>
-    </div>
-    <!-- 투표 후보 · 시상 받는 사람 · 한마디 카드: 글을 적는 칸이라 #center 밖에 둔다 -->
-    <div class="panel setup-panel hidden" id="setup-panel"></div>
-    <div id="center"></div>
-    <details class="manual" id="manual">
-      <summary>세부 조작 (단계 직접 고르기 · 다시 하기 · 전체 초기화)</summary>
-      <p class="now-sub" id="now-sub"></p>
-      <div class="phase-bar" id="phase-bar"></div>
-      <p class="kbd" id="lock-info"></p>
-      <div class="tools">
-        <button id="redo">이 문제 다시 하기</button>
-        <button id="reset-all" class="danger">전체 초기화</button>
-      </div>
-      <p><a href="print.html" target="_blank" rel="noopener">🖨 테이블용 QR 안내지 인쇄 (팀별 QR · 찍으면 팀 자동 선택)</a></p>
-      <p class="kbd">전체 초기화: 대기 화면의 «새로 시작» 과 같아요. 응답 · 점수 · 운세 · 참가자(팀 · 이름)까지 모두 지우고 대기 화면으로. 휴대폰은 팀 고르기부터 다시 해요.</p>
-    </details>
-  </section>
-  <section class="a-col a-right">
-    <h2>팀별 점수</h2>
-    <div id="scores"></div>
-  </section>
-</div>
-<div class="present hidden" id="present"></div>
-<div class="present-ctl hidden" id="present-ctl">
-  <button id="present-next"></button>
-  <button id="present-off">진행 화면으로 (P)</button>
-</div>
+  <div class="panel">
+    <h2>순서 (누르면 바로 이동)</h2>
+    <div class="prog-list" id="prog-list"></div>
+    <div class="step-nav" id="step-nav"><button id="step-prev">◀</button><span id="step-label"></span><button id="step-next">▶</button></div>
+  </div>
+  <details class="manual">
+    <summary>진행 멘트 · 도움말</summary>
+    <p class="guide-where" id="now"></p>
+    <p class="guide-row"><span class="guide-tag">📱 참석자 화면</span><span id="g-phone"></span></p>
+    <p class="guide-say" id="g-say"></p>
+    <div class="guide-progress hidden" id="g-progress"><div class="bar"><div id="g-bar"></div></div><span id="g-progress-label"></span></div>
+    <p class="guide-tip" id="g-tip"></p>
+  </details>
+  <div id="center"></div>
+  <details class="manual" id="manual">
+    <summary>세부 조작 (다시 하기 · 자동 진행 · 전체 초기화)</summary>
+    <p class="now-sub" id="now-sub"></p>
+    <div class="phase-bar" id="phase-bar"></div>
+    <p class="kbd" id="lock-info"></p>
+    <label class="auto-row"><input type="checkbox" id="auto-on" checked> ⏱ 자동 진행 (시간이 끝나면 자동 마감 → 결과 자동 공개)</label>
+    <div class="tools"><button id="redo">이 문제 다시 하기</button><button id="reset-all" class="danger">전체 초기화</button></div>
+    <p><a href="print.html" target="_blank" rel="noopener">🖨 테이블용 QR 안내지 인쇄</a></p>
+    <p class="kbd">전체 초기화: 응답 · 점수 · 참가자(이름 · 생년월일)까지 모두 지우고 오프닝으로 돌아가요. 리허설 뒤 꼭 한 번 눌러 주세요.</p>
+  </details>
+  <div id="scores"></div>
+  <p class="kbd">스페이스: 막대의 큰 버튼 · ←→: 문제 이동 · M: 조작판 · Esc: 닫기</p>
+</aside>
 <script src="vendor/qrcode.min.js"></script>
 <script src="js/scoring.js"></script>
 <script src="js/api.js"></script>
 <script src="js/games/vote.js"></script>
-<script src="js/tarot.js"></script>
 <script src="js/games/fortune.js"></script>
 <script src="js/games/quiz.js"></script>
 <script src="js/games/ten.js"></script>
@@ -106,6 +90,7 @@
 <script src="js/games/lucky.js"></script>
 <script src="js/games/talk.js"></script>
 <script src="js/games/award.js"></script>
+<script src="js/games/stage.js"></script>
 <script src="js/demo.js"></script>
 <script src="js/howto.js"></script>
 <script src="js/present.js"></script>

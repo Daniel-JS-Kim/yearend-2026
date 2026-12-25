@@ -77,7 +77,7 @@
       const winners = p.winners || [];
       // 2026-12-24: 순서표의 «추첨» 으로 들어와 아직 안 뽑았으면 대기 화면
       if (!p.revealAt) {
-        el.innerHTML = `<div class="lk"><p class="lk-title">🎁 행운의 추첨</p><p class="p-big">곧 추첨을 시작해요</p>
+        el.innerHTML = `<div class="lk"><p class="lk-title">🎁 잠깐! 깜짝 행운권</p><p class="p-big">순서에 없던 선물이 도착했어요</p>
           <p class="lk-keep">${KEEP}</p>
           <p class="p-sub" style="text-align:center">당첨되면 이 화면에 «🎉 당첨!» 이 떠요</p></div>`;
         return;
@@ -123,7 +123,7 @@
     draw(s, agg, { esc, config }) {
       const p = s.payload || {};
       const w = p.winners || [];
-      if (!p.revealAt) return '<div class="panel"><h2>🎁 추첨</h2><p class="now">아직 안 뽑았어요</p><p class="now-sub">위 «🎁 추첨하기» (또는 큰 버튼)로 인원 · 대상을 고르고 뽑으세요</p></div>';
+      if (!p.revealAt) return '<div class="panel"><h2>🎁 추첨</h2><p class="now">아직 안 뽑았어요</p><p class="now-sub">위 칸에서 등수를 눌러 뽑으세요</p></div>';
       return `<div class="panel"><h2>🎁 추첨 결과${p.label ? ' · ' + esc(p.label) : ''} · ${w.length}명 (대상 ${p.pool || 0}명)</h2><ol class="lk-list lk-admin">` +
         w.map((x, i) => `<li><b>${i + 1}</b>${label(x, esc, t => Scoring.teamName(config, t))}</li>`).join('') +
         '</ol><p class="muted">당첨자 휴대폰에는 «🎉 당첨!» 화면이 떠요. 이름이 겹치면 그 화면으로 확인하세요.</p></div>';

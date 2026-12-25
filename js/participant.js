@@ -19,7 +19,13 @@ window.Games = window.Games || {};
   // 이름(실명, 2026-12-14 결정): 순위 · 짝꿍 찾기에 쓴다. 저장 키 · 서버 칸 이름은 nick 그대로
   let nick = Api.store.get('nick');
   // 소속팀(2026-12-24): config.depts 의 번호(1부터), 0 = 아직 안 고름. 팀별 소회 카드에 쓴다. 게임 팀(식당 테이블)과는 다르다
-  const depts = config.depts || [];
+  // 2026-12-25: 소속팀 · 한마디는 팀별 소회(talk)를 순서에 넣었을 때만 받는다
+  const useTalk = config.programs.includes('talk');
+  const depts = useTalk ? (config.depts || []) : [];
+  // 생년월일(숫자 YYYYMMDD, 0 = 안 적음): AI 궁합에만 쓰고 화면에는 띄우지 않는다
+  let birth = Api.store.get('birth') || 0;
+  // 응답이 없는 화면: 상단 띠 · 남은 시간 · 전체 화면 알림을 띄우지 않는다
+  const STATIC = ['opening', 'dress', 'dinner', 'end', 'talk', 'award', 'award2'];
   let dept = Api.store.get('dept') || 0;
   // '26년 소감 한마디: 40자까지, 비워도 된다
   let word = Api.store.get('word') || '';
@@ -93,6 +99,13 @@ window.Games = window.Games || {};
     if (!confirm('팀 · 이름을 다시 고를까요?')) return;
     team = null; nickEdit = true; Api.store.del('team'); ensureJoined(); drawTeamSelect(); });
 
+  // 생년월일 입력 → 숫자 YYYYMMDD. 빈칸이면 0, 없는 날짜면 null
+  function readBirth(text) {
+    const d = String(text || '').replace(/\D/g, '');
+    if (!d) return 0;
+    return d.length === 8 && Scoring.validBirth(Number(d)) ? Number(d) : null;
+  }
+
   // ── 4-1. 이름 적기 (실명, 10자까지) + 소속팀 고르기 + '26년 소감 한마디 (2026-12-24) ─────────
   function drawNickSelect() {
     const deptHtml = depts.length ? `<p class="nick-label">소속팀 <b>(꼭 골라 주세요)</b></p>
@@ -101,32 +114,43 @@ window.Games = window.Games || {};
     main.innerHTML = `<p class="p-title">이름을 적어 주세요</p>
       <p class="p-sub"><b>${esc(teamName(team))}</b> · 게임 순위에 이름이 보여요 (10자까지)</p>
       <div class="nick-row"><input id="nick-in" maxlength="20" autocomplete="name" placeholder="예: 홍길동" value="${esc(nick || '')}"></div>
+      <p class="nick-label">생년월일 8자리 <span>(AI 궁합에만 써요 · 안 적으면 궁합에서 빠져요)</span></p>
+      <div class="nick-row"><input id="birth-in" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="예: 19900315" value="${birth || ''}"></div>
+      <p class="p-sub" id="birth-msg" style="margin-top:6px">화면에 공개하지 않고, 행사가 끝나면 지워요.</p>
       ${deptHtml}
-      <p class="nick-label">'26년 소감 한마디 <span>(안 적어도 돼요 · 40자까지)</span></p>
+      ${useTalk ? `<p class="nick-label">'26년 소감 한마디 <span>(안 적어도 돼요 · 40자까지)</span></p>
       <div class="nick-row"><input id="word-in" maxlength="80" autocomplete="off" placeholder="예: 올해도 다들 고생 많았어요!" value="${esc(word || '')}"></div>
-      <p class="p-sub" style="margin-top:6px">한마디는 팀별 소회 시간에 이름과 함께 큰 화면에 보여요.</p>
+      <p class="p-sub" style="margin-top:6px">한마디는 팀별 소회 시간에 이름과 함께 큰 화면에 보여요.</p>` : ''}
       <button class="primary submit-btn" id="nick-ok" style="margin-top:14px">이대로 시작</button>`;
     const input = $('nick-in');
     const wordIn = $('word-in');
     const deptIn = $('dept-in');
     const ok = $('nick-ok');
-    const sync = () => { ok.disabled = !cleanNick(input.value) || (!!deptIn && !Number(deptIn.value)); };
+    const birthIn = $('birth-in');
+    const sync = () => {
+      const b = readBirth(birthIn.value);
+      $('birth-msg').textContent = b === null ? '날짜를 확인해 주세요 (예: 19900315). 비워 두어도 돼요.' : '화면에 공개하지 않고, 행사가 끝나면 지워요.';
+      ok.disabled = !cleanNick(input.value) || b === null || (!!deptIn && !Number(deptIn.value));
+    };
+    birthIn.addEventListener('input', sync);
     input.addEventListener('input', () => {
       const v = Array.from(input.value).slice(0, 10).join('');
       if (v !== input.value) input.value = v;
       sync();
     });
-    wordIn.addEventListener('input', () => {
+    if (wordIn) wordIn.addEventListener('input', () => {
       const v = Array.from(wordIn.value).slice(0, 40).join('');
       if (v !== wordIn.value) wordIn.value = v;
     });
     if (deptIn) deptIn.addEventListener('change', sync);
     ok.addEventListener('click', () => {
       const v = cleanNick(input.value);
-      if (!v || (deptIn && !Number(deptIn.value))) return;
+      if (!v || readBirth(birthIn.value) === null || (deptIn && !Number(deptIn.value))) return;
       nick = v;
       dept = deptIn ? Number(deptIn.value) : 0;
-      word = cleanWord(wordIn.value);
+      word = wordIn ? cleanWord(wordIn.value) : '';
+      birth = readBirth(birthIn.value);
+      Api.store.set('birth', birth);
       nickEdit = false;
       Api.store.set('nick', nick);
       Api.store.set('dept', dept);
@@ -144,6 +168,10 @@ window.Games = window.Games || {};
   const ctx = {
     get team() { return team; },
     get nick() { return nick; },
+    get birth() { return birth; },
+    readBirth,
+    // 궁합 화면에서 늦게 적은 생년월일 저장 · 다시 등록
+    setBirth(b) { birth = b; Api.store.set('birth', b); ensureJoined(); drawnRev = -1; render(); },
     teamName,
     device: Api.deviceId, config, games, esc, toast, Api,
     resultTable: (result, unit, opts) => drawResultTable(result, unit, opts),
@@ -288,7 +316,7 @@ window.Games = window.Games || {};
   function drawDefault(s) {
     if (s.program === 'lobby') {
       // 맨 앞 대기 화면: 오늘 참여하는 방법 + 순서 (처음 들어온 사람이 이것만 읽으면 되게)
-      const order = config.programs.filter(p => p !== 'lobby' && p !== 'end')
+      const order = config.programs.slice(config.programs.indexOf('lobby') + 1).filter(p => p !== 'end')
         .map(p => `<li>${esc(names[p] || p)}</li>`).join('');
       // 2026-12-24: 맨 위 축제 느낌 배너 + 채점 기준 카드
       main.innerHTML = `<div class="hero"><p class="hero-kicker">✨ ${esc(config.eventTitle || '연말 행사')} ✨</p>
@@ -306,12 +334,12 @@ window.Games = window.Games || {};
           </ol>
         </div>
         <div class="lobby-card">
-          <p class="howto-title">🗓 오늘의 순서</p>
+          <p class="howto-title">🗓 2부 순서</p>
           <ol class="lobby-order">${order}</ol>
           <p class="p-sub" style="margin:8px 0 0">게임마다 시작 전에 방법을 화면에 안내해 드려요.</p>
         </div>
         ${window.ScoreGuide ? ScoreGuide(config, esc) : ''}
-        <p class="lobby-note">이름은 게임 순위에만 쓰고, 행사가 끝나면 기록과 함께 모두 지워요.<br>화면이 멈춘 것 같으면 새로고침해 주세요.</p>`;
+        <p class="lobby-note">이름은 게임 순위와 궁합에, 생년월일은 궁합에만 쓰고 행사가 끝나면 모두 지워요.<br>화면이 멈춘 것 같으면 새로고침해 주세요.</p>`;
       // 대기 중에 게임 사진을 미리 받아 둔다 (6-1)
       (games.zoom || []).forEach(q => { if (q.img) new Image().src = q.img; });
       (games.price || []).forEach(q => (q.items || []).forEach(it => { if (it.img) new Image().src = it.img; }));
@@ -321,7 +349,7 @@ window.Games = window.Games || {};
       main.innerHTML = `<div class="hero hero-end"><p class="hero-kicker">✨ ${esc(config.eventTitle || '연말 행사')} ✨</p>
           <p class="hero-emoji">🎉</p><p class="hero-title">함께해 주셔서<br>감사합니다</p>
           <p class="hero-sub">올 한 해 정말 수고 많으셨어요<br>2027년에도 잘 부탁드려요!</p></div>
-        <p class="lobby-note">운세 카드는 저장해 두셨나요? 오늘 기록은 행사가 끝나면 모두 지워요.</p>`;
+        <p class="lobby-note">오늘 기록은 행사가 끝나면 모두 지워요.</p>`;
       // 처음 한 번만 꽃가루 (전체 초기화하면 다시)
       if (window.LuckyView && !Api.store.get('lucky_fx|end')) { Api.store.set('lucky_fx|end', 1); LuckyView.confetti({ count: 200, ms: 5000 }); }
       return;
@@ -413,8 +441,7 @@ window.Games = window.Games || {};
   function drawTimer(v) {
     const el = $('timer');
     const hide = () => { el.className = 'timer hidden'; el.innerHTML = ''; };
-    if (!v || !v.payload || v.program === 'lobby' || v.program === 'end' || v.program === 'lucky' || v.program === 'talk' || v.program === 'award') return hide();
-    if (v.program === 'fortune' && v.step === 0) return hide();
+    if (!v || !v.payload || v.program === 'lobby' || v.program === 'lucky' || v.program === 'fortune' || STATIC.includes(v.program)) return hide();
     const p = v.payload;
     const now = serverNow();
     if (v.phase === 'open' && p.closeAt && !(p.startAt && now < p.startAt)) {
@@ -452,8 +479,7 @@ window.Games = window.Games || {};
     const box = $('howto');
     const h = s && window.HowTo && window.HowTo[s.program];
     const pick = v => (typeof v === 'function' ? v(games) : v);
-    // 짝꿍 찾기(운세 문제 1)는 화면 안에 미션 안내가 있어 위쪽 카드를 숨긴다
-    if (!h || !team || (s.program === 'fortune' && s.step === 1)) { box.className = 'howto hidden'; box.innerHTML = ''; return; }
+    if (!h || !team) { box.className = 'howto hidden'; box.innerHTML = ''; return; }
     if (s.phase === 'ready' && h.steps) {
       box.className = 'howto howto-card';
       box.innerHTML = '<p class="howto-title">📖 이렇게 해요</p><ol>' + pick(h.steps).map(t => `<li>${t}</li>`).join('') + '</ol>';
@@ -473,7 +499,6 @@ window.Games = window.Games || {};
     closed: '⏹ 마감되었습니다',
     result: '🏆 결과 발표!'
   };
-  const MISSION_DONE = '✅ 미션 완료 · 결과를 기다려 주세요';
   const FLASH = {
     open: { big: '시작!', vibrate: [150, 80, 150] },
     closed: { big: '마감!', vibrate: [120] },
@@ -483,13 +508,11 @@ window.Games = window.Games || {};
   let flashTimer = null;
   function drawPhase(s) {
     const strip = $('phase-strip');
-    const plain = !s || s.program === 'end' || s.program === 'talk' || s.program === 'award';
+    const plain = !s || STATIC.includes(s.program);
     const phase = plain ? '' : (s.program === 'lobby' ? 'ready' : s.phase);
     document.body.className = phase ? `ph-${phase}` : '';
     strip.classList.toggle('hidden', !phase);
-    // 짝꿍 찾기를 이미 끝낸 사람에게는 «지금 참여하세요!» 대신 끝났다고 알린다
-    const missionDone = s && s.program === 'fortune' && s.step === 1 && s.phase === 'open' && (Api.store.get('match_1') || {}).done;
-    strip.textContent = phase ? (s && s.program === 'lucky' ? '🎁 추첨!' : (missionDone ? MISSION_DONE : STRIP[phase])) : '';
+    strip.textContent = phase ? (s && s.program === 'lucky' ? '🎁 추첨!' : (s && s.program === 'fortune' ? '🔮 AI 궁합' : STRIP[phase])) : '';
     strip.className = `phase-strip${phase ? ' strip-' + phase : ' hidden'}`;
     if (!s) return;
 
@@ -497,7 +520,7 @@ window.Games = window.Games || {};
     const now = { program: s.program, step: s.step, phase: s.phase };
     const changed = lastSeen && (lastSeen.program !== now.program || lastSeen.step !== now.step || lastSeen.phase !== now.phase);
     lastSeen = now;
-    if (!changed || !FLASH[s.phase] || s.program === 'lobby' || s.program === 'end' || s.program === 'lucky' || s.program === 'talk' || s.program === 'award') return;
+    if (!changed || !FLASH[s.phase] || s.program === 'lobby' || s.program === 'lucky' || STATIC.includes(s.program)) return;
     // 카운트다운이 있으면 «시작!» 은 카운트다운이 끝날 때 띄운다
     if (s.phase === 'open' && countdownLeft(s) > 0) return;
     showFlash(s.phase, s.program);
@@ -531,7 +554,7 @@ window.Games = window.Games || {};
     const mod = window.Games[s.program];
     const info = mod && mod.countdownInfo ? mod.countdownInfo(s, ctx) : '';
     const qcat = s.program === 'game_quiz' && games.quiz[s.step] ? games.quiz[s.step].cat : '';
-    const cdTitle = s.program === 'fortune' ? (s.step === 1 ? '🚨 긴급 미션' : 'AI 운세') : `${names[s.program] || ''}${qcat ? ` · ${qcat}` : (s.step > 0 ? ` · 문제 ${s.step + 1}` : '')}`;
+    const cdTitle = `${names[s.program] || ''}${qcat ? ` · ${qcat}` : (s.step > 0 ? ` · 문제 ${s.step + 1}` : '')}`;
     main.innerHTML = `<div class="countdown"><p class="cd-title">${esc(cdTitle)}</p>
       <p class="cd-num" id="cd-num"></p><p class="cd-sub">다 같이 시작해요! 화면을 보고 기다려 주세요</p>${info ? `<div class="cd-info">${info}</div>` : ''}</div>`;
     const tick = () => {
@@ -567,9 +590,9 @@ window.Games = window.Games || {};
   // github.io 는 다른 페이지와 저장 공간을 같이 쓰므로 우리 키 이름만 골라 지운다
   const ANSWER_KEY = {
     vote: 'ans_vote_', game_quiz: 'quiz_', game_zoom: 'zoom_', game_ten: 'ten_',  // ten_start_ 는 아래에서 같이 지움
-    game_reaction: 'reaction_', game_shake: 'shake_', game_balance: 'balance_', game_price: 'price_', fortune: 'match_'
+    game_reaction: 'reaction_', game_shake: 'shake_', game_balance: 'balance_', game_price: 'price_'
   };
-  const OUR_KEYS = /^(ans_vote_|quiz_|zoom_|ten_|reaction_|shake_|balance_|price_|match_|lucky_fx\||att\||fortune_id$|queue$|team$|nick$|dept$|word$|joined$)/;
+  const OUR_KEYS = /^(ans_vote_|quiz_|zoom_|ten_|reaction_|shake_|balance_|price_|match_|lucky_fx\||att\||fortune_id$|queue$|team$|nick$|dept$|word$|birth$|joined$)/;
   function resetStoredAnswers(s) {
     const st = Api.store;
     const epoch = s.epoch || 0;
@@ -581,6 +604,7 @@ window.Games = window.Games || {};
       nick = null;
       dept = 0;
       word = '';
+      birth = 0;
       nickEdit = false;
       drawnRev = -1; // 화면도 새로 그린다
     }
@@ -668,10 +692,10 @@ window.Games = window.Games || {};
       if (!waitTimer) waitTimer = setTimeout(() => { waitTimer = null; ensureJoined(true); }, Math.random() * 3000);
       return;
     }
-    const want = ready ? `${team}|${(state && state.devEpoch) || 0}|${nick}|${dept}|${word}` : `wait|${(state && state.devEpoch) || 0}`;
+    const want = ready ? `${team}|${(state && state.devEpoch) || 0}|${nick}|${dept}|${word}|${birth}` : `wait|${(state && state.devEpoch) || 0}`;
     if (joining || Api.store.get('joined') === want) return;
     joining = true;
-    Api.join(ready ? team : WAIT_TEAM, ready ? nick : '', ready ? dept : 0, ready ? word : '').then(res => {
+    Api.join(ready ? team : WAIT_TEAM, ready ? nick : '', ready ? dept : 0, ready ? word : '', ready ? birth : 0).then(res => {
       joining = false;
       if (res && res.ok) Api.store.set('joined', want);
     });

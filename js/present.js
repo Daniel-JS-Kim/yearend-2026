@@ -16,26 +16,30 @@
     const pl = state.payload || {};
     // 자동 마감 시각이 지났으면 마감으로 본다 (휴대폰과 같은 순간)
     const ph = state.phase === 'open' && pl.closeAt && now >= pl.closeAt ? 'closed' : state.phase;
-    const order = config.programs.filter(x => x !== 'lobby' && x !== 'end');
+    const order = config.programs.filter(x => x !== 'end');
+    // 1부(식사까지) · 2부(QR 입장부터) 경계 (2026-12-25)
+    const cut = config.programs.indexOf(config.part2From);
+    const inPart1 = cut > 0 && config.programs.indexOf(p) >= 0 && config.programs.indexOf(p) < cut;
+    const STATIC = ['lobby', 'end', 'talk', 'award', 'award2', 'opening', 'dress', 'dinner', 'fortune'];
     const total = ctx.stepsOf(p);
     const key = { game_quiz: 'quiz', game_zoom: 'zoom', game_price: 'price', game_balance: 'balance' }[p];
     const item = key ? (games[key] || [])[state.step] : null;
     const r = pl.result;
     const cdLeft = ph === 'open' && pl.startAt ? pl.startAt - now : 0;
-    const mission = p === 'fortune' && state.step === 1;
 
     // ── 위쪽 띠: 지금 위치 · 접속 수 ──
     const phaseText = { ready: '곧 시작', open: cdLeft > 0 ? '카운트다운' : '참여하세요!', closed: '마감', result: '결과 발표' }[ph];
     let top = `<div class="pr-top"><div class="pr-where"><span class="pr-prog">${esc(names[p] || p)}</span>`;
-    if (p === 'fortune') top += `<span class="pr-step">${mission ? '긴급 미션' : '운세 뽑기'}</span>`;
-    else if (p === 'game_quiz' && item) top += `<span class="pr-step">${esc(item.cat || `문제 ${state.step + 1}`)}</span>`;
-    else if (total > 1 && p !== 'talk' && p !== 'award') top += `<span class="pr-step">문제 ${state.step + 1} / ${total}</span>`;
-    if (p !== 'lobby' && p !== 'end' && p !== 'talk' && p !== 'award') top += `<span class="pr-phase pr-ph-${ph}">${phaseText}</span>`;
-    top += `</div><div class="pr-count">📱 지금 접속 <b>${ctx.connected}</b>명</div></div>`;
+    if (p === 'game_quiz' && item) top += `<span class="pr-step">${esc(item.cat || `문제 ${state.step + 1}`)}</span>`;
+    else if (total > 1 && !STATIC.includes(p)) top += `<span class="pr-step">문제 ${state.step + 1}</span>`;
+    if (!STATIC.includes(p) && p !== 'lucky') top += `<span class="pr-phase pr-ph-${ph}">${phaseText}</span>`;
+    top += `</div>${inPart1 ? '' : `<div class="pr-count">📱 지금 접속 <b>${ctx.connected}</b>명</div>`}</div>`;
 
     // ── 오른쪽: 오늘의 순서 ──
     let side = '<div class="pr-side"><p class="pr-side-title">오늘의 순서</p><ol>';
     order.forEach(x => {
+      if (cut > 0 && x === config.programs[0]) side += '<li class="part">1부</li>';
+      if (x === config.part2From) side += '<li class="part">2부</li>';
       const cls = x === p ? 'now' : (ctx.doneSet.has(x) ? 'done' : '');
       side += `<li class="${cls}">${x === p ? '▶ ' : (ctx.doneSet.has(x) ? '✓ ' : '')}${esc(names[x] || x)}</li>`;
     });
@@ -51,9 +55,7 @@
     };
     const progress = () => {
       if (!agg) return '';
-      let n = agg.responses.length, of = ctx.connected, label = '응답';
-      if (p === 'fortune' && !mission) { n = agg.drawCount || 0; label = '운세 뽑음'; }
-      if (mission) { n = agg.responses.filter(x => x.correct).length; of = Object.keys(pl.pairs || {}).length; label = '짝꿍 찾음'; }
+      const n = agg.responses.length, of = ctx.connected, label = '응답';
       const pct = of ? Math.min(100, n / of * 100) : 0;
       return `<div class="pr-progress"><div class="pr-bar"><div style="width:${pct}%"></div></div><p>${label} <b>${n}</b> / ${of}명</p></div>`;
     };
@@ -87,20 +89,24 @@
       const f = LuckyView.frame(pl, now);
       const w = pl.winners || [];
       // 순서표로 들어와 아직 안 뽑았으면 대기 화면 (2026-12-24)
-      if (!pl.revealAt) main = '<div class="pr-lucky"><p class="pr-title">🎁 행운의 추첨</p><p class="pr-big">곧 추첨을 시작합니다!</p><p class="lk-keep big">📱 휴대폰 화면을 켜 두세요. 화면이 꺼진 휴대폰은 추첨에서 빠져요</p><p class="pr-sub">당첨되면 휴대폰에 «🎉 당첨!» 이 떠요</p></div>';
+      if (!pl.revealAt) main = '<div class="pr-lucky"><p class="pr-title">🎁 잠깐! 깜짝 행운권</p><p class="pr-big">순서에 없던 선물이 도착했어요!</p><p class="lk-keep big">📱 휴대폰 화면을 켜 두세요. 화면이 꺼진 휴대폰은 추첨에서 빠져요</p><p class="pr-sub">당첨되면 휴대폰에 «🎉 당첨!» 이 떠요</p></div>';
       else main = f.spinning
         ? `<div class="pr-lucky">${pl.label ? `<p class="lk-tier big">${esc(pl.label)}</p>` : ''}<p class="pr-title">🎁 추첨 중…</p><div class="lk-slot big">${esc(f.name)}</div><p class="pr-sub">${w.length}명을 뽑아요 · 대상 ${pl.pool || 0}명</p></div>`
         : `<div class="pr-lucky">${pl.label ? `<p class="lk-tier big">${esc(pl.label)}</p>` : ''}<p class="pr-title">🎉 당첨을 축하합니다!</p><ol class="lk-list big${w.length > 4 ? ' many' : ''}">` +
           w.slice(0, f.shown).map((x, i) => `<li><b>${i + 1}</b>${LuckyView.label(x, esc, ctx.teamName)}</li>`).join('') + '</ol></div>';
     } else if (p === 'talk') {
       main = TalkView.view(state, config, esc, true, now);
-    } else if (p === 'award') {
+    } else if (p === 'opening' || p === 'dress' || p === 'dinner') {
+      main = StageView.view(state, config, esc, true);
+    } else if (p === 'fortune' && !(ph === 'open' && cdLeft > 0)) {
+      main = CoupleView.present(state, esc, rawTn, agg ? (agg.birthCount || 0) : 0);
+    } else if (p === 'award' || p === 'award2') {
       main = AwardView.view(state, config, esc, true);
     } else if (p === 'lobby') {
       main = `<div class="pr-lobby"><div class="pr-qr">${ctx.qrSvg}</div><div>
         <p class="pr-kicker">✨ ${esc(config.eventTitle || '연말 행사')} ✨</p>
         <p class="pr-big">휴대폰 카메라로<br>QR을 찍어 참여하세요</p>
-        <p class="pr-sub">테이블의 QR을 찍으면 테이블이 자동으로 골라져요 · 이름과 소속팀을 적으면 끝!</p>
+        <p class="pr-sub">테이블의 QR을 찍으면 테이블이 자동으로 골라져요 · 이름과 생년월일을 적으면 끝!</p>
         <div class="pr-teams${config.teamCount > 11 ? ' many' : ''}">` + Array.from({ length: config.teamCount }, (_, i) =>
           `<div><span>${tn(i + 1)}</span><b>${ctx.byTeam[i + 1] || 0}</b></div>`).join('') +
           (ctx.waiting !== null && ctx.waiting !== undefined ? `<div class="pr-wait"><span>팀 선택 대기 중</span><b>${ctx.waiting}</b></div>` : '') + `</div></div></div>`;
@@ -110,32 +116,31 @@
         <p class="pr-end-sub">올 한 해 정말 수고 많으셨어요 · 2027년에도 잘 부탁드려요!</p></div>`;
     } else if (ph === 'ready' && p === 'game_quiz') {
       // 퀴즈 문제판: 고른 칸이 반짝, 끝난 칸은 흐리게. 문제 내용은 카운트다운 뒤에
-      main = `<p class="pr-title">🧩 ${esc(names[p] || p)} · 문제판</p>${QuizBoard.html(games.quiz, state.step, ctx.quizDone || new Set(), esc, { big: true })}` +
-        `<p class="pr-sub" style="text-align:center">이번 문제: <b>${esc((item && item.cat) || '')}</b> · 카운트다운 뒤에 공개돼요</p>`;
+      main = `<p class="pr-title">🧩 ${esc(names[p] || p)} · 문제판</p>${QuizBoard.html(games.quiz, state.step, ctx.quizDone || new Set(), esc, { big: true, admin: true })}` +
+        `<p class="pr-sub" style="text-align:center">이번 문제: <b>${esc((item && item.cat) || '')}</b> · 다른 칸을 누르면 문제가 바뀌어요</p>`;
     } else if (ph === 'ready') {
       // 문제는 숨기고 방법 · 예시 화면만 (카운트다운 뒤 다 같이 공개)
-      main = `<p class="pr-title">${esc(names[p] || p)}${total > 1 && p !== 'fortune' ? ` · 문제 ${state.step + 1}` : ''}</p>${demo()}<div class="pr-card"><p class="pr-card-title">📖 이렇게 해요</p>${howto()}</div>`;
+      main = `<p class="pr-title">${esc(names[p] || p)}${total > 1 ? ` · 문제 ${state.step + 1}` : ''}</p>${demo()}<div class="pr-card"><p class="pr-card-title">📖 이렇게 해요</p>${howto()}</div>`;
     } else if (ph === 'open' && cdLeft > 0) {
-      main = `<div class="pr-countdown"><p>${mission ? '🚨 긴급 미션 · 짝꿍을 찾아라!' : esc(names[p] || p)}${p === 'game_quiz' && item ? ` · ${esc(item.cat || '')}` : (total > 1 && !mission && p !== 'fortune' ? ` · 문제 ${state.step + 1}` : '')}</p><b>${Math.ceil(cdLeft / 1000)}</b><p>다 같이 시작해요!</p></div>`;
+      main = `<div class="pr-countdown"><p>${esc(names[p] || p)}${p === 'game_quiz' && item ? ` · ${esc(item.cat || '')}` : (total > 1 ? ` · 문제 ${state.step + 1}` : '')}</p><b>${Math.ceil(cdLeft / 1000)}</b><p>다 같이 시작해요!</p></div>`;
     } else if (ph === 'open') {
       // 응답 중: «지금 참여하세요!» 옆에 큰 남은 시간 (10초 멈추기는 시간을 숨김)
       const left = pl.closeAt ? Math.max(0, Math.ceil((pl.closeAt - now) / 1000)) : null;
       const clock = p === 'game_ten' ? '<span class="pr-clock ten">▶ 시작 누르고 마음속으로 10초!</span>'
         : (left !== null ? `<span class="pr-clock${left <= 5 ? ' hurry' : ''}">⏱ ${left}초</span>` : '');
-      const q = mission ? '<p class="pr-big" style="text-align:center">휴대폰에 나온 카드의 주인, 내 짝꿍을 찾아 이름을 적어 주세요!<br>내 카드를 받은 사람도 나를 찾고 있어요</p>' : question(false);
+      const q = question(false);
       const h = ctx.howto && ctx.howto[p];
       const tip = h && h.tip ? (typeof h.tip === 'function' ? h.tip(games) : h.tip) : '';
       main = `<p class="pr-hero pr-go"><span>🟢 지금 참여하세요!</span>${clock}</p>${q || (tip ? `<p class="pr-big" style="text-align:center">💡 ${tip}</p>` : '')}${progress()}`;
     } else if (ph === 'closed') {
-      main = `<p class="pr-hero">⏹ ${mission ? '미션 종료!' : (['game_ten', 'game_reaction', 'game_shake'].includes(p) ? '종료!' : '마감!')}</p>${progress()}` +
+      main = `<p class="pr-hero">⏹ ${['game_ten', 'game_reaction', 'game_shake'].includes(p) ? '종료!' : '마감!'}</p>${progress()}` +
         '<p class="pr-sub" style="text-align:center">🏆 결과 집계 중<i class="dots"><b>.</b><b>.</b><b>.</b></i></p>';
     } else if (ph === 'result') {
-      const head = mission && r && typeof r.found === 'number' ? `<p class="pr-big" style="text-align:center">${r.of}명 중 ${r.found}명 성공!</p>` : '';
-      main = `<div class="pr-result"><p class="pr-title">🏆 ${mission ? '긴급 미션' : esc(names[p] || p)} 결과</p>${question(true)}${head}` + resultHtml(r, mission ? 'match' : p, esc, item, tn, rawTn) + '</div>';
+      main = `<div class="pr-result"><p class="pr-title">🏆 ${esc(names[p] || p)} 결과</p>${question(true)}` + resultHtml(r, p, esc, item, tn, rawTn) + '</div>';
     }
 
     // 시작(대기) · 마무리 화면은 축제 배경 (2026-12-24)
-    return `<div class="pr-wrap${p === 'lobby' || p === 'end' || p === 'award' ? ' pr-festive' : ''}">${top}<div class="pr-body"><div class="pr-main">${main}</div>${side}</div></div>`;
+    return `<div class="pr-wrap${['lobby', 'end', 'award', 'award2', 'opening', 'dress', 'dinner', 'fortune'].includes(p) ? ' pr-festive' : ''}">${top}<div class="pr-body"><div class="pr-main">${main}</div>${side}</div></div>`;
   };
 
   // 결과 화면이 가운데 칸 높이를 넘으면 넘치지 않을 때까지 통째로 줄인다 (발표 화면은 스크롤이 없어 넘친 줄은 안 보인다)

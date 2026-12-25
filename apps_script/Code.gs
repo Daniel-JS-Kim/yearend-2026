@@ -13,10 +13,12 @@
 //
 // 2026-12-24 (v12): 참가 등록에 소속팀(dept) · 한마디(word), 시상(award) 프로그램, 투표 후보 번호 확인
 
+// 2026-12-25 (v13): 참가 등록에 생년월일(birth, 숫자 YYYYMMDD · 0 = 안 적음), 1부 화면(opening · dress · dinner)과 레크레이션 시상(award2), 초기화하면 오프닝부터
+
 // ── 1. 설정 ─────────────────────────────────────────────────
 var SHEETS = {
   state: ['rev', 'program', 'step', 'phase', 'phaseAt', 'payload', 'live', 'updated_at', 'epoch', 'devEpoch', 'cleared'],
-  devices: ['device_id', 'team', 'joined_at', 'last_join_at', 'nick', 'dept', 'word'],
+  devices: ['device_id', 'team', 'joined_at', 'last_join_at', 'nick', 'dept', 'word', 'birth'],
   responses: ['ts', 'device_id', 'team', 'program', 'step', 'value', 'extra'],
   results: ['key', 'program', 'step', 'team_points', 'updated_at'],
   adjustments: ['ts', 'team', 'delta'],
@@ -26,7 +28,8 @@ var SHEETS = {
 // lucky: 추첨 (2026-12-13, 순서표 밖에서 언제든 끼워 넣음. 당첨자는 관리자 화면이 뽑아 payload 로 넘긴다)
 // talk: 팀별 소회 · 다짐 (2026-12-14, 응답 없음. step = 지금 말하는 팀 순번, payload.order = 섞은 순서)
 // award: 시상 (2026-12-24, 응답 없음. step = 시상 번호, 결과 단계의 payload.names = 받는 사람)
-var PROGRAMS = ['lobby', 'talk', 'vote', 'award', 'fortune', 'game_reaction', 'game_ten', 'game_shake', 'game_balance', 'game_price', 'game_quiz', 'game_zoom', 'end', 'lucky'];
+// opening · dress · dinner: 1부 화면, award2: 2부 레크레이션 시상 (2026-12-25, 모두 응답 없음)
+var PROGRAMS = ['opening', 'dress', 'dinner', 'award2', 'lobby', 'talk', 'vote', 'award', 'fortune', 'game_reaction', 'game_ten', 'game_shake', 'game_balance', 'game_price', 'game_quiz', 'game_zoom', 'end', 'lucky'];
 var PHASES = ['ready', 'open', 'closed', 'result'];
 var CACHE_SEC = 21600;   // CacheService 최대 보관 시간 (기본 600초라 꼭 지정)
 var LOCK_MS = 2000;      // 잠금 대기 최대 (길면 동시 실행 수를 잡아먹음)
@@ -88,6 +91,14 @@ function cleanNick(n) { return cleanText(n, 10); }
 function cleanWord(n) { return cleanText(n, 40); }
 // 소속팀 번호: 0 = 아직 안 고름, 1..DEPT_COUNT. 범위 밖은 거절
 function validDept(d) { return d === Math.floor(d) && d >= 0 && d <= deptCount(); }
+// 생년월일: 0(안 적음) 또는 실제로 있는 날짜 YYYYMMDD (js/scoring.js 의 validBirth 와 같게)
+function validBirth(n) {
+  if (n === 0) return true;
+  if (n !== Math.floor(n)) return false;
+  var y = Math.floor(n / 10000), m = Math.floor(n / 100) % 100, d = n % 100;
+  if (y < 1930 || y > 2012 || m < 1 || m > 12 || d < 1) return false;
+  return d <= new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
 function validValue(program, v, extra) {
   extra = extra || {};
   if (program === 'vote') return validTeam(v);
@@ -126,7 +137,7 @@ function deviceIds() { return rows('devices').map(function (r) { return String(r
 // ── 4. 진행 상태: 캐시에서 읽고, 없으면 시트에서 ─────────────────────
 // devEpoch: 접속 기기 목록을 비울 때 1 증가. 휴대폰은 이 값이 바뀌면 참가 등록을 다시 한다
 // cleared: «다시 하기» 로 문제 응답을 지운 시각 { 'program|step': ms }. 그 전에 쓰인 캐시 응답은 집계에서 버린다
-function defaultState() { return { rev: 0, program: 'lobby', step: 0, phase: 'ready', phaseAt: Date.now(), payload: {}, live: {}, epoch: 0, devEpoch: 0, cleared: {} }; }
+function defaultState() { return { rev: 0, program: 'opening', step: 0, phase: 'ready', phaseAt: Date.now(), payload: {}, live: {}, epoch: 0, devEpoch: 0, cleared: {} }; }
 function readState() {
   var cache = CacheService.getScriptCache();
   var c = cache.get('state');
@@ -176,6 +187,8 @@ function join(b) {
   // 소속팀 · 한마디 (2026-12-24). 옛 화면처럼 안 보내면 0 · 빈칸
   var dept = b.dept === undefined || b.dept === null ? 0 : Number(b.dept);
   if (!validDept(dept)) return { ok: false, reason: 'invalid' };
+  var birth = b.birth === undefined || b.birth === null ? 0 : Number(b.birth);
+  if (!validBirth(birth)) return { ok: false, reason: 'invalid' };
   return withLock(function () {
     var sh = sheet('devices');
     var v = sh.getDataRange().getValues();
@@ -183,11 +196,11 @@ function join(b) {
     var word = cleanWord(b.word);
     for (var i = 1; i < v.length; i++) {
       if (v[i][0] === b.device_id) {
-        sh.getRange(i + 1, 2, 1, 6).setValues([[b.team, v[i][2], Date.now(), nick, dept, word]]);
+        sh.getRange(i + 1, 2, 1, 7).setValues([[b.team, v[i][2], Date.now(), nick, dept, word, birth]]);
         return { ok: true };
       }
     }
-    sh.appendRow([b.device_id, b.team, Date.now(), Date.now(), nick, dept, word]);
+    sh.appendRow([b.device_id, b.team, Date.now(), Date.now(), nick, dept, word, birth]);
     return { ok: true };
   });
 }
@@ -303,7 +316,7 @@ function roster() {
     devices: devRows.map(function (r) {
       var d = String(r[0]);
       return { device: d, team: Number(r[1]), nick: String(r[4] || ''), active: nowMs - Number(hb['hb|' + r[0]] || 0) <= ACTIVE_MS,
-               fid: d in fidOf ? fidOf[d] : null, dept: Number(r[5] || 0), word: String(r[6] === undefined ? '' : r[6]) };
+               fid: d in fidOf ? fidOf[d] : null, dept: Number(r[5] || 0), word: String(r[6] === undefined ? '' : r[6]), birth: Number(r[7] || 0) };
     })
   };
 }
@@ -394,7 +407,8 @@ function agg(b) {
   });
   // 운세 뽑은 수는 운세 때만, 누적 점수는 light(결과 공개 직전 집계)가 아닐 때만 읽는다 (시트 읽기 줄이기)
   return { devicesByTeam: devicesByTeam, activeByTeam: activeByTeam, responses: responses, answer: answer, answerItems: answerItems,
-           totals: b.light ? {} : totals(), drawCount: b.program === 'fortune' ? rows('fortune_draws').length : 0 };
+           totals: b.light ? {} : totals(), drawCount: b.program === 'fortune' ? rows('fortune_draws').length : 0,
+           birthCount: devRows.filter(function (r) { return Number(r[7] || 0) > 0; }).length };
 }
 
 function score(b) {

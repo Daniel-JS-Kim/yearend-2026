@@ -7,8 +7,10 @@
   window.Games = window.Games || {};
   window.AdminGames = window.AdminGames || {};
 
+  // 1부 시상은 config.awards, 2부 레크레이션 시상은 config.awards2 (2026-12-25)
+  const listOf = (config, program) => (program === 'award2' ? config.awards2 : config.awards) || [];
   function view(s, config, esc, big) {
-    const list = config.awards || [];
+    const list = listOf(config, s.program);
     const a = list[s.step] || { name: '시상' };
     const names = (s.phase === 'result' && s.payload && Array.isArray(s.payload.names)) ? s.payload.names : [];
     let html = `<div class="aw${big ? ' big' : ''}"><p class="aw-kicker">🏆 시상${list.length > 1 ? ` ${s.step + 1} / ${list.length}` : ''}</p>` +
@@ -21,7 +23,7 @@
     }
     return html + '</div>';
   }
-  window.AwardView = { view };
+  window.AwardView = { view, listOf };
 
   // ── 참석자 화면 ───────────────────────────────────────────
   window.Games.award = {
@@ -29,9 +31,10 @@
       el.innerHTML = view(s, ctx.config, ctx.esc, false);
       // 발표되는 순간 한 번만 꽃가루 (새로고침해도 또 뿌리지 않게 기기에 기억)
       if (s.phase === 'result' && s.payload && (s.payload.names || []).length && window.LuckyView) {
-        const key = `lucky_fx|award|${s.step}|${s.rev}`;
+        const key = `lucky_fx|${s.program}|${s.step}|${s.rev}`;
         if (!ctx.Api.store.get(key)) { ctx.Api.store.set(key, 1); LuckyView.confetti({ count: 200, ms: 5000 }); }
       }
     }
   };
+  window.Games.award2 = window.Games.award;
 })();

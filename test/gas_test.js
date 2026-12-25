@@ -78,7 +78,7 @@ const sub = (device_id, team, program, step, value, extra) => post({ a: 'submit'
 // ── 2. 준비 ──────────────────────────────────────────────────
 console.log(`[1] 준비 | ${now()}`);
 ctx.setup();
-check('기본 상태', [get('state').program, get('state').phase, get('state').rev], ['lobby', 'ready', 0]);
+check('기본 상태', [get('state').program, get('state').phase, get('state').rev], ['opening', 'ready', 0]);
 
 // ── 3. 참가 등록 ──────────────────────────────────────────────
 console.log(`\n[2] 참가 등록 | ${now()}`);
@@ -235,7 +235,7 @@ check('비밀번호 없으면 거절', post({ a: 'reset', scope: 'all' }).reason
 admin('reset', { scope: 'all' });
 g = admin('agg', { program: 'game_quiz', step: 0 });
 check('전체 리셋: 점수 0 · 뽑기 0 · 참가자까지 지움', [g.totals[1], g.drawCount, JSON.stringify(g.devicesByTeam)], [0, 0, '{}']);
-check('전체 리셋: 상태 lobby', get('state').program, 'lobby');
+check('전체 리셋: 오프닝으로', get('state').program, 'opening');
 check('전체 리셋: epoch · devEpoch 둘 다 증가', [JSON.parse(cache.state).epoch, JSON.parse(cache.state).devEpoch], [1, 1]);
 ['tabA', 'tabB'].forEach(d => post({ a: 'join', device_id: d, team: 1 }));
 post({ a: 'join', device_id: 'tabC', team: 3 });
@@ -333,4 +333,15 @@ check('CLOSE_AT 지나면 참가 거절', post({ a: 'join', device_id: 'tabA', t
 check('CLOSE_AT 지나면 뽑기 거절', post({ a: 'draw', device_id: 'new' }).reason, 'closed');
 
 // ── 결과 요약 ──────────────────────────────────────────────────
+// ── 2026-12-25 (v13): 생년월일 · 새 프로그램 ─────────────────────────
+props.CLOSE_AT = '';
+delete cache.props;
+admin('reset', { scope: 'all' });
+const J = o => post(Object.assign({ a: 'join', team: 1, nick: '가' }, o));
+check('생년월일 등록 · 안 보내면 0', [J({ device_id: 'b1', birth: 19900315 }).ok, J({ device_id: 'b2' }).ok], [true, true]);
+check('없는 날짜는 거절', [J({ device_id: 'b3', birth: 19990229 }).reason, J({ device_id: 'b3', birth: '=1' }).reason], ['invalid', 'invalid']);
+check('명단에 생년월일 · 집계에는 인원수만', [admin('roster', {}).devices.map(d => d.birth), admin('agg', { program: 'fortune', step: 0 }).birthCount], [[19900315, 0], 1]);
+check('다시 등록하면 고쳐짐', [J({ device_id: 'b2', birth: 20000229 }).ok, admin('roster', {}).devices.map(d => d.birth)], [true, [19900315, 20000229]]);
+check('새 프로그램으로 이동', ['opening', 'dress', 'dinner', 'award2'].map(p => admin('admin_set', { program: p, step: 0, phase: 'ready', payload: {} }).program), ['opening', 'dress', 'dinner', 'award2']);
+
 console.log(`\n결과 | 일치 ${pass}건, 불일치 ${fail}건 | ${now()}`);
