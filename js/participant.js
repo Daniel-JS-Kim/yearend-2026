@@ -115,7 +115,7 @@ window.Games = window.Games || {};
     main.innerHTML = `<p class="p-title">이름을 적어 주세요</p>
       <p class="p-sub"><b>${esc(teamName(team))}</b> · 게임 순위에 이름이 보여요 (10자까지)</p>
       <div class="nick-row"><input id="nick-in" maxlength="20" autocomplete="name" placeholder="예: 홍길동" value="${esc(nick || '')}"></div>
-      <p class="nick-label">생년월일 8자리 <span>(안 적으면 궁합에서 빠져요)</span></p>
+      <p class="nick-label">생년월일 8자리</p>
       <div class="nick-row"><input id="birth-in" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="예: 19900315" value="${birth || ''}"></div>
       <p class="p-sub" id="birth-msg" style="margin-top:6px">화면에 공개하지 않고, 행사가 끝나면 지워요.</p>
       <p class="nick-label">MBTI <span>(하나씩 골라요 · 몰라도 괜찮아요)</span></p>
