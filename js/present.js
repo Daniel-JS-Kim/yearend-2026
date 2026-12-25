@@ -99,14 +99,14 @@
     } else if (p === 'opening' || p === 'dress' || p === 'dinner') {
       main = StageView.view(state, config, esc, true);
     } else if (p === 'fortune' && !(ph === 'open' && cdLeft > 0)) {
-      main = CoupleView.present(state, esc, rawTn, agg ? (agg.birthCount || 0) : 0);
+      main = CoupleView.present(state, config, esc, rawTn, agg ? (agg.birthCount || 0) : 0);
     } else if (p === 'award' || p === 'award2') {
       main = AwardView.view(state, config, esc, true);
     } else if (p === 'lobby') {
       main = `<div class="pr-lobby"><div class="pr-qr">${ctx.qrSvg}</div><div>
         <p class="pr-kicker">✨ ${esc(config.eventTitle || '연말 행사')} ✨</p>
         <p class="pr-big">휴대폰 카메라로<br>QR을 찍어 참여하세요</p>
-        <p class="pr-sub">테이블의 QR을 찍으면 테이블이 자동으로 골라져요 · 이름과 생년월일을 적으면 끝!</p>
+        <p class="pr-sub">테이블의 QR을 찍으면 테이블이 자동으로 골라져요 · 이름 · 생년월일 · MBTI를 적으면 끝!</p>
         <div class="pr-teams${config.teamCount > 11 ? ' many' : ''}">` + Array.from({ length: config.teamCount }, (_, i) =>
           `<div><span>${tn(i + 1)}</span><b>${ctx.byTeam[i + 1] || 0}</b></div>`).join('') +
           (ctx.waiting !== null && ctx.waiting !== undefined ? `<div class="pr-wait"><span>팀 선택 대기 중</span><b>${ctx.waiting}</b></div>` : '') + `</div></div></div>`;

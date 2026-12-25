@@ -767,3 +767,10 @@ button.qb-cell { width: 100%; cursor: pointer; }
 .cp-list.big { grid-template-columns: 1fr 1fr; gap: 2vh 1.4vw; width: 96%; }
 .cp-list.big .cp-card.first, .cp-list.big .cp-card:only-child { grid-column: 1 / -1; }
 .cp-list.big .cp-card:not(.first):not(:only-child) .cp-names { font-size: clamp(22px, 2.5vw, 46px); }
+/* MBTI 고르기 */
+.mbti { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.mbti-row { display: grid; gap: 6px; }
+.mbti-row button { min-height: 54px; padding: 4px; font-size: 13px; border-width: 2px; line-height: 1.2; }
+.mbti-row button b { display: block; font-size: 22px; }
+.mbti-row button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+#mbti-msg { min-height: 1.4em; margin: 6px 0 0; text-align: center; font-weight: 700; }

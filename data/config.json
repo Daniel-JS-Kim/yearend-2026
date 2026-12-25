@@ -114,11 +114,6 @@
       "count": 3,
       "from": "dress",
       "unit": "명"
-    },
-    {
-      "name": "장기자랑 우수자",
-      "count": 3,
-      "unit": "명"
     }
   ],
   "luckyTiers": [
@@ -140,7 +135,7 @@
   "dressTitle": "귀여운 양말",
   "awards2": [
     {
-      "name": "베스트 커플상",
+      "name": "환상의 짝꿍상",
       "count": 1,
       "from": "couple",
       "unit": "쌍"

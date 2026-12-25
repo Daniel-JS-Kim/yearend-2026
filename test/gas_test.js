@@ -342,6 +342,7 @@ check('생년월일 등록 · 안 보내면 0', [J({ device_id: 'b1', birth: 199
 check('없는 날짜는 거절', [J({ device_id: 'b3', birth: 19990229 }).reason, J({ device_id: 'b3', birth: '=1' }).reason], ['invalid', 'invalid']);
 check('명단에 생년월일 · 집계에는 인원수만', [admin('roster', {}).devices.map(d => d.birth), admin('agg', { program: 'fortune', step: 0 }).birthCount], [[19900315, 0], 1]);
 check('다시 등록하면 고쳐짐', [J({ device_id: 'b2', birth: 20000229 }).ok, admin('roster', {}).devices.map(d => d.birth)], [true, [19900315, 20000229]]);
+check('MBTI: 맞는 값만 · 안 보내면 빈칸', [J({ device_id: 'b1', birth: 19900315, mbti: 'ENFP' }).ok, J({ device_id: 'b1', mbti: 'XXXX' }).reason, admin('roster', {}).devices.map(d => d.mbti)], [true, 'invalid', ['ENFP', '']]);
 check('새 프로그램으로 이동', ['opening', 'dress', 'dinner', 'award2'].map(p => admin('admin_set', { program: p, step: 0, phase: 'ready', payload: {} }).program), ['opening', 'dress', 'dinner', 'award2']);
 
 console.log(`\n결과 | 일치 ${pass}건, 불일치 ${fail}건 | ${now()}`);

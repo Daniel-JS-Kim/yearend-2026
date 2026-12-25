@@ -74,7 +74,8 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   const voteResult = epochStore('vote_result');   // 투표 결과(득표 순) → 시상의 드레스코드 우수자
   const awardDrafts = epochStore('award_draft');  // 시상마다 넣어 둔 받는 사람 { 시상 번호: [이름] }
   const dressStore = epochStore('dress_data');    // 드레스코드: 테이블 1등 · 대결 1~3위
-  const coupleStore = epochStore('couple_top');   // AI 궁합 베스트 커플 (공개 전에는 서버로 보내지 않는다)
+  const coupleStore = epochStore('couple_top');   // AI 궁합 환상의 짝꿍 { couples, boss } (공개 전에는 서버로 보내지 않는다)
+  const bossStore = epochStore('boss_pick');      // 담당님으로 고른 사람의 기기 번호
   const talkHidden = epochStore('talk_hidden');   // 숨긴 한마디(기기 번호)
   const tiersDone = epochStore('lucky_tiers');    // 이미 뽑은 등수 추첨
 
@@ -470,6 +471,9 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     if (state.program === 'vote' && state.phase === 'ready') {
       key = 'vote|' + JSON.stringify(state.payload.candidates || []);
       build = buildVoteSetup;
+    } else if (state.program === 'fortune' && state.phase === 'ready') {
+      key = `fortune|${state.rev}`;
+      build = buildBossSetup;
     } else if (state.program === 'dress') {
       key = `dress|${state.epoch}`;
       build = buildDressSetup;
@@ -540,7 +544,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       if (!auto.length) note = '드레스코드 대결 결과가 아직 없어요. 직접 적어도 돼요.';
     }
     if (a.from === 'couple') {
-      const best = (coupleStore.get() || [])[0];
+      const best = ((coupleStore.get() || {}).couples || [])[0];
       if (best) auto = [`${best.a.n} ♥ ${best.b.n}`];
       else note = 'AI 궁합을 아직 안 했어요. 직접 적어도 돼요.';
     }
@@ -721,7 +725,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     $('skip-btn').disabled = busy;
     $('prev-prog').disabled = busy || !progAt(-1);
     $('board-btn').classList.toggle('hidden', !(state.program === 'game_quiz' && state.phase === 'result' && nextQuiz() >= 0));
-    $('input-btn').classList.toggle('hidden', !['dress', 'award', 'award2', 'vote', 'talk'].includes(state.program));
+    $('input-btn').classList.toggle('hidden', !(['dress', 'award', 'award2', 'vote', 'talk'].includes(state.program) || (state.program === 'fortune' && state.phase === 'ready')));
     $('lucky-open').disabled = busy;
   }
 
@@ -745,7 +749,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     });
     if (html !== lastPresentHtml) { $('present').innerHTML = html; lastPresentHtml = html; fitPresent($('present')); }
     // 마무리로 넘어온 순간, 시상을 발표하는 순간 꽃가루 한 번 (2026-12-24)
-    const fxKey = (state.program.indexOf('award') === 0 || state.program === 'dress' || (state.program === 'fortune' && !((state.payload.total || 0) - (state.payload.couples || []).length))) && state.phase === 'result' ? `award|${state.step}|${state.rev}` : state.program;
+    const fxKey = (state.program.indexOf('award') === 0 || state.program === 'dress' || (state.program === 'fortune' && (state.payload.boss || (state.payload.couples || []).some(c => c.rank === 1)))) && state.phase === 'result' ? `award|${state.step}|${state.rev}` : state.program;
     if (fxKey !== lastFxProg && window.LuckyView) {
       if (state.program === 'end') LuckyView.confetti({ count: 320, ms: 6000 });
       if (fxKey.indexOf('award|') === 0) LuckyView.confetti({ count: 260, ms: 5000 });
@@ -866,20 +870,46 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   }
 
   // ── 6-2. AI 궁합 (2026-12-25) ─────────────────────────────
-  // 시작: 명단의 생년월일로 궁합을 계산해 휴대폰에 보낸다. 그다음 누를 때마다 베스트 커플을 3위 → 2위 → 1위로 하나씩 공개
+  // 시작: 명단의 생년월일로 궁합을 계산해 휴대폰에 보낸다. 그다음 누를 때마다 환상의 짝꿍을 3위 → 2위 → 1위, 마지막으로 담당님의 짝꿍을 공개
   async function fortuneNext() {
     if (state.phase === 'ready') {
       const res = await Api.admin('roster', {});
       if (!res || !Array.isArray(res.devices)) { notice('명단을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요'); return; }
-      const m = Scoring.coupleMatch(res.devices.filter(d => d.team !== WAIT_TEAM), 3);
+      const people = res.devices.filter(d => d.team !== WAIT_TEAM);
+      const m = Scoring.coupleMatch(people, 3);
       if (!m.couples.length) { notice(`생년월일을 적은 사람이 ${m.count}명이라 궁합을 볼 수 없어요`); return; }
-      coupleStore.set(m.couples);
-      return setState('fortune', 0, 'open', { match: m.match, total: m.couples.length });
+      const bossId = bossStore.get();
+      const bossMan = people.find(d => d.device === bossId), bm = m.match[bossId];
+      const boss = bossMan && bm ? { a: { n: bossMan.nick, t: bossMan.team }, b: { n: bm.n, t: bm.t }, s: bm.s, w: bm.w } : null;
+      if (bossId && !boss) { notice('담당님이 생년월일을 안 적었거나 다시 입장했어요. 조작판에서 확인해 주세요 (고르지 않으면 담당님 순서만 빠져요)'); openDrawer(true); return; }
+      coupleStore.set({ couples: m.couples, boss });
+      return setState('fortune', 0, 'open', { match: m.match, total: m.couples.length + (boss ? 1 : 0), hasBoss: !!boss });
     }
-    const all = coupleStore.get() || [];
+    const saved = coupleStore.get() || {}, all = saved.couples || [];
     const n = ((state.payload || {}).couples || []).length + 1;
-    if (n > all.length) return;
+    if (n > all.length) return saved.boss && !state.payload.boss ? setState('fortune', 0, 'result', Object.assign(basePayload(), { boss: saved.boss })) : undefined;
     return setState('fortune', 0, 'result', Object.assign(basePayload(), { couples: all.slice(all.length - n) }));
+  }
+
+  // 담당님 고르기: 입장한 사람 명단에서 (생년월일을 적었는지만 보여 준다)
+  let bossList = null, bossBusy = false;
+  async function loadBossList() {
+    if (bossBusy) return;
+    bossBusy = true;
+    const res = await Api.admin('roster', {}).finally(() => { bossBusy = false; });
+    bossList = res && Array.isArray(res.devices) ? res.devices.filter(d => d.team !== WAIT_TEAM && d.nick).sort((a, b) => a.nick.localeCompare(b.nick, 'ko')) : [];
+    setupKey = null;
+    drawSetup();
+  }
+  function buildBossSetup(el) {
+    const cur = bossStore.get();
+    el.innerHTML = `<h2>💫 담당님 고르기 · 마지막에 «담당님의 짝꿍» 을 발표해요</h2>
+      <select id="boss-in" class="dept-in"><option value="">고르지 않음</option>${(bossList || []).map(d =>
+        `<option value="${esc(d.device)}"${d.device === cur ? ' selected' : ''}>${esc(d.nick)} · ${esc(teamName(d.team))}${d.birth ? '' : ' (생년월일 없음)'}</option>`).join('')}</select>
+      <p class="tools"><button id="boss-reload">🔄 명단 새로 불러오기</button></p>`;
+    $('boss-in').addEventListener('change', e => bossStore.set(e.target.value || null));
+    $('boss-reload').addEventListener('click', loadBossList);
+    if (!bossList) loadBossList();
   }
 
   // ── 6-2-1. 드레스코드 대결 (2026-12-25) ─────────────────────────

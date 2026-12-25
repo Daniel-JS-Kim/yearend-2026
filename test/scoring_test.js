@@ -276,7 +276,7 @@ check('누적 점수 순위 · 공동 순위', S.rankTotals({ 1: 10, 2: 25, 3: 1
 console.log(`\n[17] AI 궁합 | ${now()}`);
 check('날짜 확인: 실제로 있는 날만', [19900315, 20000229, 19990229, 19901301, 19290101, 20130101, 0].map(S.validBirth), [true, true, false, false, false, false, false]);
 check('띠 · 별자리', [19900315, 20001225, 19850119, 19840120].map(b => { const i = S.birthInfo(b); return i.animalName + ' ' + i.sign; }), ['말 물고기자리', '용 염소자리', '소 염소자리', '쥐 물병자리']);
-const folks = Array.from({ length: 50 }, (_, i) => ({ device: 'd' + i, team: i % 13 + 1, nick: '사람' + i, birth: (1970 + i % 30) * 10000 + (i % 12 + 1) * 100 + (i % 28 + 1) }));
+const folks = Array.from({ length: 50 }, (_, i) => ({ device: 'd' + i, team: i % 13 + 1, nick: '사람' + i, birth: (1970 + i % 30) * 10000 + (i % 12 + 1) * 100 + (i % 28 + 1), mbti: i % 5 ? 'EI'[i % 2] + 'NS'[(i >> 1) % 2] + 'FT'[(i >> 2) % 2] + 'PJ'[(i >> 3) % 2] : '' }));
 const cm = S.coupleMatch(folks, 3);
 check('모두에게 짝이 하나씩', Object.keys(cm.match).length, 50);
 check('점수는 60~99', Object.values(cm.match).every(m => m.s >= 60 && m.s <= 99), true);
@@ -284,6 +284,9 @@ check('베스트 커플 3쌍 · 사람이 겹치지 않음', new Set(cm.couples.
 check('1위 커플은 서로가 가장 잘 맞는 사람', [cm.match[folks.find(f => f.nick === cm.couples[0].a.n).device].n, cm.match[folks.find(f => f.nick === cm.couples[0].b.n).device].n], [cm.couples[0].b.n, cm.couples[0].a.n]);
 check('순서를 바꿔 계산해도 같은 결과', S.coupleMatch(folks.slice().reverse(), 3).couples.map(c => [c.a.n, c.b.n].sort().join()), cm.couples.map(c => [c.a.n, c.b.n].sort().join()));
 check('안 적은 사람 · 같은 사람의 두 번째 휴대폰은 빠짐', S.coupleMatch([{ device: 'a', nick: '가', birth: 19900315 }, { device: 'b', nick: '가', birth: 19900315 }, { device: 'c', nick: '나', birth: 0 }], 3).couples, []);
-check('이유에 띠 이름을 드러내지 않음', Object.values(cm.match).some(m => /[쥐소용뱀말양닭개]띠|자리는/.test(m.w)), false);
+check('이유에 띠 이름을 드러내지 않음', Object.values(cm.match).some(m => /[쥐소용뱀말양닭개]띠|자리는|[EI][NS][FT][PJ]/.test(m.w)), false);
+check('MBTI 확인', ['ENFP', 'ISTJ', 'ENPF', 'enfp', '', undefined].map(S.validMbti), [true, true, false, false, false, false]);
+const mb = (a, b) => S.compat({ birth: 19900315, mbti: a }, { birth: 19920723, mbti: b }).score;
+check('MBTI: 잘 맞으면 14점 차이 · 한쪽이 없으면 가운데', [mb('ENFP', 'INFP') - mb('ENFP', 'ESTJ'), mb('ENFP', '') - mb('ENFP', 'ESTJ')], [14, 7]);
 
 console.log(`\n결과 | 일치 ${pass}건, 불일치 ${fail}건 | ${now()}`);

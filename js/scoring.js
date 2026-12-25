@@ -334,23 +334,33 @@
     const animal = (((Math.floor(n / 10000) - 4) % 12) + 12) % 12;
     return { animal, animalName: ANIMALS[animal], sign: sign[1], element: sign[2] };
   }
-  // 두 사람 궁합 점수(60~99)와 이유. 이유에는 띠 · 별자리 이름을 넣지 않는다 (큰 화면에서 나이가 드러나지 않게)
-  function compat(b1, b2) {
-    const x = birthInfo(b1), y = birthInfo(b2);
+  const validMbti = m => typeof m === 'string' && /^[EI][NS][FT][PJ]$/.test(m);
+  // 두 사람 궁합 점수(60~99)와 이유: 띠(최대 16) + 별자리(10) + MBTI(14) + 두 생일로 정해지는 덤(0~4)
+  // MBTI 는 안 적은 사람이 있으면 가운데 점수 7. 이유에는 띠 · 별자리 · MBTI 이름을 넣지 않는다 (큰 화면에서 드러나지 않게)
+  // x, y = { birth, mbti }
+  function compat(p1, p2) {
+    const x = birthInfo(p1.birth), y = birthInfo(p2.birth);
     const gap = Math.abs(x.animal - y.animal);
-    let score = 60, why;
-    if ((x.animal + y.animal) % 12 === 1) { score += 18; why = '띠가 서로를 채워 주는 단짝'; }
-    else if (gap === 4 || gap === 8) { score += 16; why = '띠가 척척 맞는 한 팀'; }
-    else if (gap === 0) { score += 11; why = '띠가 같아 말 안 해도 통하는 사이'; }
+    let score = 55, why;
+    if ((x.animal + y.animal) % 12 === 1) { score += 16; why = '띠가 서로를 채워 주는 단짝'; }
+    else if (gap === 4 || gap === 8) { score += 14; why = '띠가 척척 맞는 한 팀'; }
+    else if (gap === 0) { score += 10; why = '띠가 같아 말 안 해도 통하는 사이'; }
     else if (gap === 6) { score += 2; why = '정반대라 더 끌리는 사이'; }
     else { score += 6; why = '알수록 편안해지는 사이'; }
-    if (x.element === y.element) { score += 13; why += ' · 별자리 기운이 닮았어요'; }
-    else if (x.element % 2 === y.element % 2) { score += 11; why += ' · 별자리 기운이 서로를 키워요'; }
-    else { score += 4; why += ' · 서로 다른 별자리라 배울 게 많아요'; }
-    const seed = nameHash(`${Math.min(b1, b2)}|${Math.max(b1, b2)}`);
-    return { score: Math.min(99, score + parseInt(seed, 16) % 9), why };
+    if (x.element === y.element) { score += 10; why += ' · 닮은 별자리 기운'; }
+    else if (x.element % 2 === y.element % 2) { score += 8; why += ' · 서로를 키우는 별자리'; }
+    else { score += 3; why += ' · 서로 다른 별자리'; }
+    if (validMbti(p1.mbti) && validMbti(p2.mbti)) {
+      const a = p1.mbti, b = p2.mbti;
+      // 보는 눈(N/S)이 같으면 가장 크게, 에너지(E/I)는 달라야, 판단(F/T) · 생활(P/J)은 같아야 좋다고 본다
+      const m = (a[1] === b[1] ? 6 : 0) + (a[0] !== b[0] ? 3 : 0) + (a[2] === b[2] ? 3 : 0) + (a[3] === b[3] ? 2 : 0);
+      score += m;
+      why += m >= 11 ? ' · MBTI도 찰떡' : (m >= 6 ? ' · MBTI도 잘 맞아요' : ' · MBTI는 달라서 새로워요');
+    } else score += 7;
+    const seed = nameHash(`${Math.min(p1.birth, p2.birth)}|${Math.max(p1.birth, p2.birth)}`);
+    return { score: score + parseInt(seed, 16) % 5, why };
   }
-  // people = [{ device, team, nick, birth }]
+  // people = [{ device, team, nick, birth, mbti }]
   // match: 기기마다 가장 잘 맞는 사람 { n, t, s, w }, couples: 겹치지 않는 상위 topN 쌍 (점수 높은 순)
   // 이름과 생년월일이 모두 같으면 같은 사람(휴대폰 두 대)으로 보고 짝짓지 않는다
   function coupleMatch(people, topN) {
@@ -359,7 +369,7 @@
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
       const a = list[i], b = list[j];
       if (a.birth === b.birth && nameKey(a.nick) === nameKey(b.nick)) continue;
-      const c = compat(a.birth, b.birth);
+      const c = compat(a, b);
       pairs.push({ a, b, s: c.score, w: c.why, tie: nameHash([a.device, b.device].sort().join('|')) });
     }
     // 동점은 기기 번호 해시로 정한다 (여러 번 계산해도 같은 결과)
@@ -387,7 +397,7 @@
 
   const api = { fmt, DEFAULT_RULES, GAME_RULES, round, rankTeams, scoreGame, scoreVote, scoreCandidates, pickTop, rankTotals, scoreBalance, scoreBalanceTeams, tallyBalance, confirmCode, totals, personalRanks,
                 teamName, shuffledIndexes, talkOrder, nameKey, nameHash, makePairs, flowStage,
-                validBirth, birthInfo, compat, coupleMatch };
+                validBirth, validMbti, birthInfo, compat, coupleMatch };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Scoring = api;
 })(this);

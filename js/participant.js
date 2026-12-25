@@ -24,6 +24,7 @@ window.Games = window.Games || {};
   const depts = useTalk ? (config.depts || []) : [];
   // 생년월일(숫자 YYYYMMDD, 0 = 안 적음): AI 궁합에만 쓰고 화면에는 띄우지 않는다
   let birth = Api.store.get('birth') || 0;
+  let mbti = Api.store.get('mbti') || '';   // 'ENFP' 처럼 네 글자, 빈칸 = 안 적음
   // 응답이 없는 화면: 상단 띠 · 남은 시간 · 전체 화면 알림을 띄우지 않는다
   const STATIC = ['opening', 'dress', 'dinner', 'end', 'talk', 'award', 'award2'];
   let dept = Api.store.get('dept') || 0;
@@ -114,9 +115,11 @@ window.Games = window.Games || {};
     main.innerHTML = `<p class="p-title">이름을 적어 주세요</p>
       <p class="p-sub"><b>${esc(teamName(team))}</b> · 게임 순위에 이름이 보여요 (10자까지)</p>
       <div class="nick-row"><input id="nick-in" maxlength="20" autocomplete="name" placeholder="예: 홍길동" value="${esc(nick || '')}"></div>
-      <p class="nick-label">생년월일 8자리 <span>(AI 궁합에만 써요 · 안 적으면 궁합에서 빠져요)</span></p>
+      <p class="nick-label">생년월일 8자리 <span>(안 적으면 궁합에서 빠져요)</span></p>
       <div class="nick-row"><input id="birth-in" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="예: 19900315" value="${birth || ''}"></div>
       <p class="p-sub" id="birth-msg" style="margin-top:6px">화면에 공개하지 않고, 행사가 끝나면 지워요.</p>
+      <p class="nick-label">MBTI <span>(하나씩 골라요 · 몰라도 괜찮아요)</span></p>
+      ${MbtiPick.html(mbti)}
       ${deptHtml}
       ${useTalk ? `<p class="nick-label">'26년 소감 한마디 <span>(안 적어도 돼요 · 40자까지)</span></p>
       <div class="nick-row"><input id="word-in" maxlength="80" autocomplete="off" placeholder="예: 올해도 다들 고생 많았어요!" value="${esc(word || '')}"></div>
@@ -130,9 +133,10 @@ window.Games = window.Games || {};
     const sync = () => {
       const b = readBirth(birthIn.value);
       $('birth-msg').textContent = b === null ? '날짜를 확인해 주세요 (예: 19900315). 비워 두어도 돼요.' : '화면에 공개하지 않고, 행사가 끝나면 지워요.';
-      ok.disabled = !cleanNick(input.value) || b === null || (!!deptIn && !Number(deptIn.value));
+      ok.disabled = !cleanNick(input.value) || b === null || MbtiPick.value(main) === null || (!!deptIn && !Number(deptIn.value));
     };
     birthIn.addEventListener('input', sync);
+    MbtiPick.bind(main, sync);
     input.addEventListener('input', () => {
       const v = Array.from(input.value).slice(0, 10).join('');
       if (v !== input.value) input.value = v;
@@ -151,6 +155,8 @@ window.Games = window.Games || {};
       word = wordIn ? cleanWord(wordIn.value) : '';
       birth = readBirth(birthIn.value);
       Api.store.set('birth', birth);
+      mbti = MbtiPick.value(main) || '';
+      Api.store.set('mbti', mbti);
       nickEdit = false;
       Api.store.set('nick', nick);
       Api.store.set('dept', dept);
@@ -169,9 +175,10 @@ window.Games = window.Games || {};
     get team() { return team; },
     get nick() { return nick; },
     get birth() { return birth; },
+    get mbti() { return mbti; },
     readBirth,
     // 궁합 화면에서 늦게 적은 생년월일 저장 · 다시 등록
-    setBirth(b) { birth = b; Api.store.set('birth', b); ensureJoined(); drawnRev = -1; render(); },
+    setBirth(b, m) { birth = b; mbti = m || ''; Api.store.set('birth', b); Api.store.set('mbti', mbti); ensureJoined(); drawnRev = -1; render(); },
     teamName,
     device: Api.deviceId, config, games, esc, toast, Api,
     resultTable: (result, unit, opts) => drawResultTable(result, unit, opts),
@@ -339,7 +346,7 @@ window.Games = window.Games || {};
           <p class="p-sub" style="margin:8px 0 0">게임마다 시작 전에 방법을 화면에 안내해 드려요.</p>
         </div>
         ${window.ScoreGuide ? ScoreGuide(config, esc) : ''}
-        <p class="lobby-note">이름은 게임 순위와 궁합에, 생년월일은 궁합에만 쓰고 행사가 끝나면 모두 지워요.<br>화면이 멈춘 것 같으면 새로고침해 주세요.</p>`;
+        <p class="lobby-note">이름은 게임 순위와 궁합에, 생년월일 · MBTI는 궁합에만 쓰고 행사가 끝나면 모두 지워요.<br>화면이 멈춘 것 같으면 새로고침해 주세요.</p>`;
       // 대기 중에 게임 사진을 미리 받아 둔다 (6-1)
       (games.zoom || []).forEach(q => { if (q.img) new Image().src = q.img; });
       (games.price || []).forEach(q => (q.items || []).forEach(it => { if (it.img) new Image().src = it.img; }));
@@ -592,7 +599,7 @@ window.Games = window.Games || {};
     vote: 'ans_vote_', game_quiz: 'quiz_', game_zoom: 'zoom_', game_ten: 'ten_',  // ten_start_ 는 아래에서 같이 지움
     game_reaction: 'reaction_', game_shake: 'shake_', game_balance: 'balance_', game_price: 'price_'
   };
-  const OUR_KEYS = /^(ans_vote_|quiz_|zoom_|ten_|reaction_|shake_|balance_|price_|match_|lucky_fx\||att\||fortune_id$|queue$|team$|nick$|dept$|word$|birth$|joined$)/;
+  const OUR_KEYS = /^(ans_vote_|quiz_|zoom_|ten_|reaction_|shake_|balance_|price_|match_|lucky_fx\||att\||fortune_id$|queue$|team$|nick$|dept$|word$|birth$|mbti$|joined$)/;
   function resetStoredAnswers(s) {
     const st = Api.store;
     const epoch = s.epoch || 0;
@@ -605,6 +612,7 @@ window.Games = window.Games || {};
       dept = 0;
       word = '';
       birth = 0;
+      mbti = '';
       nickEdit = false;
       drawnRev = -1; // 화면도 새로 그린다
     }
@@ -692,10 +700,10 @@ window.Games = window.Games || {};
       if (!waitTimer) waitTimer = setTimeout(() => { waitTimer = null; ensureJoined(true); }, Math.random() * 3000);
       return;
     }
-    const want = ready ? `${team}|${(state && state.devEpoch) || 0}|${nick}|${dept}|${word}|${birth}` : `wait|${(state && state.devEpoch) || 0}`;
+    const want = ready ? `${team}|${(state && state.devEpoch) || 0}|${nick}|${dept}|${word}|${birth}|${mbti}` : `wait|${(state && state.devEpoch) || 0}`;
     if (joining || Api.store.get('joined') === want) return;
     joining = true;
-    Api.join(ready ? team : WAIT_TEAM, ready ? nick : '', ready ? dept : 0, ready ? word : '', ready ? birth : 0).then(res => {
+    Api.join(ready ? team : WAIT_TEAM, ready ? nick : '', ready ? dept : 0, ready ? word : '', ready ? birth : 0, ready ? mbti : '').then(res => {
       joining = false;
       if (res && res.ok) Api.store.set('joined', want);
     });

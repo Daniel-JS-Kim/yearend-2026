@@ -14,11 +14,12 @@
 // 2026-12-24 (v12): 참가 등록에 소속팀(dept) · 한마디(word), 시상(award) 프로그램, 투표 후보 번호 확인
 
 // 2026-12-25 (v13): 참가 등록에 생년월일(birth, 숫자 YYYYMMDD · 0 = 안 적음), 1부 화면(opening · dress · dinner)과 레크레이션 시상(award2), 초기화하면 오프닝부터
+// 2026-12-25 (v14): 참가 등록에 MBTI(mbti, 빈칸 = 안 적음)
 
 // ── 1. 설정 ─────────────────────────────────────────────────
 var SHEETS = {
   state: ['rev', 'program', 'step', 'phase', 'phaseAt', 'payload', 'live', 'updated_at', 'epoch', 'devEpoch', 'cleared'],
-  devices: ['device_id', 'team', 'joined_at', 'last_join_at', 'nick', 'dept', 'word', 'birth'],
+  devices: ['device_id', 'team', 'joined_at', 'last_join_at', 'nick', 'dept', 'word', 'birth', 'mbti'],
   responses: ['ts', 'device_id', 'team', 'program', 'step', 'value', 'extra'],
   results: ['key', 'program', 'step', 'team_points', 'updated_at'],
   adjustments: ['ts', 'team', 'delta'],
@@ -189,6 +190,8 @@ function join(b) {
   if (!validDept(dept)) return { ok: false, reason: 'invalid' };
   var birth = b.birth === undefined || b.birth === null ? 0 : Number(b.birth);
   if (!validBirth(birth)) return { ok: false, reason: 'invalid' };
+  var mbti = b.mbti === undefined || b.mbti === null ? '' : b.mbti;
+  if (mbti !== '' && !(typeof mbti === 'string' && /^[EI][NS][FT][PJ]$/.test(mbti))) return { ok: false, reason: 'invalid' };
   return withLock(function () {
     var sh = sheet('devices');
     var v = sh.getDataRange().getValues();
@@ -196,11 +199,11 @@ function join(b) {
     var word = cleanWord(b.word);
     for (var i = 1; i < v.length; i++) {
       if (v[i][0] === b.device_id) {
-        sh.getRange(i + 1, 2, 1, 7).setValues([[b.team, v[i][2], Date.now(), nick, dept, word, birth]]);
+        sh.getRange(i + 1, 2, 1, 8).setValues([[b.team, v[i][2], Date.now(), nick, dept, word, birth, mbti]]);
         return { ok: true };
       }
     }
-    sh.appendRow([b.device_id, b.team, Date.now(), Date.now(), nick, dept, word, birth]);
+    sh.appendRow([b.device_id, b.team, Date.now(), Date.now(), nick, dept, word, birth, mbti]);
     return { ok: true };
   });
 }
@@ -316,7 +319,7 @@ function roster() {
     devices: devRows.map(function (r) {
       var d = String(r[0]);
       return { device: d, team: Number(r[1]), nick: String(r[4] || ''), active: nowMs - Number(hb['hb|' + r[0]] || 0) <= ACTIVE_MS,
-               fid: d in fidOf ? fidOf[d] : null, dept: Number(r[5] || 0), word: String(r[6] === undefined ? '' : r[6]), birth: Number(r[7] || 0) };
+               fid: d in fidOf ? fidOf[d] : null, dept: Number(r[5] || 0), word: String(r[6] === undefined ? '' : r[6]), birth: Number(r[7] || 0), mbti: String(r[8] || '') };
     })
   };
 }

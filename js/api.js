@@ -77,8 +77,10 @@
       if (!(dept === Math.floor(dept) && dept >= 0 && dept <= (data.config.depts || []).length)) return { ok: false, reason: 'invalid' };
       const birth = b.birth === undefined || b.birth === null ? 0 : Number(b.birth);
       if (birth !== 0 && !Scoring.validBirth(birth)) return { ok: false, reason: 'invalid' };
+      const mbti = b.mbti || '';
+      if (mbti !== '' && !Scoring.validMbti(mbti)) return { ok: false, reason: 'invalid' };
       const nick = clean(b.nick, 10);
-      devices[b.device_id] = { team: b.team, nick, dept, word: clean(b.word, 40), birth, joined_at: prev ? prev.joined_at : Date.now(), last_join_at: Date.now() };
+      devices[b.device_id] = { team: b.team, nick, dept, word: clean(b.word, 40), birth, mbti, joined_at: prev ? prev.joined_at : Date.now(), last_join_at: Date.now() };
       M.write('devices', devices);
       return { ok: true };
     },
@@ -175,7 +177,7 @@
       const draws = M.read('draws') || {};
       return { ok: true, devices: Object.keys(devices).map(d => ({ device: d, team: devices[d].team, nick: devices[d].nick || '',
         active: Date.now() - (hb[d] || 0) <= 15000, fid: draws[d] ? draws[d].fortune_id : null,
-        dept: devices[d].dept || 0, word: devices[d].word || '', birth: devices[d].birth || 0 })) };
+        dept: devices[d].dept || 0, word: devices[d].word || '', birth: devices[d].birth || 0, mbti: devices[d].mbti || '' })) };
     },
     // 운세 뽑기: 같은 기기는 처음 문구, 아니면 아직 안 뽑힌 문구 중 하나(모두 뽑혔으면 전체에서)
     draw(b) {
@@ -312,7 +314,7 @@
     MOCK, deviceId, store, data, loadData,
     // 상태 조회 때 기기 번호를 함께 보내 «지금 접속 중» 으로 잡히게 한다
     getState: () => call('state', { d: deviceId }),
-    join: (team, nick, dept, word, birth) => callRetry('join', { device_id: deviceId, team, nick: nick || '', dept: dept || 0, word: word || '', birth: birth || 0 }).catch(() => null),
+    join: (team, nick, dept, word, birth, mbti) => callRetry('join', { device_id: deviceId, team, nick: nick || '', dept: dept || 0, word: word || '', birth: birth || 0, mbti: mbti || '' }).catch(() => null),
     submit, flush,
     pendingCount: () => Object.keys(queue()).length,
     onQueue: fn => listeners.push(fn),

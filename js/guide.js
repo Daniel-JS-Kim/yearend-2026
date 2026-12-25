@@ -28,7 +28,7 @@
   // ── 2. 진행 멘트 (그대로 읽으면 되는 말) ──────────────────────────
   // c: { q(문제), answerText, step, total, top, balanceText, cd, sec, … } 를 받아 문장을 만든다
   const SAY = {
-    lobby: { ready: c => `휴대폰 카메라로 테이블의 QR을 찍고, 이름과 생년월일을 적어 주세요. 지금 ${c.connected}명 들어왔어요.` },
+    lobby: { ready: c => `휴대폰 카메라로 테이블의 QR을 찍고, 이름과 생년월일, MBTI를 적어 주세요. 지금 ${c.connected}명 들어왔어요.` },
     end: { ready: () => '오늘 함께해 주셔서 감사합니다! 즐거운 연말 보내세요.' },
     vote: {
       ready: () => '오늘의 드레스코드는 귀여운 양말! 후보 중에 가장 멋진 한 명에게 투표해 볼게요. 한 번 제출하면 바꿀 수 없어요.',
@@ -161,21 +161,22 @@
       return g;
     }
 
-    // AI 궁합 (2026-12-25): 시작 → 휴대폰에 내 궁합 → 베스트 커플 3 · 2 · 1위 공개
+    // AI 궁합 (2026-12-25): 시작 → 휴대폰에 내 궁합 → 환상의 짝꿍 3 · 2 · 1위 공개
     if (p === 'fortune') {
       const pl = state.payload || {};
       const births = agg ? (agg.birthCount || 0) : 0;
-      const left = (pl.total || 0) - (pl.couples || []).length;
+      const left = (pl.total || 0) - (pl.couples || []).length - (pl.boss ? 1 : 0);
+      const pairsLeft = left - (pl.hasBoss && !pl.boss ? 1 : 0);
       const cdLeft = ph === 'open' && pl.startAt ? pl.startAt - now : 0;
       g.where = `진행 순서 ${idx + 1}/${order.length} · AI 궁합 · 생년월일 ${births}명`;
       g.phone = ph === 'ready' ? '생년월일 입력 (안 적은 사람만) · «곧 AI가 궁합을 봐 드려요»' : '내 2027년 운세 · 나와 가장 잘 맞는 사람';
       g.say = ph === 'ready' ? 'AI가 여러분의 2027년 운세와 궁합을 봐 드립니다! 생년월일을 아직 안 적은 분은 지금 적어 주세요.'
-        : ph === 'open' ? '나와 가장 잘 맞는 사람이 휴대폰에 나왔어요. 찾아가서 인사해 볼까요?' : '오늘의 베스트 커플을 발표합니다!';
-      g.tip = '생년월일을 적은 사람이 2명 이상이어야 시작돼요. 다시 계산하려면 «◀» 를 눌렀다가 다시 시작하세요.';
+        : ph === 'open' ? '나와 가장 잘 맞는 사람이 휴대폰에 나왔어요. 찾아가서 인사해 볼까요?' : (pl.boss ? '담당님과 가장 잘 맞는 분입니다. 앞으로 모실게요!' : '오늘의 환상의 짝꿍을 발표합니다!');
+      g.tip = '시작 전에 «✏️ 입력» 에서 담당님을 골라 두면 마지막에 담당님의 짝꿍도 발표해요. 생년월일을 적은 사람이 2명 이상이어야 시작돼요. 다시 계산하려면 «◀» 를 눌렀다가 다시 시작하세요.';
       g.next = ctx.advancing ? { label: '처리 중…', enabled: false }
         : ph === 'ready' ? { label: '▶ AI 궁합 시작', kind: 'stage', enabled: births >= 2 }
         : cdLeft > 0 ? { label: '⏳ 카운트다운 중', kind: 'stage', enabled: false }
-        : left > 0 ? { label: left === 1 ? '👑 베스트 커플 발표' : `💘 ${left}위 커플 발표`, kind: 'stage', enabled: true } : progNext;
+        : left > 0 ? { label: pairsLeft > 1 ? `💘 ${pairsLeft}위 짝꿍 발표` : (pairsLeft === 1 ? '👑 환상의 짝꿍 발표' : '💫 담당님의 짝꿍 발표'), kind: 'stage', enabled: true } : progNext;
       return g;
     }
 
