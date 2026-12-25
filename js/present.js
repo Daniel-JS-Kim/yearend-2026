@@ -93,7 +93,7 @@
     } else if (p === 'talk') {
       main = TalkView.view(state, config, esc, true, now);
     } else if (p === 'opening' || p === 'dress' || p === 'dinner') {
-      main = StageView.view(state, config, esc, true);
+      main = StageView.view(state, config, esc, true, { photos: ctx.photos, zoom: ctx.photoZoom, qrSvg: ctx.qrSvg, now });
     } else if (p === 'fortune' && !(ph === 'open' && cdLeft > 0)) {
       main = CoupleView.present(state, config, esc, rawTn, agg ? (agg.birthCount || 0) : 0);
     } else if (p === 'award' || p === 'award2') {

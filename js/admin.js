@@ -65,6 +65,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   }
 
   let state = await getStateTimed();
+  let photos = null, photoZoom = '';   // 드레스코드 사진 목록 · 크게 보는 사진
   let agg = null;
 
   // 이 노트북 브라우저에만 두는 값 (서버 초기화 번호 epoch 와 함께 저장해, 전체 초기화하면 비워진다)
@@ -748,7 +749,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     const byTeam = agg ? (agg.activeByTeam || {}) : {};
     const html = buildPresent(state, agg, {
       config, games, names, esc, stepsOf, howto: window.HowTo, qrSvg: presentQr, serverNow, teamName,
-      inserted: state.program === 'lucky' && !!luckyBack(), quizDone: quizDone(), byTeam, connected: Object.keys(byTeam).reduce((s, t) => s + byTeam[t], 0),
+      photos: Api.photoOn() ? (photos || []).filter(f => f.ok) : null, photoZoom, inserted: state.program === 'lucky' && !!luckyBack(), quizDone: quizDone(), byTeam, connected: Object.keys(byTeam).reduce((s, t) => s + byTeam[t], 0),
       waiting: WAIT_TEAM && agg ? (agg.waiting || 0) : null
     });
     if (html !== lastPresentHtml) { $('present').innerHTML = html; lastPresentHtml = html; fitPresent($('present')); }
@@ -779,6 +780,9 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   }, 80);
   // 문제판(퀴즈 · 밸런스): 발표 화면의 칸을 바로 눌러 문제를 고른다
   $('present').addEventListener('click', e => {
+    // 드레스코드 사진: 누르면 크게, 한 번 더 누르면 돌아가기
+    const f = e.target.closest('[data-photo]');
+    if (f || e.target.closest('[data-unzoom]')) { photoZoom = f ? f.dataset.photo : ''; drawPresent(); return; }
     const b = e.target.closest('[data-qs]');
     if (!b || advancing || !BOARD[state.program] || state.phase !== 'ready') return;
     setState(state.program, Number(b.dataset.qs), 'ready');
@@ -929,12 +933,55 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   // ── 6-2-1. 드레스코드 대결 (2026-12-25) ─────────────────────────
   // dressStore: { names: { 테이블 번호: 이름 }, winners: [1위, 2위, 3위] }
   const dressData = () => Object.assign({ names: {}, winners: [] }, dressStore.get());
-  const dressNames = () => { const n = dressData().names; return Object.keys(n).filter(t => n[t]).map(t => ({ t: Number(t), n: n[t] })); };
+  const dressNames = () => { const n = dressData().names; return Object.keys(n).filter(t => n[t]).map(t => ({ t: Number(t), n: n[t], p: picOf(n[t], Number(t)) })); };
+  // 이름으로 확인한 사진 찾기 (테이블을 알면 테이블도 같이 맞춘다)
+  const picOf = (name, t) => { const f = (photos || []).find(x => x.ok && x.nick === name && (!t || x.team === t)); return f ? f.id : ''; };
+  // 휴대폰에서 올라온 사진: 드레스코드 순서일 때만 2초마다 목록을 받는다
+  const photoAuto = () => localStorage.getItem('photo_auto') === 'on';
+  let photoBusy = false;
+  function gotPhotos(r) {
+    if (!r || !Array.isArray(r.photos)) return;
+    const before = JSON.stringify(photos);
+    photos = r.photos;
+    if (before !== JSON.stringify(photos)) { drawPhotoList(); drawPresent(); }
+  }
+  async function loadPhotos() {
+    if (state.program !== 'dress' || !Api.photoOn() || photoBusy) return;
+    photoBusy = true;
+    try {
+      gotPhotos(await Api.admin('photos', {}));
+      const wait = photoAuto() ? (photos || []).filter(f => !f.ok).map(f => f.id) : [];
+      if (wait.length) gotPhotos(await Api.admin('photo_set', { ids: wait, ok: 1 }));
+    } catch (e) { /* 다음 주기에 다시 */ } finally { photoBusy = false; }
+  }
+  setInterval(loadPhotos, 2000);
+  function drawPhotoList() {
+    const el = $('photo-list');
+    if (!el) return;
+    const list = photos || [], wait = list.filter(f => !f.ok);
+    el.innerHTML = `<h2>🧦 사진 ${list.length}장 · 확인 기다리는 사진 ${wait.length}장</h2>
+      <p class="muted">이 화면은 모두가 봐요. 사진 확인은 휴대폰으로 <b>photos.html</b> 을 열어서 하는 게 좋아요.</p>
+      <p class="tools"><button id="ph-all"${wait.length ? '' : ' disabled'}>기다리는 사진 모두 보이기</button></p>
+      <label class="auto-row"><input type="checkbox" id="ph-auto"${photoAuto() ? ' checked' : ''}> 확인 없이 바로 보이기</label>` +
+      list.map(f => `<div class="ph-row"><span>${f.ok ? '✅' : '⏳'} ${esc(teamName(f.team))} · ${esc(f.nick)}</span><button data-first="${f.team}|${esc(f.nick)}">👑 1등</button><button data-ok="${esc(f.id)}|${f.ok ? 0 : 1}">${f.ok ? '숨기기' : '보이기'}</button></div>`).join('');
+    $('ph-all').addEventListener('click', async () => gotPhotos(await Api.admin('photo_set', { ids: wait.map(f => f.id), ok: 1 })));
+    $('ph-auto').addEventListener('change', e => { localStorage.setItem('photo_auto', e.target.checked ? 'on' : 'off'); loadPhotos(); });
+    el.querySelectorAll('[data-ok]').forEach(b => b.addEventListener('click', async () => { const [id, ok] = b.dataset.ok.split('|'); gotPhotos(await Api.admin('photo_set', { ids: [id], ok: Number(ok) })); }));
+    // 테이블 1등 칸에 넣고 바로 화면에 👑
+    el.querySelectorAll('[data-first]').forEach(b => b.addEventListener('click', () => {
+      const i = b.dataset.first.indexOf('|'), t = b.dataset.first.slice(0, i), d = dressData();
+      d.names[t] = b.dataset.first.slice(i + 1);
+      dressStore.set(d);
+      setupKey = null; drawSetup();
+      setState('dress', state.step, state.phase, Object.assign({}, state.payload, { names: dressNames() }));
+    }));
+  }
   function dressNext() {
     if (state.step === 0) return setState('dress', 1, 'ready', { names: dressNames() });
     const winners = dressData().winners.map(cleanName).filter(Boolean);
     if (!winners.length) { notice('조작판에서 1위 이름을 먼저 넣어 주세요'); openDrawer(true); return; }
-    return setState('dress', 1, 'result', { names: dressNames(), winners });
+    const at = dressNames();
+    return setState('dress', 1, 'result', { names: at, winners, winPics: winners.map(w => (at.find(x => x.n === w) || {}).p || picOf(w)) });
   }
   function buildDressSetup(el) {
     const d = dressData();
@@ -944,7 +991,8 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       '<h2 style="margin-top:16px">🏆 대결 결과 (발표 전까지 가려져요)</h2><div class="in-grid">' +
       [0, 1, 2].map(i => `<input class="dr-win secret" maxlength="20" placeholder="${i + 1}위" value="${esc(d.winners[i] || '')}">`).join('') + '</div>' +
       `<p class="chip-row">${dressNames().map(x => `<button data-win="${esc(x.n)}">${esc(x.n)}</button>`).join('')}</p>` +
-      '<p class="tools"><button id="dr-clear">1 · 2 · 3위 비우기</button></p>';
+      '<p class="tools"><button id="dr-clear">1 · 2 · 3위 비우기</button></p>' + (Api.photoOn() ? '<div id="photo-list"></div>' : '');
+    drawPhotoList();
     const read = () => {
       const names = {};
       el.querySelectorAll('.dr-in').forEach(i => { const v = cleanName(i.value); if (v) names[i.dataset.t] = v; });
@@ -1020,6 +1068,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       btn.classList.remove('armed');
       btn.textContent = label;
       await Api.admin('reset', { scope: 'all' });
+      photos = null; photoZoom = '';
       localStorage.removeItem('lucky_back');
       state = await getStateTimed();
       notePhase();

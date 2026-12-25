@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>사진 확인</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="login hidden" id="login">
+  <p class="p-title">사진 확인 (도우미용)</p>
+  <input id="key" type="password" placeholder="관리자 비밀번호" autocomplete="off">
+  <button class="primary" id="login-btn" style="width:100%">들어가기</button>
+</div>
+<div class="ck hidden" id="ck">
+  <p class="p-title" id="ck-title">불러오는 중…</p>
+  <p class="p-sub">«보이기» 를 누른 사진만 큰 화면에 나와요. 3초마다 새로 불러와요.</p>
+  <button class="primary" id="ck-all" style="width:100%;margin-bottom:12px">기다리는 사진 모두 보이기</button>
+  <div class="ck-grid" id="ck-grid"></div>
+</div>
+<script src="js/scoring.js"></script>
+<script src="js/api.js"></script>
+<script src="js/photos.js"></script>
+</body>
+</html>

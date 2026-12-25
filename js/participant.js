@@ -510,7 +510,7 @@ window.Games = window.Games || {};
     const strip = $('phase-strip');
     const plain = !s || STATIC.includes(s.program);
     const phase = plain ? '' : (s.program === 'lobby' ? 'ready' : s.phase);
-    document.body.className = phase ? `ph-${phase}` : '';
+    document.body.className = phase ? `ph-${phase} pg-${s.program}` : '';
     strip.classList.toggle('hidden', !phase);
     strip.textContent = phase ? (s && s.program === 'lucky' ? '🎁 추첨!' : (s && s.program === 'fortune' ? '🔮 AI 궁합' : STRIP[phase])) : '';
     strip.className = `phase-strip${phase ? ' strip-' + phase : ' hidden'}`;
@@ -593,7 +593,7 @@ window.Games = window.Games || {};
     vote: 'ans_vote_', game_quiz: 'quiz_', game_zoom: 'zoom_', game_ten: 'ten_',  // ten_start_ 는 아래에서 같이 지움
     game_reaction: 'reaction_', game_shake: 'shake_', game_balance: 'balance_', game_price: 'price_'
   };
-  const OUR_KEYS = /^(ans_vote_|quiz_|zoom_|ten_|reaction_|shake_|balance_|price_|match_|lucky_fx\||att\||fortune_id$|queue$|team$|nick$|dept$|word$|birth$|mbti$|joined$)/;
+  const OUR_KEYS = /^(ans_vote_|quiz_|zoom_|ten_|reaction_|shake_|balance_|price_|match_|lucky_fx\||att\||fortune_id$|queue$|team$|nick$|dept$|word$|birth$|mbti$|joined$|sock$)/;
   function resetStoredAnswers(s) {
     const st = Api.store;
     const epoch = s.epoch || 0;

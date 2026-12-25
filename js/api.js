@@ -179,6 +179,21 @@
         active: Date.now() - (hb[d] || 0) <= 15000, fid: draws[d] ? draws[d].fortune_id : null,
         dept: devices[d].dept || 0, word: devices[d].word || '', birth: devices[d].birth || 0, mbti: devices[d].mbti || '' })) };
     },
+    // 드레스코드 사진 (실제 서버 photos.js 와 같게)
+    photo(b) {
+      const s = mockServer.state();
+      if (s.program !== 'dress' || s.phase === 'result') return { ok: false, reason: 'closed' };
+      if (!((M.read('devices') || {})[b.device_id] || {}).nick) return { ok: false, reason: 'join' };
+      M.write('photos', (M.read('photos') || []).filter(x => x.device !== b.device_id).concat([{ id: makeUUID(), device: b.device_id, data: b.data, ok: 0, at: Date.now() }]));
+      return { ok: true };
+    },
+    photos() {
+      const devices = M.read('devices') || {};
+      return { ok: true, photos: (M.read('photos') || []).filter(x => devices[x.device])
+        .map(x => ({ id: x.id, ok: x.ok, at: x.at, team: devices[x.device].team, nick: devices[x.device].nick })) };
+    },
+    photo_set(b) { M.write('photos', (M.read('photos') || []).map(x => (b.ids.includes(x.id) ? Object.assign(x, { ok: b.ok ? 1 : 0 }) : x))); return mockServer.photos(); },
+    photo_del(b) { M.write('photos', (M.read('photos') || []).filter(x => !b.ids.includes(x.id))); return mockServer.photos(); },
     // 운세 뽑기: 같은 기기는 처음 문구, 아니면 아직 안 뽑힌 문구 중 하나(모두 뽑혔으면 전체에서)
     draw(b) {
       const draws = M.read('draws') || {};
@@ -215,14 +230,14 @@
       }
       // 접속 기기 목록 비우기: devEpoch 를 올려 열려 있는 휴대폰이 다시 등록하게 한다
       if (b.scope === 'devices') {
-        localStorage.removeItem('mock_devices');
+        ['devices', 'photos'].forEach(k => localStorage.removeItem('mock_' + k));
         const st = mockServer.state();
         st.devEpoch = (st.devEpoch || 0) + 1;
         M.write('state', st);
         return { ok: true };
       }
       // 전체 리셋 (실제 서버와 같게): 참가자까지 지우고 epoch · devEpoch 를 올린다
-      ['responses', 'results', 'adjustments', 'draws', 'log', 'devices'].forEach(k => localStorage.removeItem('mock_' + k));
+      ['responses', 'results', 'adjustments', 'draws', 'log', 'devices', 'photos'].forEach(k => localStorage.removeItem('mock_' + k));
       const s = mockDefaultState();
       const old = mockServer.state();
       s.rev = old.rev + 1;
@@ -249,7 +264,7 @@
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(Object.assign({ a: action }, body))
-    }, 12000).then(res => {
+    }, action === 'photo' ? 40000 : 12000).then(res => {
       // 서버가 잠금을 못 얻으면(busy) 네트워크 실패와 똑같이 다시 보내게 한다
       if (res && res.ok === false && res.reason === 'busy') return Promise.reject(new Error('busy'));
       return res;
@@ -345,6 +360,10 @@
     submit, flush,
     pendingCount: () => Object.keys(queue()).length,
     onQueue: fn => listeners.push(fn),
+    // 드레스코드 사진: 새 서버(또는 목업)에서만. 옛 Apps Script 로 되돌리면 이름만으로 진행한다
+    photoOn: () => MOCK || realtime(),
+    sendPhoto: d => callRetry('photo', { device_id: deviceId, data: d }).catch(() => ({ ok: false, reason: 'net' })),
+    photoUrl: id => (MOCK ? ((M.read('photos') || []).find(x => x.id === id) || {}).data || '' : `${data.config.webAppUrl}?a=photo&id=${encodeURIComponent(id)}`),
     draw: () => callRetry('draw', { device_id: deviceId }),
     // 관리자 호출: 비밀번호가 틀리면 저장값을 지우고 로그인 화면으로
     admin: (action, body) => callRetry(action, Object.assign({ key: sessionStorage.getItem('admin_key') }, body)).then(res => {

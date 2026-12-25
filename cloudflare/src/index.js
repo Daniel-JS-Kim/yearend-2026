@@ -4,6 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { makeRules } from './rules.js';
 import { makeStore } from './store.js';
+import { makePhotos } from './photos.js';
 
 const HEADERS = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' };
 const WRONG_MAX = 20, WRONG_MS = 600000;   // 비밀번호: 한 곳에서 10분에 20번까지 틀릴 수 있다
@@ -21,6 +22,7 @@ export class Room extends DurableObject {
     this.store = makeStore(ctx.storage.sql, env);
     this.rules = makeRules(...this.store.services);
     if (!this.store.services[0].getActiveSpreadsheet().getSheetByName('state')) this.rules.setup();
+    this.photos = makePhotos(ctx.storage.sql, env, () => JSON.parse(this.rules.doPost({ postData: { contents: JSON.stringify({ a: 'roster', key: env.ADMIN_KEY }) } }).text).devices);
     this.wrong = new Map();   // 접속한 곳 → { n: 틀린 수, at: 처음 틀린 시각, ok: 맞힌 적 있음 }
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
@@ -51,6 +53,7 @@ export class Room extends DurableObject {
       server.send(this.stateText());
       return new Response(null, { status: 101, webSocket: client });
     }
+    if (request.method === 'GET' && parameter.a === 'photo') return this.photos.image(parameter.id);
     if (request.method === 'GET') return new Response(this.rules.doGet({ parameter }).text, { headers: HEADERS });
     if (request.method !== 'POST') return new Response(null, { status: 405, headers: HEADERS });
 
@@ -58,15 +61,19 @@ export class Room extends DurableObject {
     const text = await request.text();
     let b = null;
     try { b = JSON.parse(text); } catch (e) { /* 아래에서 거절 */ }
-    if (!b || typeof b !== 'object' || text.length > 200000) return new Response('{"ok":false,"reason":"invalid"}', { headers: HEADERS });
+    if (!b || typeof b !== 'object' || text.length > (b.a === 'photo' ? 900000 : 200000)) return new Response('{"ok":false,"reason":"invalid"}', { headers: HEADERS });
+    if (b.a === 'photo') return new Response(JSON.stringify(this.photos.save(b, this.rules.readState())), { headers: HEADERS });
     const from = request.headers.get('CF-Connecting-IP') || '';
     const isAdmin = !['join', 'submit', 'draw'].includes(b.a);
     if (isAdmin && this.blocked(from)) return new Response('{"ok":false,"reason":"auth"}', { headers: HEADERS });
     if (b.a === 'roster' || b.a === 'agg') this.markActive();
     const before = JSON.stringify(this.rules.readState());
-    const answer = this.rules.doPost({ postData: { contents: text } }).text;
+    const answer = /^photo/.test(b.a) ? JSON.stringify(this.photos.admin(b)) : this.rules.doPost({ postData: { contents: text } }).text;
     if (isAdmin) this.countWrong(from, answer);
     if (b.a === 'reset' && b.scope !== 'step' && b.scope !== 'devices' && b.scope !== 'load' && answer === '{"ok":true}') this.store.clearAnswers();
+
+    // 참가자를 지울 때는 사진도 같이 지운다
+    if (b.a === 'reset' && b.scope !== 'step' && b.scope !== 'load' && JSON.parse(answer).ok) this.photos.clear();
 
     // ── 3. 상태가 바뀌었으면 모두에게 바로 보낸다 ──────────────────
     if (JSON.stringify(this.rules.readState()) !== before) {
