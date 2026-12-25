@@ -1,5 +1,5 @@
 // 참석자 화면 (설계 문서 6-1)
-// 상태를 3초(±0.5초) 간격으로 조회하고, rev 가 바뀔 때만 화면을 다시 그린다.
+// 실시간 서버면 상태를 바로 받고(조회는 15초마다 확인용), 아니면 3초(±0.5초) 간격으로 조회한다. rev 가 바뀔 때만 화면을 다시 그린다.
 // 게임별 화면은 js/games/*.js 가 window.Games[program] 에 등록한다. 없으면 기본 화면을 그린다.
 window.Games = window.Games || {};
 
@@ -637,7 +637,7 @@ window.Games = window.Games || {};
   // ── 8. 상태 조회 반복 ───────────────────────────────────────
   let timer = null;
   // 한 번에 하나만 조회한다. 조회 중에 화면이 다시 켜지는 등으로 또 불리면 끝난 뒤 바로 한 번 더
-  let polling = false, pollAgain = false;
+  let polling = false, pollAgain = false, polls = 0;
   async function poll() {
     clearTimeout(timer);
     if (polling) { pollAgain = true; return; }
@@ -650,6 +650,17 @@ window.Games = window.Games || {};
       clockOffset = clockOffset === null ? off : clockOffset * 0.7 + off * 0.3;
     }
     polling = false;
+    polls++;
+    applyState(s);
+    if (pollAgain) { pollAgain = false; timer = setTimeout(poll, 0); return; }
+    // 실시간 연결 중: 처음 세 번은 1초 간격(서버 시계 맞추기), 그 뒤는 15초마다 확인만
+    if (Api.liveOk()) { timer = setTimeout(poll, polls < 3 ? 1000 : 15000); return; }
+    // 마감 뒤 결과를 기다리는 동안은 1.5초마다 (결과가 빨리 뜨게)
+    const waiting = state && viewOf(state).phase === 'closed';
+    timer = setTimeout(poll, waiting ? Math.min(1500, pollMs) : pollMs + (Math.random() * 2 - 1) * jitter);
+  }
+  // 받은 상태를 화면에 반영 (조회 · 실시간 공통)
+  function applyState(s) {
     // 늦게 도착한 옛 상태(rev 가 더 작음)는 무시한다
     if (s && state && typeof s.rev === 'number' && s.rev < state.rev) s = null;
     if (s) {
@@ -676,10 +687,6 @@ window.Games = window.Games || {};
       ensureJoined(); // 참가 등록이 아직 안 됐으면 다시 (서버는 등록된 기기의 응답만 집계)
     }
     drawHead();
-    if (pollAgain) { pollAgain = false; timer = setTimeout(poll, 0); return; }
-    // 마감 뒤 결과를 기다리는 동안은 1.5초마다 (결과가 빨리 뜨게)
-    const waiting = state && viewOf(state).phase === 'closed';
-    timer = setTimeout(poll, waiting ? Math.min(1500, pollMs) : pollMs + (Math.random() * 2 - 1) * jitter);
   }
   // 화면이 다시 켜지면 기다리지 않고 바로 조회
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') poll(); });
@@ -714,4 +721,9 @@ window.Games = window.Games || {};
   ensureJoined();
   render();
   poll();
+  Api.startLive(s => {
+    netOk = true;
+    if (clockOffset === null && typeof s.now === 'number') clockOffset = s.now - Date.now();
+    applyState(s);
+  });
 })();

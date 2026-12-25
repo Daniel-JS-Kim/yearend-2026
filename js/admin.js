@@ -1073,5 +1073,5 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   }
   drawAll();
   refreshAgg();
-  setInterval(refreshAgg, config.aggPollMs);
+  setInterval(refreshAgg, Api.realtime() ? 1000 : config.aggPollMs);
 })();

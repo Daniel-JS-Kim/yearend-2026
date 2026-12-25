@@ -1,3 +1,8 @@
 # 관리자 비밀번호 파일 (부하 시험용, 올리지 않음)
 .admin_key
 answers_real.json
+# 실시간 서버 (cloudflare/)
+cloudflare/node_modules
+cloudflare/.wrangler
+cloudflare/.dev.vars*
+cloudflare/src/rules.js

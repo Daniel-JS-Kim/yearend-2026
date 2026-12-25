@@ -1,7 +1,7 @@
 // 서버 호출 모듈 (설계 문서 5장, 8장)
-// - 실제 모드: Apps Script 웹 앱 호출
+// - 실제 모드: config.webAppUrl 서버 호출. 실시간 서버(cloudflare/)면 연결을 열어 두고 상태를 바로 받는다,
+//   Apps Script 주소(config.webAppUrlBackup)로 바꾸면 예전처럼 3초마다 조회만 한다
 // - 목업 모드(?mock=1): 같은 브라우저의 localStorage 를 서버 삼아 같은 규칙으로 흉내
-// 저장소를 Firebase 로 바꾸게 되면 이 파일만 바꾼다.
 (function () {
   const params = new URLSearchParams(location.search);
   const MOCK = params.get('mock') === '1';
@@ -256,6 +256,32 @@
     });
   }
 
+  // ── 4-1. 실시간 연결 (2026-12-25): 상태가 바뀌는 순간 서버가 보내 준다 ──────
+  // 5초마다 신호(ping)를 보내고 12초 동안 답이 없으면 끊고 다시 잇는다. 이어져 있지 않을 때는 화면이 예전처럼 조회한다
+  const realtime = () => !MOCK && !/script\.google\.com/.test(data.config.webAppUrl);
+  let live = null, liveSeen = 0, liveTimer = null, onLiveState = null;
+  const liveOk = () => !!live && live.readyState === 1 && Date.now() - liveSeen < 12000;
+  function openLive() {
+    clearTimeout(liveTimer);
+    if (live) { live.onclose = live.onmessage = null; live.close(); }
+    const ws = live = new WebSocket(`${data.config.webAppUrl.replace(/^http/, 'ws')}?a=live&d=${encodeURIComponent(deviceId)}`);
+    liveSeen = Date.now();
+    ws.onmessage = e => { liveSeen = Date.now(); if (e.data !== 'pong') onLiveState(JSON.parse(e.data)); };
+    ws.onclose = () => { live = null; liveTimer = setTimeout(openLive, 1000 + Math.random() * 2000); };
+  }
+  function startLive(onState) {
+    if (!realtime()) return;
+    onLiveState = onState;
+    openLive();
+    setInterval(() => {
+      if (!live || document.visibilityState !== 'visible') return;
+      if (Date.now() - liveSeen > 12000) openLive();
+      else if (live.readyState === 1) live.send('ping');
+    }, 5000);
+    // 화면이 다시 켜지면: 그동안 끊겼을 수 있으니 새로 잇는다
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') openLive(); });
+  }
+
   // 1·2·4초 간격으로 세 번까지 다시 부른다 (참가 등록 · 운세 뽑기 · 관리자 호출)
   function callRetry(action, body) {
     const delays = [1000, 2000, 4000];
@@ -313,6 +339,7 @@
   window.Api = {
     MOCK, deviceId, store, data, loadData,
     // 상태 조회 때 기기 번호를 함께 보내 «지금 접속 중» 으로 잡히게 한다
+    realtime, startLive, liveOk,
     getState: () => call('state', { d: deviceId }),
     join: (team, nick, dept, word, birth, mbti) => callRetry('join', { device_id: deviceId, team, nick: nick || '', dept: dept || 0, word: word || '', birth: birth || 0, mbti: mbti || '' }).catch(() => null),
     submit, flush,
