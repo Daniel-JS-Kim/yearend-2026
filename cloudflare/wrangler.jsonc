@@ -6,5 +6,5 @@
   "build": { "command": "node build.js", "watch_dir": "../apps_script" },
   "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
-  "vars": { "TEAM_COUNT": "30", "DEPT_COUNT": "6", "FORTUNE_COUNT": "60", "CLOSE_AT": "2026-12-30T23:59:00+09:00" }
+  "vars": { "TEAM_COUNT": "30", "DEPT_COUNT": "6", "FORTUNE_COUNT": "100", "CLOSE_AT": "2026-12-30T23:59:00+09:00" }
 }
