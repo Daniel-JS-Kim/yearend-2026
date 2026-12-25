@@ -35,11 +35,11 @@
     top += `</div>${inPart1 ? '' : `<div class="pr-count">📱 지금 접속 <b>${ctx.connected}</b>명</div>`}</div>`;
 
     // ── 오른쪽: 오늘의 순서 ──
-    // 2026-12-25: 전체 순서는 보이지 않는다. 지금 + 다음 두 개만, 진행자만 아는 암호(config.programCodes)로
+    // 2026-12-25: 전체 순서는 보이지 않는다. 지금 + 다음 두 개만, 이름으로. 미리 알리고 싶지 않은 것만 config.programCodes 의 다른 말로
     const code = x => esc((config.programCodes || {})[x] || names[x] || x);
     const at = ctx.inserted ? -1 : config.programs.indexOf(p);
     const side = at < 0 ? '' : '<div class="pr-side"><ol>' + config.programs.slice(at, at + 3).map((x, i) =>
-      `<li class="${i ? '' : 'now'}">${code(x)}</li>`).join('') + '</ol></div>';
+      `<li class="${i ? '' : 'now'}">${i ? code(x) : esc(names[x] || x)}</li>`).join('') + '</ol></div>';
 
     // ── 가운데 ──
     let main = '';

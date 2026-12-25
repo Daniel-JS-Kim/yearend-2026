@@ -370,7 +370,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     $('prog-list').innerHTML = config.programs.map((p, i) => {
       const mark = p === state.program ? '▶' : (done.has(p) ? '✓' : `${i + 1}`);
       const isDone = done.has(p) && p !== state.program;
-      return `<button data-p="${p}" class="${p === state.program ? 'on' : ''}${isDone ? ' done' : ''}"><span class="pmark">${mark}</span>${esc(names[p] || p)}<small class="pcode">${esc(codeOf(p))}</small></button>`;
+      return `<button data-p="${p}" class="${p === state.program ? 'on' : ''}${isDone ? ' done' : ''}"><span class="pmark">${mark}</span>${esc(names[p] || p)}${codeOf(p) === names[p] ? '' : `<small class="pcode">${esc(codeOf(p))}</small>`}</button>`;
     }).join('');
     $('prog-list').querySelectorAll('[data-p]').forEach(b =>
       b.addEventListener('click', () => { goProgram(b.dataset.p); openDrawer(false); }));

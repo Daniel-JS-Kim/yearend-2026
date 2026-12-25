@@ -28,7 +28,7 @@
       const key = `reaction_${s.step}`;
       const dq = !!(ctx.Api.store.get(key) || {}).dq;
       const mine = msOf(ctx.Api.store.get(key));
-      const title = '<p class="p-title">반응 속도</p>';
+      const title = `<p class="p-title">${ctx.esc(ctx.config.programNames.game_reaction)}</p>`;
 
       if (s.phase === 'result') {
         el.innerHTML = title + (mine !== null ? `<p class="p-sub">내 기록: <b>${mine}ms</b></p>` : (dq ? `<p class="p-sub"><b>${DQ_TEXT}</b></p>` : '')) +

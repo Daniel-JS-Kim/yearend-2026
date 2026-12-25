@@ -14,7 +14,7 @@
     render(el, s, ctx) {
       const key = `ten_${s.step}`;
       const saved = ctx.Api.store.get(key); // 내 기록(초)
-      const title = '<p class="p-title">10초 멈추기</p>';
+      const title = `<p class="p-title">${ctx.esc(ctx.config.programNames.game_ten)}</p>`;
 
       if (s.phase === 'result') {
         el.innerHTML = title + (saved !== null ? `<p class="p-sub">내 기록: <b>${recText(saved)}</b></p>` : '') +

@@ -45,7 +45,7 @@
       const key = `shake_${s.step}`;
       const saved = ctx.Api.store.get(key); // { count } | { unsupported: true }
       const threshold = ctx.config.shakeThreshold || 15;
-      const title = '<p class="p-title">휴대폰 흔들기</p>';
+      const title = `<p class="p-title">${ctx.esc(ctx.config.programNames.game_shake)}</p>`;
       const notice = '<div class="toast warn">📱 휴대폰을 꼭 쥐고 흔들어 주세요. 손에서 놓치지 않게!</div>';
       const unsupportedMsg = '<p class="p-big">이 휴대폰은 참여할 수 없습니다</p><p class="p-sub">센서를 켤 수 없어 이번 게임에서 빠집니다.</p>';
       const mineText = () => saved ? (saved.unsupported ? '참여 불가' : `${saved.count}회`) : '';

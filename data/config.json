@@ -78,24 +78,24 @@
     "end"
   ],
   "programNames": {
-    "lobby": "QR 입장",
+    "lobby": "2부 입장",
     "talk": "팀별 소회 · 다짐",
     "vote": "드레스코드 투표",
     "fortune": "AI 궁합",
-    "game_reaction": "반응 속도",
-    "game_ten": "10초 멈추기",
-    "game_shake": "휴대폰 흔들기",
+    "game_reaction": "번개 터치",
+    "game_ten": "딱 10초!",
+    "game_shake": "흔들어 흔들어",
     "game_balance": "밸런스 게임",
-    "game_price": "가격 맞히기",
-    "game_quiz": "객관식 퀴즈",
-    "game_zoom": "확대 사진 퀴즈",
+    "game_price": "장바구니 얼마?",
+    "game_quiz": "스피드 퀴즈",
+    "game_zoom": "이 사진, 뭘까?",
     "end": "마무리",
     "lucky": "깜짝 행운권",
-    "award": "시상",
-    "opening": "오프닝 · 건배사",
-    "dress": "드레스코드 대결",
-    "dinner": "식사",
-    "award2": "레크레이션 시상"
+    "award": "1부 시상식",
+    "opening": "오프닝 건배",
+    "dress": "양말 자랑 대회",
+    "dinner": "맛있는 식사",
+    "award2": "2부 시상식"
   },
   "eventTitle": "전략기획담당 2026 연말 워크샵",
   "talkTitle": "팀별 '26년 소회 · '27년 다짐",
@@ -159,21 +159,6 @@
     }
   ],
   "programCodes": {
-    "opening": "잔",
-    "dress": "발끝",
-    "award": "박수",
-    "dinner": "수저",
-    "lobby": "네모",
-    "fortune": "별",
-    "game_quiz": "넷",
-    "game_zoom": "렌즈",
-    "game_price": "바구니",
-    "game_balance": "시소",
-    "game_ten": "모래",
-    "game_reaction": "신호",
-    "game_shake": "파도",
-    "award2": "계단",
-    "lucky": "덤",
-    "end": "불꽃"
+    "lucky": "하나 더!"
   }
 }
