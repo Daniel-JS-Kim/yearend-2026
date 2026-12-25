@@ -43,7 +43,7 @@
   "countdownSec": 5,
   "openSec": 7,
   "openSecBy": {
-    "vote": 20,
+    "vote": 60,
     "game_ten": 15,
     "fortune": 0
   },
@@ -62,6 +62,7 @@
   "programs": [
     "opening",
     "dress",
+    "vote",
     "award",
     "dinner",
     "lobby",
@@ -78,9 +79,9 @@
     "end"
   ],
   "programNames": {
-    "lobby": "2부 입장",
+    "lobby": "QR 입장",
     "talk": "팀별 소회 · 다짐",
-    "vote": "드레스코드 투표",
+    "vote": "양말 투표",
     "fortune": "AI 궁합",
     "game_reaction": "번개 터치",
     "game_ten": "딱 10초!",
@@ -91,15 +92,15 @@
     "game_zoom": "이 사진, 뭘까?",
     "end": "마무리",
     "lucky": "깜짝 행운권",
-    "award": "1부 시상식",
-    "opening": "오프닝 건배",
-    "dress": "양말 자랑 대회",
+    "award": "시상식",
+    "opening": "오프닝",
+    "dress": "양말 자랑",
     "dinner": "맛있는 식사",
-    "award2": "2부 시상식"
+    "award2": "레크레이션 시상식"
   },
   "eventTitle": "전략기획담당 2026 연말 워크샵",
   "talkTitle": "팀별 '26년 소회 · '27년 다짐",
-  "voteTitle": "드레스코드 투표 · 귀여운 양말",
+  "voteTitle": "가장 멋진 양말은?",
   "awards": [
     {
       "name": "밍글링 우수 조",
@@ -114,7 +115,7 @@
     {
       "name": "드레스코드 우수자",
       "count": 3,
-      "from": "dress",
+      "from": "vote",
       "unit": "명"
     }
   ],
@@ -133,7 +134,7 @@
     }
   ],
   "part2From": "lobby",
-  "openingTitle": "오프닝 · 건배사",
+  "openingTitle": "오프닝",
   "dressTitle": "귀여운 양말",
   "awards2": [
     {

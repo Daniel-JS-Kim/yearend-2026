@@ -102,7 +102,7 @@ function validBirth(n) {
 }
 function validValue(program, v, extra) {
   extra = extra || {};
-  if (program === 'vote') return validTeam(v);
+  if (program === 'vote') return v === Math.floor(v) && v >= 1 && v <= 300;   // 후보 번호 (2026-12-25: 사진을 올린 사람 모두가 후보)
   if (program === 'game_balance') return v === 'a' || v === 'b';
   if (program === 'game_quiz') return isNum(v) && [0, 1, 2, 3].indexOf(extra.choice) >= 0;
   if (program === 'game_zoom') return isNum(v) && v >= 0 && v < 3600 && [0, 1, 2, 3].indexOf(extra.choice) >= 0;

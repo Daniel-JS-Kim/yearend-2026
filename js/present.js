@@ -4,6 +4,11 @@
 // 2026-12-14: 문제 표시 단계에는 문제를 숨기고(카운트다운 뒤 공개), 응답 중엔 큰 남은 시간, 자동 마감 시각이 지나면 마감으로 보인다.
 (function () {
   const LABEL = ['A', 'B', 'C', 'D'];
+  // 순서 번호: «1부-1번». 1부 · 2부 경계는 config.part2From (2026-12-25)
+  window.progNo = function (config, p) {
+    const i = config.programs.indexOf(p), cut = config.programs.indexOf(config.part2From);
+    return i < 0 ? '' : (cut > 0 && i >= cut ? `2부-${i - cut + 1}번` : `1부-${i + 1}번`);
+  };
   const won = n => Number(n).toLocaleString('ko-KR') + '원';
 
   // ctx: { config, games, names, esc, qrSvg, quizDone, inserted, connected, byTeam, stepsOf, howto, serverNow, teamName }
@@ -39,7 +44,7 @@
     const code = x => esc((config.programCodes || {})[x] || names[x] || x);
     const at = ctx.inserted ? -1 : config.programs.indexOf(p);
     const side = at < 0 ? '' : '<div class="pr-side"><ol>' + config.programs.slice(at, at + 3).map((x, i) =>
-      `<li class="${i ? '' : 'now'}">${i ? code(x) : esc(names[x] || x)}</li>`).join('') + '</ol></div>';
+      `<li class="${i ? '' : 'now'}"><small>${progNo(config, x)}</small>${i ? code(x) : esc(names[x] || x)}</li>`).join('') + '</ol></div>';
 
     // ── 가운데 ──
     let main = '';
@@ -110,6 +115,14 @@
       main = `<div class="pr-end"><p class="pr-kicker">✨ ${esc(config.eventTitle || '연말 행사')} ✨</p>
         <p class="hero-emoji pr-end-emoji">🎉</p><p class="pr-end-title">함께해 주셔서<br>감사합니다</p>
         <p class="pr-end-sub">올 한 해 정말 수고 많으셨어요 · 2027년에도 잘 부탁드려요!</p></div>`;
+    } else if (p === 'vote' && ph === 'ready') {
+      main = StageView.wall(ctx.photos || [], `<p class="st-title">${esc(config.voteTitle || '투표')}</p><div class="pr-qr">${ctx.qrSvg}</div><p class="st-sub">곧 휴대폰으로 투표해요</p><p class="sk-count">후보 ${(ctx.photos || []).length}명</p>`, config, esc, { zoom: ctx.photoZoom, now });
+    } else if (p === 'vote' && ph === 'open' && cdLeft <= 0) {
+      const secs = pl.closeAt ? Math.max(0, Math.ceil((pl.closeAt - now) / 1000)) : null;
+      main = StageView.wall((pl.pics || []).map((f, i) => ({ id: f.id, team: f.t, nick: pl.candidates[i] })), `<p class="st-title">${esc(config.voteTitle || '투표')}</p>${secs === null ? '' : `<p class="vt-clock">${secs}<small>초</small></p>`}
+        <p class="st-sub">휴대폰에서 하나만 골라 주세요</p><p class="sk-count">투표 ${agg ? agg.responses.length : 0} / ${ctx.connected}명</p>`, config, esc, { zoom: ctx.photoZoom, now });
+    } else if (p === 'vote' && ph === 'result') {
+      main = StageView.podium(state, config, esc, true);
     } else if (ph === 'ready' && p === 'game_quiz') {
       // 퀴즈 문제판: 고른 칸이 반짝, 끝난 칸은 흐리게. 문제 내용은 카운트다운 뒤에
       main = `<p class="pr-title">🧩 문제판</p>${QuizBoard.html(games.quiz, state.step, ctx.quizDone || new Set(), esc, { big: true, admin: true })}` +
@@ -140,7 +153,7 @@
     }
 
     // 시작(대기) · 마무리 화면은 축제 배경 (2026-12-24)
-    return `<div class="pr-wrap${['lobby', 'end', 'award', 'award2', 'opening', 'dress', 'dinner', 'fortune'].includes(p) ? ' pr-festive' : ''}">${top}<div class="pr-body"><div class="pr-main">${main}</div>${side}</div></div>`;
+    return `<div class="pr-wrap${['lobby', 'end', 'award', 'award2', 'opening', 'dress', 'vote', 'dinner', 'fortune'].includes(p) ? ' pr-festive' : ''}">${top}<div class="pr-body"><div class="pr-main">${main}</div>${side}</div></div>`;
   };
 
   // 결과 화면이 가운데 칸 높이를 넘으면 넘치지 않을 때까지 통째로 줄인다 (발표 화면은 스크롤이 없어 넘친 줄은 안 보인다)

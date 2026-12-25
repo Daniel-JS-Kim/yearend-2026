@@ -362,8 +362,8 @@
     onQueue: fn => listeners.push(fn),
     // 드레스코드 사진: 새 서버(또는 목업)에서만. 옛 Apps Script 로 되돌리면 이름만으로 진행한다
     photoOn: () => MOCK || realtime(),
-    sendPhoto: d => callRetry('photo', { device_id: deviceId, data: d }).catch(() => ({ ok: false, reason: 'net' })),
-    photoUrl: id => (MOCK ? ((M.read('photos') || []).find(x => x.id === id) || {}).data || '' : `${data.config.webAppUrl}?a=photo&id=${encodeURIComponent(id)}`),
+    sendPhoto: (d, thumb) => callRetry('photo', { device_id: deviceId, data: d, thumb }).catch(() => ({ ok: false, reason: 'net' })),
+    photoUrl: (id, small) => (MOCK ? ((M.read('photos') || []).find(x => x.id === id) || {}).data || '' : `${data.config.webAppUrl}?a=photo&id=${encodeURIComponent(id)}${small ? '&s=1' : ''}`),
     draw: () => callRetry('draw', { device_id: deviceId }),
     // 관리자 호출: 비밀번호가 틀리면 저장값을 지우고 로그인 화면으로
     admin: (action, body) => callRetry(action, Object.assign({ key: sessionStorage.getItem('admin_key') }, body)).then(res => {

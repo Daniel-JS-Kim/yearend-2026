@@ -53,7 +53,7 @@ export class Room extends DurableObject {
       server.send(this.stateText());
       return new Response(null, { status: 101, webSocket: client });
     }
-    if (request.method === 'GET' && parameter.a === 'photo') return this.photos.image(parameter.id);
+    if (request.method === 'GET' && parameter.a === 'photo') return this.photos.image(parameter.id, parameter.s === '1');
     if (request.method === 'GET') return new Response(this.rules.doGet({ parameter }).text, { headers: HEADERS });
     if (request.method !== 'POST') return new Response(null, { status: 405, headers: HEADERS });
 

@@ -34,21 +34,21 @@
     }
   };
 
-  const heart = s => `<span class="cp-score">💘 ${s}%</span>`;
+  const star = s => `<span class="cp-score">⭐ ${s}%</span>`;
 
   // 환상의 짝꿍 (발표 화면 · 휴대폰 공통). 1위가 맨 위
   function couplesHtml(p, esc, tn, big) {
     const list = (p.couples || []).slice().sort((a, b) => a.rank - b.rank);
     return `<div class="cp-list${big ? ' big' : ''}">` + list.map(c =>
       `<div class="cp-card${c.rank === 1 ? ' first' : ''}"><p class="cp-rank">${c.rank === 1 ? '👑 환상의 짝꿍' : `${c.rank}위`}</p>
-        <p class="cp-names"><b>${esc(c.a.n)}</b><i>♥</i><b>${esc(c.b.n)}</b></p>
-        <p class="cp-why">${esc(tn(c.a.t))} · ${esc(tn(c.b.t))} ${heart(c.s)}</p><p class="cp-why">${esc(c.w)}</p></div>`).join('') + '</div>';
+        <p class="cp-names"><b>${esc(c.a.n)}</b><i>★</i><b>${esc(c.b.n)}</b></p>
+        <p class="cp-why">${esc(tn(c.a.t))} · ${esc(tn(c.b.t))} ${star(c.s)}</p><p class="cp-why">${esc(c.w)}</p></div>`).join('') + '</div>';
   }
 
   // 담당님의 짝꿍 (마지막 공개)
   function bossHtml(b, config, esc, tn, big) {
     return `<div class="cp-list${big ? ' big' : ''}"><div class="cp-card first"><p class="cp-rank">💫 ${esc(config.bossLabel || '담당님')}과 가장 잘 맞는 사람</p>
-      <p class="cp-names"><b>${esc(b.a.n)}</b><i>♥</i><b>${esc(b.b.n)}</b></p><p class="cp-why">${esc(tn(b.b.t))} ${heart(b.s)}</p><p class="cp-why">${esc(b.w)}</p></div></div>`;
+      <p class="cp-names"><b>${esc(b.a.n)}</b><i>★</i><b>${esc(b.b.n)}</b></p><p class="cp-why">${esc(tn(b.b.t))} ${star(b.s)}</p><p class="cp-why">${esc(b.w)}</p></div></div>`;
   }
 
   // 발표 화면
@@ -61,7 +61,7 @@
     }
     if (s.phase === 'result' && p.boss) return bossHtml(p.boss, config, esc, tn, true);
     if (s.phase === 'result' && (p.couples || []).length) return couplesHtml(p, esc, tn, true);
-    return `<div class="st big"><p class="st-emoji">💘</p><p class="st-title">휴대폰을 확인하세요!</p>
+    return `<div class="st big"><p class="st-emoji">⭐</p><p class="st-title">휴대폰을 확인하세요!</p>
       <p class="st-sub">나와 가장 잘 맞는 사람을 찾아 인사해 보세요</p><p class="st-sub">잠시 뒤 오늘의 환상의 짝꿍을 발표합니다</p></div>`;
   }
   window.CoupleView = { present };
@@ -84,7 +84,7 @@
     async render(el, s, ctx) {
       const myRender = ctx.renderSeq;
       const p = s.payload || {};
-      const top = (p.boss ? bossHtml(p.boss, ctx.config, ctx.esc, ctx.teamName, false) : '') + ((p.couples || []).length ? `<p class="howto-title">💘 오늘의 환상의 짝꿍</p>${couplesHtml(p, ctx.esc, ctx.teamName, false)}` : '');
+      const top = (p.boss ? bossHtml(p.boss, ctx.config, ctx.esc, ctx.teamName, false) : '') + ((p.couples || []).length ? `<p class="howto-title">⭐ 오늘의 환상의 짝꿍</p>${couplesHtml(p, ctx.esc, ctx.teamName, false)}` : '');
       if (!ctx.birth) {
         birthForm(el, ctx, s.phase !== 'ready');
         if (top) el.insertAdjacentHTML('beforeend', `<div style="margin-top:20px">${top}</div>`);
@@ -101,7 +101,7 @@
       const info = Scoring.birthInfo(ctx.birth);
       const m = (p.match || {})[ctx.device];
       const esc = ctx.esc;
-      el.innerHTML = top + (m ? `<div class="cp-mine"><p>나와 가장 잘 맞는 사람</p><b>${esc(m.n)}</b><p>${esc(ctx.teamName(m.t))} ${heart(m.s)}</p><p>${esc(m.w)}</p></div>`
+      el.innerHTML = top + (m ? `<div class="cp-mine"><p>나와 가장 잘 맞는 사람</p><b>${esc(m.n)}</b><p>${esc(ctx.teamName(m.t))} ${star(m.s)}</p><p>${esc(m.w)}</p></div>`
         : '<p class="p-sub" style="text-align:center">생년월일을 늦게 적어 이번 궁합에는 빠졌어요</p>') +
         `<div class="f-card"><p class="p-sub">${esc(info.animalName)}띠 · ${esc(info.sign)}${ctx.mbti ? ` · ${esc(ctx.mbti)}` : ''} · 2027년 나의 운세</p><p class="f-title">${esc(f.title)}</p>
           <dl><dt>일</dt><dd>${esc(f.work)}</dd><dt>관계</dt><dd>${esc(f.relation)}</dd><dt>건강</dt><dd>${esc(f.health)}</dd><dt>돈</dt><dd>${esc(f.money)}</dd>

@@ -15,7 +15,7 @@
     lobby: { ready: '«잠시 후 시작합니다» 와 팀 · 이름' },
     end: { ready: '«함께해 주셔서 감사합니다»' },
     talk: { ready: '소속팀 이름 · 한마디 목록 · «누를 것은 없어요»' },
-    vote: { ready: '후보 이름 버튼 · 아직 누를 수 없어요 (후보를 넣기 전에는 «곧 후보가 나와요»)', open: '후보 한 명을 고르고 «제출하기» (한 번 제출하면 바꿀 수 없음)', result: '득표 3위 안이 크게 보여요' },
+    vote: { ready: '양말 사진 카드 · 아직 누를 수 없어요', open: '사진 하나를 고르고 «제출하기» (내 사진은 고를 수 없음)', result: '1 · 2 · 3위 사진' },
     game_quiz: { ready: '«곧 문제가 나와요» (문제는 카운트다운 뒤에)', open: '문제 · 보기를 고르고 «제출하기» (한 번 제출하면 끝)', result: '정답(초록) · 내 답 O/X · 정답자 빠른 순 TOP 5 · 팀별 정답률' },
     game_zoom: { ready: '«곧 사진이 나옵니다» (사진은 아직 숨김)', open: '확대된 사진이 작아지는 중 · 보기를 고르고 «제출하기»', result: '원래 사진 · 정답 · 내 점수 · 팀 순위' },
     game_price: { ready: '«곧 문제가 나와요» (장바구니는 카운트다운 뒤에)', open: '장바구니 · 합계 입력 · «제출하기» (한 번 제출하면 끝)', result: '제품별 정가 · 합계 · 내 차이와 순위 · 가까운 순 TOP 5 · 팀별 평균 차이' },
@@ -31,10 +31,10 @@
     lobby: { ready: c => `휴대폰 카메라로 테이블의 QR을 찍고, 이름과 생년월일, MBTI를 적어 주세요. 지금 ${c.connected}명 들어왔어요.` },
     end: { ready: () => '오늘 함께해 주셔서 감사합니다! 즐거운 연말 보내세요.' },
     vote: {
-      ready: () => '오늘의 드레스코드는 귀여운 양말! 후보 중에 가장 멋진 한 명에게 투표해 볼게요. 한 번 제출하면 바꿀 수 없어요.',
-      open: c => `한 명을 고르고 «제출하기» 를 눌러 주세요! ${c.sec}초 뒤 자동 마감이에요.`,
-      closed: () => '투표를 마감했습니다. 결과를 공개할게요!',
-      result: c => `드레스코드 투표 결과는… ${c.top || '화면을 확인해 주세요'}! 시상은 조금 뒤 시상 시간에 할게요.`
+      ready: () => '이제 투표! 마음에 드는 양말을 하나 골라 주세요. 내 양말은 고를 수 없어요.',
+      open: c => `마음에 드는 양말을 고르고 «제출하기»! ${c.sec}초 뒤 마감이에요.`,
+      closed: () => '마감! 과연 양말 왕은?',
+      result: c => `양말 왕은… ${c.top || '화면을 확인해 주세요'}! 축하합니다!`
     },
     game_quiz: {
       ready: c => `${c.cat ? `«${c.cat}» 문제!` : `${c.step}번 문제!`} 카운트다운 뒤 문제가 나와요.`,
@@ -84,7 +84,7 @@
   const TIP = {
     lobby: '모두 들어오면 위 초록 버튼으로 첫 프로그램을 시작하세요. 리허설 기록은 행사 전에 «세부 조작»의 «전체 초기화» 로 지워 두세요.',
     talk: '아래 «한마디 카드» 에서 발표하는 소속팀을 누르면 그 팀 카드만 돌아요(순번은 안 보여요). 부적절한 글은 «숨기기». 소회가 다 끝나면 다음 프로그램 버튼을 누르세요.',
-    vote: '먼저 아래 칸에 후보 5~6명 이름을 넣고 «후보 저장». 투표 중에는 참석자가 답을 바꿀 수 없어요. 득표 3위 안은 시상의 «드레스코드 우수자» 칸에 채워져요(동점이면 직접 고르기).',
+    vote: '확인한 사진이 모두 후보예요. «▶ 시작» 을 누르는 순간의 후보로 투표해요. 다 고른 것 같으면 «지금 마감». 3위 안은 시상 «드레스코드 우수자» 칸에 채워져요(동점이면 직접 고르기).',
     game_quiz: '발표 화면의 문제판에서 칸을 눌러 문제를 고른 뒤 «▶ 시작». 결과 뒤 «다음 문제» 는 안 낸 문제를 차례로 열고, 골라서 내려면 «🧩 문제판». 끝난 칸은 ✓ 로 흐려져요. 다 냈으면 «지금 마감» 으로 앞당겨도 돼요.',
     game_zoom: '사진은 마감 때까지 계속 작아져요.',
     game_price: '사람마다 한 번만 낼 수 있어요. 결과 공개 때 제품별 정가가 나오니 하나씩 읽어 주세요.',
@@ -141,21 +141,18 @@
 
     // 1부 화면 (2026-12-25)
     if (p === 'opening' || p === 'dinner') {
-      g.where = `진행 순서 ${idx + 1}/${order.length} · ${ctx.names[p]}`;
-      g.phone = '발표 화면과 같은 안내 (1부는 휴대폰을 쓰지 않아요)';
-      g.say = p === 'opening' ? '지금부터 연말 워크샵을 시작하겠습니다. 팀장님들의 건배사로 열어 볼까요?' : '맛있게 드시고, 식사 뒤 2부에서 휴대폰으로 만나요!';
+      g.where = `${progNo(ctx.config, p)} · ${ctx.names[p]}`;
+      g.phone = '발표 화면과 같은 안내';
+      g.say = p === 'opening' ? '지금부터 연말 워크샵을 시작하겠습니다!' : '맛있게 드시고, 식사 뒤 2부에서 휴대폰으로 만나요!';
       g.next = ctx.advancing ? { label: '처리 중…', enabled: false } : progNext;
       return g;
     }
     if (p === 'dress') {
-      const shown = ph === 'result';
-      g.where = `진행 순서 ${idx + 1}/${order.length} · 드레스코드 · ${state.step === 0 ? '테이블 1등 뽑기' : (shown ? '발표함' : '1등끼리 대결')}`;
-      g.phone = state.step === 0 ? '«📷 양말 사진 올리기» 버튼 (처음 들어온 사람은 이름부터)' : '발표 화면과 같은 안내';
-      g.say = state.step === 0 ? '오늘의 드레스코드는 귀여운 양말! QR을 찍고 양말 사진을 한 장씩 올려 주세요. 테이블마다 1등도 한 명씩 뽑아 주세요.' : (shown ? '축하합니다!' : '테이블 1등은 앞으로 나와 주세요. 큰 박수로 뽑아 볼게요!');
-      g.tip = '사진은 도우미가 휴대폰으로 photos.html 에서 확인하면 화면에 나와요. 화면의 사진을 누르면 크게 보여요. «✏️ 입력» 에서 사진 옆 «👑 1등» 을 누르거나 이름을 적고, 대결이 끝나면 1 · 2 · 3위를 골라요. 1 · 2 · 3위는 시상 «드레스코드 우수자» 칸에도 채워져요.';
-      g.next = ctx.advancing ? { label: '처리 중…', enabled: false }
-        : state.step === 0 ? { label: '1등끼리 대결 ▶', kind: 'stage', enabled: true }
-        : !shown ? { label: '🏆 우수자 발표', kind: 'stage', enabled: true } : progNext;
+      g.where = `${progNo(ctx.config, p)} · ${ctx.names[p]} · 사진 받는 중`;
+      g.phone = '«📷 양말 사진 올리기» 버튼 (처음 들어온 사람은 이름부터)';
+      g.say = '오늘의 드레스코드는 귀여운 양말! QR을 찍고 양말 사진을 한 장씩 올려 주세요. 다 모이면 투표로 1등을 뽑을게요.';
+      g.tip = '사진은 도우미가 휴대폰으로 photos.html 에서 확인하면 화면에 나와요. 화면의 사진을 누르면 크게 보여요. 투표로 넘어가면 사진 받기는 끝나요.';
+      g.next = ctx.advancing ? { label: '처리 중…', enabled: false } : progNext;
       return g;
     }
 
@@ -166,7 +163,7 @@
       const left = (pl.total || 0) - (pl.couples || []).length - (pl.boss ? 1 : 0);
       const pairsLeft = left - (pl.hasBoss && !pl.boss ? 1 : 0);
       const cdLeft = ph === 'open' && pl.startAt ? pl.startAt - now : 0;
-      g.where = `진행 순서 ${idx + 1}/${order.length} · AI 궁합 · 생년월일 ${births}명`;
+      g.where = `${progNo(ctx.config, p)} · AI 궁합 · 생년월일 ${births}명`;
       g.phone = ph === 'ready' ? '생년월일 입력 (안 적은 사람만) · «곧 AI가 궁합을 봐 드려요»' : '내 2027년 운세 · 나와 가장 잘 맞는 사람';
       g.say = ph === 'ready' ? 'AI가 여러분의 2027년 운세와 궁합을 봐 드립니다! 생년월일을 아직 안 적은 분은 지금 적어 주세요.'
         : ph === 'open' ? '나와 가장 잘 맞는 사람이 휴대폰에 나왔어요. 찾아가서 인사해 볼까요?' : (pl.boss ? '담당님과 가장 잘 맞는 분입니다. 앞으로 모실게요!' : '오늘의 환상의 짝꿍을 발표합니다!');
@@ -174,13 +171,13 @@
       g.next = ctx.advancing ? { label: '처리 중…', enabled: false }
         : ph === 'ready' ? { label: '▶ AI 궁합 시작', kind: 'stage', enabled: births >= 2 }
         : cdLeft > 0 ? { label: '⏳ 카운트다운 중', kind: 'stage', enabled: false }
-        : left > 0 ? { label: pairsLeft > 1 ? `💘 ${pairsLeft}위 짝꿍 발표` : (pairsLeft === 1 ? '👑 환상의 짝꿍 발표' : '💫 담당님의 짝꿍 발표'), kind: 'stage', enabled: true } : progNext;
+        : left > 0 ? { label: pairsLeft > 1 ? `⭐ ${pairsLeft}위 짝꿍 발표` : (pairsLeft === 1 ? '👑 환상의 짝꿍 발표' : '💫 담당님의 짝꿍 발표'), kind: 'stage', enabled: true } : progNext;
       return g;
     }
 
     // 팀별 소회 · 다짐: 팀 이름만 보여 주고, 끝나면 다음 프로그램 (2026-12-24 순서 없앰)
     if (p === 'talk') {
-      g.where = `진행 순서 ${idx + 1}/${order.length} · ${ctx.names[p] || p}`;
+      g.where = `${progNo(ctx.config, p)} · ${ctx.names[p] || p}`;
       g.phone = PHONE_BY_GAME.talk.ready;
       g.say = `${ctx.config.talkTitle || '팀별 소회 · 다짐'} 시간입니다! 팀장님들 한 분씩 올해 소회와 내년 다짐 부탁드려요.`;
       g.next = ctx.advancing ? { label: '처리 중…', enabled: false } : progNext;
@@ -193,7 +190,7 @@
       const a = list[state.step] || { name: '시상' };
       const shown = ph === 'result';
       const names = (state.payload && state.payload.names) || [];
-      g.where = `진행 순서 ${idx + 1}/${order.length} · 시상 ${state.step + 1}/${list.length} · ${a.name}${shown ? ' · 발표함' : ' · 발표 전'}`;
+      g.where = `${progNo(ctx.config, p)} · 시상 ${state.step + 1}/${list.length} · ${a.name}${shown ? ' · 발표함' : ' · 발표 전'}`;
       g.phone = shown ? '시상 이름 · 받는 사람이 크게 + 꽃가루' : '시상 이름 · «두구두구… 곧 발표합니다»';
       g.say = shown ? `«${a.name}», ${names.join(', ')}! 축하합니다!` : `다음 시상은 «${a.name}» 입니다. 과연 누구일까요?`;
       g.tip = '«✏️ 입력» 칸에 받는 사람(또는 팀)을 넣고 큰 버튼 · 스페이스로 발표해요. 경품 이름은 화면에 나오지 않아요. ◀ ▶ 로 시상을 건너뛰거나 되돌아갈 수 있어요.';
@@ -209,7 +206,7 @@
     const stepText = total > 1 ? ` · 문제 ${state.step + 1}` : '';
     const phaseText = (p === 'lobby' || p === 'end') ? '' : ` · ${ctx.phaseNames[ph]}`;
     const lobbyText = p === 'lobby' ? ' (QR로 입장 받는 중)' : (p === 'end' ? ' (행사 마무리)' : '');
-    g.where = `진행 순서 ${idx + 1}/${order.length} · ${ctx.names[p] || p}${lobbyText}${stepText}${phaseText}`;
+    g.where = `${progNo(ctx.config, p)} · ${ctx.names[p] || p}${lobbyText}${stepText}${phaseText}`;
 
     // 참석자 화면
     g.phone = (PHONE_BY_GAME[p] && PHONE_BY_GAME[p][ph]) || PHONE[ph];
@@ -257,11 +254,11 @@
     const closeAt = state.payload && state.payload.closeAt;
     const resultAt = state.payload && state.payload.resultAt;
     if (ctx.advancing) g.next = { label: '처리 중…', enabled: false };
-    else if (p === 'lobby') g.next = progNext && Object.assign({}, progNext, { label: `2부 시작: ${ctx.codeOf(nextProg)} ▶` });
+    else if (p === 'lobby') g.next = progNext && Object.assign({}, progNext, { label: `다음: ${ctx.codeOf(nextProg)} ▶` });
     else if (p === 'end') g.next = null;
-    // 드레스코드 투표: 후보를 2명 이상 넣어야 시작
-    else if (p === 'vote' && ph === 'ready' && ((state.payload && state.payload.candidates) || []).length < 2) {
-      g.next = { label: '▶ 시작 · 아래 칸에 후보를 2명 이상 넣고 «후보 저장» 부터', kind: 'stage', enabled: false };
+    // 양말 투표: 확인한 사진이 2장 이상이어야 시작
+    else if (p === 'vote' && ph === 'ready' && ctx.voteCount < 2) {
+      g.next = { label: '확인한 사진이 2장부터 시작', kind: 'stage', enabled: false };
     }
     else if (ph === 'ready') {
       g.next = { label: `▶ 시작 · ${cd ? `${cd}초 카운트다운 뒤 다 같이` : '바로'}${autoSec ? ` · ${autoSec}초 뒤 자동 마감` : ''}`, kind: 'stage', enabled: true };

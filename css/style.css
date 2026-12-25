@@ -576,6 +576,7 @@ button.qb-cell { width: 100%; cursor: pointer; }
 .pr-wrap.pr-festive { position: relative; color: #fff; background: radial-gradient(120% 100% at 50% 0%, #3a4fa8 0%, #1b2559 55%, #0f1636 100%); }
 .pr-festive > * { position: relative; }
 .pr-festive .pr-count, .pr-festive .pr-sub { color: #dfe5ff; }
+.pr-festive .pr-ph-ready, .pr-festive .pr-ph-closed { background: #dfe5ff; color: #1b2559; }
 .pr-festive .pr-count b { color: #fff; }
 .pr-festive .pr-teams div, .pr-festive .pr-side { color: var(--ink); }
 .pr-kicker { margin: 0 0 1.5vh; font-size: clamp(18px, 2vw, 36px); font-weight: 800; letter-spacing: .08em; color: #ffd76a; }
@@ -746,15 +747,15 @@ button.qb-cell { width: 100%; cursor: pointer; }
 .st.big .st-names b { font-size: clamp(20px, 2.4vw, 42px); }
 /* AI 궁합 */
 .cp-list { display: grid; gap: 10px; margin-bottom: 16px; }
-.cp-card { background: #fff; color: var(--ink); border: 2px solid #f3c1cf; border-radius: 16px; padding: 12px; text-align: center; }
-.cp-card.first { background: linear-gradient(135deg, #ffe3ea, #fff3d6); border-color: #e4577d; }
+.cp-card { background: #fff; color: var(--ink); border: 2px solid #ecd9a0; border-radius: 16px; padding: 12px; text-align: center; }
+.cp-card.first { background: linear-gradient(135deg, #fff1c4, #e9ecff); border-color: #f0b429; }
 .cp-card p { margin: 0 0 4px; word-break: keep-all; }
-.cp-rank { font-weight: 800; color: #c23a5e; }
+.cp-rank { font-weight: 800; color: #8a6100; }
 .cp-names { font-size: 24px; font-weight: 900; }
-.cp-names i { font-style: normal; color: #e4577d; margin: 0 .3em; }
+.cp-names i { font-style: normal; color: #f0b429; margin: 0 .3em; }
 .cp-why { font-size: 14px; color: var(--muted); }
-.cp-score { font-weight: 900; color: #c23a5e; white-space: nowrap; }
-.cp-mine { margin: 0 0 14px; padding: 18px 14px; border-radius: 18px; text-align: center; background: linear-gradient(135deg, #ffe3ea, #fff3d6); }
+.cp-score { font-weight: 900; color: #8a6100; white-space: nowrap; }
+.cp-mine { margin: 0 0 14px; padding: 18px 14px; border-radius: 18px; text-align: center; background: linear-gradient(135deg, #fff1c4, #e9ecff); }
 .cp-mine p { margin: 0 0 4px; font-weight: 700; word-break: keep-all; }
 .cp-mine b { display: block; font-size: 36px; font-weight: 900; }
 .cp-list.big { flex: 1; align-content: center; gap: 2vh; width: 90%; margin: 0 auto; }
@@ -780,7 +781,7 @@ button.qb-cell { width: 100%; cursor: pointer; }
 .pr-body > .pr-main:only-child { grid-column: 1 / -1; }
 .pr-side { align-self: start; min-width: 7vw; padding: 1vh .8vw; text-align: center; }
 .pr-side li:not(.now) { opacity: .6; }
-.pcode { margin-left: auto; padding-left: 8px; font-weight: 700; color: var(--muted); }
+.pcode { flex: none; margin-right: 6px; font-weight: 700; color: var(--muted); }
 .prog-list button.on .pcode { color: inherit; }
 .pr-event { margin: 0 0 1.4vh; font-size: clamp(26px, 3.4vw, 60px); font-weight: 900; line-height: 1.2; color: #ffd76a; word-break: keep-all; }
 .hero-in { margin: 4px 0 16px; padding: 18px 14px 12px; }
@@ -852,3 +853,18 @@ button.qb-cell { width: 100%; cursor: pointer; }
 .ph-open .opt-list.two button { padding: 8px 10px; font-size: 16px; }
 .ph-open .zoom-box { width: min(100%, 34vh); margin: 4px auto; }
 .ph-open .choice-hint { margin: 6px 0; font-size: 14px; }
+/* 양말 투표 */
+.vt-clock { font-size: clamp(64px, 9vw, 180px); font-weight: 900; line-height: 1; color: #ffd76a; }
+.vt-clock small { font-size: .35em; }
+.pr-side li small { margin-right: .5em; font-size: .8em; opacity: .75; }
+.vote-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.vote-grid > * { min-width: 0; padding: 0; border: 3px solid var(--line); border-radius: 14px; overflow: hidden; background: #fff; color: var(--ink); }
+.vote-grid img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; }
+.vote-grid span { display: block; padding: 6px; font-size: 16px; font-weight: 800; text-align: center; }
+.vote-grid.many { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.vote-grid.many span { padding: 5px 2px; font-size: 14px; }
+.vote-grid button:disabled { opacity: 1; }
+.vote-grid .own { opacity: .5; }
+.vote-grid button.picked, .vote-grid button.primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+.pg-vote.ph-open .vote-grid ~ div:not(#toast) { position: sticky; bottom: 0; padding: 4px 0 10px; background: #e6f6ec; }
+.st.big .aw-list.tight .aw-who { font-size: clamp(20px, 2.3vw, 40px); overflow-wrap: anywhere; }

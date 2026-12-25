@@ -28,12 +28,12 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   const GAME_KEY = { game_quiz: 'quiz', game_zoom: 'zoom', game_price: 'price', game_balance: 'balance' };
   // 문제(단계) 수
   const stepsOf = p => {
-    if (p === 'dress') return 2;
     if (p === 'award' || p === 'award2') return Math.max(1, AwardView.listOf(config, p).length);
     return GAME_KEY[p] ? Math.max(1, (games[GAME_KEY[p]] || []).length) : 1;
   };
-  // 모두가 보는 화면에 다음 순서를 띄울 때 쓰는 진행자 암호 (2026-12-25). 뜻은 조작판 순서 목록에 같이 적는다
-  const codeOf = p => (config.programCodes || {})[p] || names[p] || p;
+  // 다음 순서를 띄울 때의 이름: «1부-2번 양말 자랑». 미리 알리고 싶지 않은 것은 config.programCodes 의 말로
+  const codeName = p => (config.programCodes || {})[p] || names[p] || p;
+  const codeOf = p => `${progNo(config, p)} ${codeName(p)}`;
   // 단계 버튼(문제 표시 · 응답 열기 …)이 없는 프로그램
   const NO_PHASE = ['lobby', 'end', 'lucky', 'talk', 'award', 'award2', 'opening', 'dress', 'dinner', 'fortune'];
   const teamName = t => Scoring.teamName(config, t);
@@ -76,7 +76,6 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   const voteCands = epochStore('vote_cands');     // 드레스코드 투표 후보 이름
   const voteResult = epochStore('vote_result');   // 투표 결과(득표 순) → 시상의 드레스코드 우수자
   const awardDrafts = epochStore('award_draft');  // 시상마다 넣어 둔 받는 사람 { 시상 번호: [이름] }
-  const dressStore = epochStore('dress_data');    // 드레스코드: 테이블 1등 · 대결 1~3위
   const coupleStore = epochStore('couple_top');   // AI 궁합 환상의 짝꿍 { couples, boss } (공개 전에는 서버로 보내지 않는다)
   const bossStore = epochStore('boss_pick');      // 담당님으로 고른 사람의 기기 번호
   const talkHidden = epochStore('talk_hidden');   // 숨긴 한마디(기기 번호)
@@ -119,7 +118,14 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   // rev 를 함께 보내, 그사이 다른 곳에서 바뀌었으면 서버가 거절하게 한다
   async function setState(program, step, phase, payload) {
     payload = Object.assign({}, payload || {});
-    // 드레스코드 투표: 순서표로 다시 들어와도 넣어 둔 후보가 남게 한다
+    // 양말 투표: 후보 = 지금까지 확인한 사진 모두. 투표를 여는 순간 한 번 더 맞춘다
+    if (program === 'vote' && Api.photoOn() && (phase === 'ready' || (phase === 'open' && state.phase !== 'open'))) {
+      gotPhotos(await Api.admin('photos', {}));
+      const ok = (photos || []).filter(f => f.ok);
+      payload.candidates = ok.map(f => f.nick);
+      payload.pics = ok.map(f => ({ id: f.id, t: f.team }));
+    }
+    // 사진 기능이 없는 예비 서버: 순서표로 다시 들어와도 넣어 둔 후보가 남게 한다
     if (program === 'vote' && !payload.candidates && (voteCands.get() || []).length) payload.candidates = voteCands.get();
     // 문제 표시로 가거나 응답을 새로 열 때는 지난 시각을 지운다 (자동 진행을 끈 채 다시 열면 옛 closeAt 으로 바로 마감되던 것)
     if (phase === 'ready' || (phase === 'open' && (state.phase !== 'open' || state.program !== program || state.step !== step))) {
@@ -216,7 +222,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     if (state.phase === 'open' && state.payload && state.payload.startAt > serverNow()) return;
     const ni = PHASES.indexOf(state.phase);
     if (ni < PHASES.length - 1 && lockLeftFor(PHASES[ni + 1]) > 0) return;
-    if (['lobby', 'end', 'lucky', 'opening', 'dinner'].includes(state.program)) return;
+    if (['lobby', 'end', 'lucky', 'opening', 'dress', 'dinner'].includes(state.program)) return;
     // 팀별 소회: 넘길 단계 없음 (다음 프로그램 버튼으로)
     if (state.program === 'talk') return;
     // 시상: 발표 → 다음 시상
@@ -227,7 +233,6 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     const i = PHASES.indexOf(state.phase);
     let p = null;
     if (state.program === 'fortune') p = fortuneNext();
-    else if (state.program === 'dress') p = dressNext();
     else if (i < PHASES.length - 1) p = goPhase(PHASES[i + 1]);
     else if (BOARD[state.program]) p = nextQuiz() >= 0 ? goStep(nextQuiz(), 'open') : null;
     else if (state.step + 1 < stepsOf(state.program)) p = goStep(state.step + 1, 'open');
@@ -291,7 +296,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
   function drawGuide() {
     const mod = AdminGames[state.program];
     const g = buildGuide(state, agg, {
-      config, games, names, stepsOf, advancing, codeOf,
+      config, games, names, stepsOf, advancing, codeOf, voteCount: Api.photoOn() ? (photos || []).filter(f => f.ok).length : ((state.payload || {}).candidates || []).length,
       // 지금 상태를 진행자 눈높이로
       phaseNames: { ready: '안내 중 (아직 답 못 함)', open: '응답 받는 중', closed: '마감됨', result: '결과 발표 중' },
       closeLeft: closeLockLeft,
@@ -368,15 +373,15 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     if (state.phase === 'result' && BOARD[state.program]) markQuizDone(state.step);
     const done = doneSet();
     $('prog-list').innerHTML = config.programs.map((p, i) => {
-      const mark = p === state.program ? '▶' : (done.has(p) ? '✓' : `${i + 1}`);
+      const mark = p === state.program ? '▶' : (done.has(p) ? '✓' : '');
       const isDone = done.has(p) && p !== state.program;
-      return `<button data-p="${p}" class="${p === state.program ? 'on' : ''}${isDone ? ' done' : ''}"><span class="pmark">${mark}</span>${esc(names[p] || p)}${codeOf(p) === names[p] ? '' : `<small class="pcode">${esc(codeOf(p))}</small>`}</button>`;
+      return `<button data-p="${p}" class="${p === state.program ? 'on' : ''}${isDone ? ' done' : ''}"><span class="pmark">${mark}</span><small class="pcode">${progNo(config, p)}</small>${esc(names[p] || p)}</button>`;
     }).join('');
     $('prog-list').querySelectorAll('[data-p]').forEach(b =>
       b.addEventListener('click', () => { goProgram(b.dataset.p); openDrawer(false); }));
     const n = stepsOf(state.program);
     $('step-nav').classList.toggle('hidden', n <= 1);
-    $('step-label').textContent = `${state.program === 'dress' ? '단계' : (state.program.indexOf('award') === 0 ? '시상' : '문제')} ${state.step + 1} / ${n}`;
+    $('step-label').textContent = `${state.program.indexOf('award') === 0 ? '시상' : '문제'} ${state.step + 1} / ${n}`;
   }
   $('step-prev').addEventListener('click', () => goStep(state.step - 1));
   $('step-next').addEventListener('click', () => goStep(state.step + 1));
@@ -453,7 +458,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     }
     if (result.votes) {
       return `<div class="panel"><h2>투표 결과 · 3위 안은 시상 «드레스코드 우수자» 칸에 채워져요</h2><table class="agg-table"><tr><th>순위</th><th>후보</th><th>득표</th></tr>` +
-        result.votes.map(r => `<tr><td>${r.rank}</td><td>${esc(r.name || teamName(r.team))}</td><td>${r.votes}</td></tr>`).join('') + '</table></div>';
+        result.top.map(r => `<tr><td>${r.rank}</td><td>${esc(r.name || teamName(r.team))}</td><td>${r.votes}</td></tr>`).join('') + '</table></div>';
     }
     return '';
   }
@@ -478,14 +483,14 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     const el = $('setup-panel');
     let key = '', build = null;
     if (state.program === 'vote' && state.phase === 'ready') {
-      key = 'vote|' + JSON.stringify(state.payload.candidates || []);
-      build = buildVoteSetup;
+      key = Api.photoOn() ? 'vote|photos' : 'vote|' + JSON.stringify(state.payload.candidates || []);
+      build = Api.photoOn() ? buildPhotoSetup : buildVoteSetup;
     } else if (state.program === 'fortune' && state.phase === 'ready') {
       key = `fortune|${state.rev}`;
       build = buildBossSetup;
     } else if (state.program === 'dress') {
       key = `dress|${state.epoch}`;
-      build = buildDressSetup;
+      build = buildPhotoSetup;
     } else if (state.program === 'award' || state.program === 'award2') {
       const a = AwardView.listOf(config, state.program)[state.step] || {};
       const help = a.from === 'vote' ? JSON.stringify(voteResult.get() || []) : (a.from === 'rank' ? JSON.stringify(agg && agg.totals ? agg.totals : null) : '');
@@ -547,10 +552,6 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
         chips = votes.filter(v => v.votes > 0).map(v => ({ name: v.name, text: `${v.rank}위 ${v.name} ${v.votes}표` }));
         if (pick.tied.length) note = `동점: ${pick.tied.join(', ')} 중에서 ${(a.count || 3) - pick.sure.length}명을 골라 눌러 주세요.`;
       }
-    }
-    if (a.from === 'dress') {
-      auto = dressData().winners.filter(Boolean);
-      if (!auto.length) note = '드레스코드 대결 결과가 아직 없어요. 직접 적어도 돼요.';
     }
     if (a.from === 'rank') {
       if (!agg || !agg.totals) note = '누적 점수를 불러오는 중…';
@@ -730,7 +731,8 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     $('skip-btn').disabled = busy;
     $('prev-prog').disabled = busy || !progAt(-1);
     $('board-btn').classList.toggle('hidden', !(state.phase === 'result' && nextQuiz() >= 0));
-    $('input-btn').classList.toggle('hidden', !(['dress', 'award', 'award2', 'vote', 'talk'].includes(state.program) || (state.program === 'fortune' && state.phase === 'ready')));
+    $('input-btn').classList.toggle('hidden', !(['dress', 'award', 'award2', 'talk'].includes(state.program) || (['fortune', 'vote'].includes(state.program) && state.phase === 'ready')));
+    $('input-btn').textContent = ['dress', 'vote'].includes(state.program) ? '🧦 사진' : '✏️ 입력';
     $('lucky-open').disabled = busy;
   }
 
@@ -754,7 +756,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     });
     if (html !== lastPresentHtml) { $('present').innerHTML = html; lastPresentHtml = html; fitPresent($('present')); }
     // 마무리로 넘어온 순간, 시상을 발표하는 순간 꽃가루 한 번 (2026-12-24)
-    const fxKey = (state.program.indexOf('award') === 0 || state.program === 'dress' || (state.program === 'fortune' && (state.payload.boss || (state.payload.couples || []).some(c => c.rank === 1)))) && state.phase === 'result' ? `award|${state.step}|${state.rev}` : state.program;
+    const fxKey = (state.program.indexOf('award') === 0 || state.program === 'vote' || (state.program === 'fortune' && (state.payload.boss || (state.payload.couples || []).some(c => c.rank === 1)))) && state.phase === 'result' ? `award|${state.step}|${state.rev}` : state.program;
     if (fxKey !== lastFxProg && window.LuckyView) {
       if (state.program === 'end') LuckyView.confetti({ count: 320, ms: 6000 });
       if (fxKey.indexOf('award|') === 0) LuckyView.confetti({ count: 260, ms: 5000 });
@@ -930,12 +932,7 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     if (!bossList) loadBossList();
   }
 
-  // ── 6-2-1. 드레스코드 대결 (2026-12-25) ─────────────────────────
-  // dressStore: { names: { 테이블 번호: 이름 }, winners: [1위, 2위, 3위] }
-  const dressData = () => Object.assign({ names: {}, winners: [] }, dressStore.get());
-  const dressNames = () => { const n = dressData().names; return Object.keys(n).filter(t => n[t]).map(t => ({ t: Number(t), n: n[t], p: picOf(n[t], Number(t)) })); };
-  // 이름으로 확인한 사진 찾기 (테이블을 알면 테이블도 같이 맞춘다)
-  const picOf = (name, t) => { const f = (photos || []).find(x => x.ok && x.nick === name && (!t || x.team === t)); return f ? f.id : ''; };
+  // ── 6-2-1. 양말 사진 확인 (2026-12-25) ─────────────────────────
   // 휴대폰에서 올라온 사진: 드레스코드 순서일 때만 2초마다 목록을 받는다
   const photoAuto = () => localStorage.getItem('photo_auto') === 'on';
   let photoBusy = false;
@@ -943,10 +940,10 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     if (!r || !Array.isArray(r.photos)) return;
     const before = JSON.stringify(photos);
     photos = r.photos;
-    if (before !== JSON.stringify(photos)) { drawPhotoList(); drawPresent(); }
+    if (before !== JSON.stringify(photos)) { drawPhotoList(); drawPresent(); drawGuide(); }
   }
   async function loadPhotos() {
-    if (state.program !== 'dress' || !Api.photoOn() || photoBusy) return;
+    if (!(state.program === 'dress' || (state.program === 'vote' && state.phase === 'ready')) || !Api.photoOn() || photoBusy) return;
     photoBusy = true;
     try {
       gotPhotos(await Api.admin('photos', {}));
@@ -963,53 +960,12 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
       <p class="muted">이 화면은 모두가 봐요. 사진 확인은 휴대폰으로 <b>photos.html</b> 을 열어서 하는 게 좋아요.</p>
       <p class="tools"><button id="ph-all"${wait.length ? '' : ' disabled'}>기다리는 사진 모두 보이기</button></p>
       <label class="auto-row"><input type="checkbox" id="ph-auto"${photoAuto() ? ' checked' : ''}> 확인 없이 바로 보이기</label>` +
-      list.map(f => `<div class="ph-row"><span>${f.ok ? '✅' : '⏳'} ${esc(teamName(f.team))} · ${esc(f.nick)}</span><button data-first="${f.team}|${esc(f.nick)}">👑 1등</button><button data-ok="${esc(f.id)}|${f.ok ? 0 : 1}">${f.ok ? '숨기기' : '보이기'}</button></div>`).join('');
+      list.map(f => `<div class="ph-row"><span>${f.ok ? '✅' : '⏳'} ${esc(teamName(f.team))} · ${esc(f.nick)}</span><button data-ok="${esc(f.id)}|${f.ok ? 0 : 1}">${f.ok ? '숨기기' : '보이기'}</button></div>`).join('');
     $('ph-all').addEventListener('click', async () => gotPhotos(await Api.admin('photo_set', { ids: wait.map(f => f.id), ok: 1 })));
     $('ph-auto').addEventListener('change', e => { localStorage.setItem('photo_auto', e.target.checked ? 'on' : 'off'); loadPhotos(); });
     el.querySelectorAll('[data-ok]').forEach(b => b.addEventListener('click', async () => { const [id, ok] = b.dataset.ok.split('|'); gotPhotos(await Api.admin('photo_set', { ids: [id], ok: Number(ok) })); }));
-    // 테이블 1등 칸에 넣고 바로 화면에 👑
-    el.querySelectorAll('[data-first]').forEach(b => b.addEventListener('click', () => {
-      const i = b.dataset.first.indexOf('|'), t = b.dataset.first.slice(0, i), d = dressData();
-      d.names[t] = b.dataset.first.slice(i + 1);
-      dressStore.set(d);
-      setupKey = null; drawSetup();
-      setState('dress', state.step, state.phase, Object.assign({}, state.payload, { names: dressNames() }));
-    }));
   }
-  function dressNext() {
-    if (state.step === 0) return setState('dress', 1, 'ready', { names: dressNames() });
-    const winners = dressData().winners.map(cleanName).filter(Boolean);
-    if (!winners.length) { notice('조작판에서 1위 이름을 먼저 넣어 주세요'); openDrawer(true); return; }
-    const at = dressNames();
-    return setState('dress', 1, 'result', { names: at, winners, winPics: winners.map(w => (at.find(x => x.n === w) || {}).p || picOf(w)) });
-  }
-  function buildDressSetup(el) {
-    const d = dressData();
-    el.innerHTML = '<h2>👟 테이블 1등</h2><div class="in-grid">' +
-      config.teams.map((t, i) => `<input class="dr-in" data-t="${i + 1}" maxlength="20" placeholder="${esc(t)}" value="${esc(d.names[i + 1] || '')}">`).join('') +
-      '</div><button class="primary" id="dr-show" style="width:100%">화면에 올리기</button>' +
-      '<h2 style="margin-top:16px">🏆 대결 결과 (발표 전까지 가려져요)</h2><div class="in-grid">' +
-      [0, 1, 2].map(i => `<input class="dr-win secret" maxlength="20" placeholder="${i + 1}위" value="${esc(d.winners[i] || '')}">`).join('') + '</div>' +
-      `<p class="chip-row">${dressNames().map(x => `<button data-win="${esc(x.n)}">${esc(x.n)}</button>`).join('')}</p>` +
-      '<p class="tools"><button id="dr-clear">1 · 2 · 3위 비우기</button></p>' + (Api.photoOn() ? '<div id="photo-list"></div>' : '');
-    drawPhotoList();
-    const read = () => {
-      const names = {};
-      el.querySelectorAll('.dr-in').forEach(i => { const v = cleanName(i.value); if (v) names[i.dataset.t] = v; });
-      return { names, winners: [...el.querySelectorAll('.dr-win')].map(i => cleanName(i.value)) };
-    };
-    const rebuild = () => { setupKey = null; drawSetup(); };
-    el.querySelectorAll('input').forEach(i => i.addEventListener('input', () => dressStore.set(read())));
-    $('dr-show').addEventListener('click', () => { dressStore.set(read()); rebuild(); setState('dress', state.step, state.phase, Object.assign({}, state.payload, { names: dressNames() })); });
-    $('dr-clear').addEventListener('click', () => { dressStore.set({ names: read().names, winners: [] }); rebuild(); });
-    el.querySelectorAll('[data-win]').forEach(b => b.addEventListener('click', () => {
-      const cur = read(), at = cur.winners.indexOf('');
-      if (cur.winners.includes(b.dataset.win) || at < 0) return;
-      cur.winners[at] = b.dataset.win;
-      dressStore.set(cur);
-      rebuild();
-    }));
-  }
+  function buildPhotoSetup(el) { el.innerHTML = Api.photoOn() ? '<div id="photo-list"></div>' : ''; drawPhotoList(); }
 
   // ── 6-3. 자동 진행: 자동 마감 시각이 지나면 마감, 결과 공개 시각이 되면 결과 공개 ─────
   // 같은 rev 로 두 번 보내지 않게 키로 막는다
