@@ -608,6 +608,15 @@ window.AdminGames = window.AdminGames || {}; // 게임별 관리자 표시(js/ga
     let p = null;
     if (state.phase !== 'result') {
       const names = (awardDraft(state.step) || []).map(cleanName).filter(Boolean);
+      // 점수를 받은 테이블이 모자라 이 등수가 비면(혼자 시험할 때) 막지 않고 다음 시상으로 넘어간다
+      const aw = AwardView.listOf(config, state.program)[state.step] || {};
+      if (!names.length && aw.from === 'rank' && agg && agg.totals && state.step + 1 < stepsOf(state.program)) {
+        const got = Scoring.rankTotals(agg.totals, config.teamCount).filter(r => r.points > 0).length;
+        if (got > 0 && got < aw.rank) {
+          notice(`${aw.rank}위 테이블이 없어 다음 시상으로 넘어가요`);
+          return goStep(state.step + 1, 'ready');
+        }
+      }
       if (!names.length) { notice('받는 사람(또는 팀)을 조작판에 먼저 넣어 주세요'); openDrawer(true); return; }
       p = setState(state.program, state.step, 'result', { names });
     } else if (state.step + 1 < stepsOf(state.program)) {

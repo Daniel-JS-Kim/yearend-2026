@@ -257,9 +257,9 @@
     if (ctx.advancing) g.next = { label: '처리 중…', enabled: false };
     else if (p === 'lobby') g.next = progNext && Object.assign({}, progNext, { label: `다음: ${ctx.codeOf(nextProg)} ▶` });
     else if (p === 'end') g.next = null;
-    // 양말 투표: 사진이 2장 이상이어야 시작
-    else if (p === 'vote' && ph === 'ready' && ctx.voteCount < 2) {
-      g.next = { label: '사진이 2장부터 시작', kind: 'stage', enabled: false };
+    // 양말 투표: 사진이 한 장은 있어야 시작
+    else if (p === 'vote' && ph === 'ready' && ctx.voteCount < 1) {
+      g.next = { label: '사진이 올라오면 시작', kind: 'stage', enabled: false };
     }
     else if (ph === 'ready') {
       g.next = { label: `▶ 시작 · ${cd ? `${cd}초 카운트다운 뒤 다 같이` : '바로'}${autoSec ? ` · ${autoSec}초 뒤 자동 마감` : ''}`, kind: 'stage', enabled: true };

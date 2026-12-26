@@ -78,7 +78,6 @@ window.ScoreGuide = function (config, esc) {
   return `<div class="lobby-card score-card"><p class="howto-title">🏅 채점 기준</p>
     <ol>
       <li>게임 <b>문제(판)마다</b> 팀 순위를 매겨 점수를 줘요<br><span class="score-pts">${pts}</span></li>
-      <li>팀원이 <b>${sc.minResponses}명 이상</b> 참여해야 그 문제 순위에 들어가요</li>
-      <li>모든 문제 점수를 <b>더한 누적 점수</b>로 최종 순위를 정해요</li>
+${sc.minResponses > 1 ? `      <li>팀원이 <b>${sc.minResponses}명 이상</b> 참여해야 그 문제 순위에 들어가요</li>\n` : ''}      <li>모든 문제 점수를 <b>더한 누적 점수</b>로 최종 순위를 정해요</li>
     </ol></div>`;
 };

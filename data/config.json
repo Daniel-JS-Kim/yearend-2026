@@ -58,7 +58,7 @@
     ],
     "otherPoints": 1,
     "excludedPoints": 0,
-    "minResponses": 2
+    "minResponses": 1
   },
   "programs": [
     "opening",
